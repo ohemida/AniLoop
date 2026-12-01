@@ -10766,3 +10766,49 @@ main h1[tabindex='-1']:focus-visible {
     grid-row: 3;
   }
 }
+
+/* Overview: screenshot scenes open full size; the cover does not. */
+.scene-zoom {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 6px;
+  cursor: zoom-in;
+  line-height: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.scene-zoom:hover,
+.scene-zoom:focus-visible {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 2px currentColor;
+}
+dialog.scene-dialog {
+  max-width: min(1280px, calc(100vw - 28px));
+  padding: 18px;
+}
+dialog.scene-dialog .dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+.scene-large {
+  display: block;
+  width: 100%;
+  max-height: calc(100vh - 140px);
+  object-fit: contain;
+  border-radius: 10px;
+}
+/* Last question's result: Overview next to the next-step button. */
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 12px;
+}
+.result-actions .btn {
+  margin: 0;
+}

@@ -722,7 +722,7 @@ function categorySummary(g) {
           : `<div class="result-anime">${a.cover ? `<img class="result-cover" ${fastSrc(a.cover, 320, esc)} alt="Cover">` : ''}<div><h3>${titleMarkup(a)}</h3><p class="subtle">${a.year || ''}${m?.song ? ' · ' + esc(m.song) : ''}${m?.artist ? ' · ' + esc(m.artist) : ''}</p>${
               selected === 'screenshot'
                 ? `<div class="result-thumbs">${questionFrames(g, r)
-                    .map((src) => `<img ${fastSrc(src, 640, esc)} alt="Anime scene">`)
+                    .map((src, i) => button(`enlarge-scene:${r}:${i}`, `<img ${fastSrc(src, 640, esc)} alt="">`, 'scene-zoom', `aria-label="Enlarge scene ${i + 1} of question ${r + 1}"`))
                     .join('')}</div>`
                 : m?.audio
                   ? `<audio controls preload="none" src="${esc(m.audio)}" aria-label="${esc(m.song || 'Music clip')}"></audio>`
@@ -1072,11 +1072,24 @@ function field(name, label, list = 'anime', value = '') {
 function submitControls(extra = '') {
   return `<div class="form-actions"><span class="subtle">${extra || 'Choose a title from the suggestions.'}</span><div>${button('giveup', 'Give up', 'btn ghost small')} <button class="btn" type="submit">Submit answers</button></div></div>`;
 }
+// The category the player just finished on this screen: keep showing the last question's result
+// until they open the overview themselves. Anidle is a single game, so it goes straight to its result.
+let lastGame = null,
+  freshFinish = null;
+function gameKey() {
+  const s = session();
+  return [state.mode, s.mode, s.number ?? '', s.day ?? '', selected].join(':');
+}
 function gameView() {
   const c = cat(selected),
     g = session().games[selected],
-    level = g.levels?.[g.index] || 'Mix';
-  return `${modeToolbar()}<div class="game-heading" data-category="${c.id}"><div><span class="mode-label">${catIcon(c.id)} ${c.name}</span><h1>${g.done ? 'Your result' : c.verb}</h1><p class="subtle round-meta">${c.id === 'anidle' ? `Guess ${g.attempt} / 22` : `Question ${g.index + 1} / 3`} <span class="difficulty ${level.toLowerCase()}">${level}</span></p></div><div class="game-heading-actions">${isLoop() && !g.done ? button('loop-restart', '↻ New loop', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${state.mode === 'infinity' && !social.active && !canAdvance(session()) && hasProgress(session()) ? button('infinity-restart', '↻ Fresh round', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${button('help', '?', 'btn ghost small', 'aria-label="Show rules"')}</div></div><div class="game-layout"><section class="game-panel" data-category="${c.id}" aria-label="${esc(c.name)}">${g.done ? categorySummary(g) : `${selected === 'screenshot' ? screenshotView(g) : selected === 'character' ? characterView(g) : selected === 'anidle' ? anidleView(g) : musicView(g)}${g.scores.length > g.index ? resultView(g) : ''}`}</section></div>`;
+    level = g.levels?.[g.index] || 'Mix',
+    key = gameKey();
+  if (lastGame?.key === key && !lastGame.done && g.done && selected !== 'anidle') freshFinish = key;
+  else if (freshFinish !== key) freshFinish = null;
+  lastGame = {key, done: g.done};
+  const overview = g.done && freshFinish !== key;
+  return `${modeToolbar()}<div class="game-heading" data-category="${c.id}"><div><span class="mode-label">${catIcon(c.id)} ${c.name}</span><h1>${overview ? 'Your result' : c.verb}</h1><p class="subtle round-meta">${c.id === 'anidle' ? `Guess ${g.attempt} / 22` : `Question ${g.index + 1} / 3`} <span class="difficulty ${level.toLowerCase()}">${level}</span></p></div><div class="game-heading-actions">${isLoop() && !g.done ? button('loop-restart', '↻ New loop', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${state.mode === 'infinity' && !social.active && !canAdvance(session()) && hasProgress(session()) ? button('infinity-restart', '↻ Fresh round', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${button('help', '?', 'btn ghost small', 'aria-label="Show rules"')}</div></div><div class="game-layout"><section class="game-panel" data-category="${c.id}" aria-label="${esc(c.name)}">${overview ? categorySummary(g) : `${selected === 'screenshot' ? screenshotView(g) : selected === 'character' ? characterView(g) : selected === 'anidle' ? anidleView(g) : musicView(g)}${g.scores.length > g.index ? resultView(g) : ''}`}</section></div>`;
 }
 const LOCK_ICON =
   '<svg class="hint-lock" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M5 7V5a3 3 0 0 1 6 0v2h.5A1.5 1.5 0 0 1 13 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13.5v-5A1.5 1.5 0 0 1 4.5 7H5Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"/></svg>';
@@ -1224,17 +1237,17 @@ function nextCategory() {
   }
   return null;
 }
-function nextCategoryButton() {
+function nextCategoryButton(cls = 'btn') {
   const next = nextCategory();
   return next
-    ? button('play:' + next.id, `Next: ${next.name} →`)
-    : button('home', state.mode === 'daily' ? 'See your daily result →' : 'See your round result →');
+    ? button('play:' + next.id, `Next: ${next.name} →`, cls)
+    : button('home', state.mode === 'daily' ? 'See your daily result →' : 'See your round result →', cls);
 }
 function resultView(g) {
   const score = g.scores[g.index],
     a = selected === 'character' ? null : anime(g.questions[g.index]),
     answer = g.answers[g.index];
-  return `<div class="result ${score === 0 ? 'wrong' : ''}" role="status"><strong>${score === 0 ? 'Question complete.' : 'Well spotted!'}</strong><div class="result-score">${fmt(score)} points</div>${a ? `<p>The answer: <strong>${titleMarkup(a)}</strong></p>` : ''}${answer?.value ? `<p class="subtle">Your answer: ${esc(answer.value)}</p>` : ''}${g.done ? `<p style="margin-top:8px">Category complete: ${fmt(g.scores.reduce((a, b) => a + b, 0))} / ${fmt(cat(selected).max)} points.</p>${isLoop() ? button('loop-next', '⟳ Next loop round') : nextCategoryButton()}` : button('continue', 'Next question')}</div>`;
+  return `<div class="result ${score === 0 ? 'wrong' : ''}" role="status"><strong>${score === 0 ? 'Question complete.' : 'Well spotted!'}</strong><div class="result-score">${fmt(score)} points</div>${a ? `<p>The answer: <strong>${titleMarkup(a)}</strong></p>` : ''}${answer?.value ? `<p class="subtle">Your answer: ${esc(answer.value)}</p>` : ''}${g.done ? `<p style="margin-top:8px">Category complete: ${fmt(g.scores.reduce((a, b) => a + b, 0))} / ${fmt(cat(selected).max)} points.</p><div class="result-actions">${button('show-overview', 'Overview')}${isLoop() ? button('loop-next', '⟳ Next loop round', 'btn ghost') : nextCategoryButton('btn ghost')}</div>` : button('continue', 'Next question')}</div>`;
 }
 function statsView() {
   return statistics.view();
@@ -1740,6 +1753,22 @@ async function handleAction(action) {
       const player = app.querySelector('.media-player');
       await (player?.requestFullscreen?.() ?? player?.webkitRequestFullscreen?.());
     }
+    return;
+  }
+  if (action === 'show-overview') {
+    freshFinish = null;
+    render();
+    window.scrollTo({top: 0, behavior: 'smooth'});
+    return;
+  }
+  if (action.startsWith('enlarge-scene:')) {
+    const [r, i] = action.split(':').slice(1).map(Number),
+      src = questionFrames(session().games.screenshot, r)[i];
+    if (!src) return;
+    dialog.classList.add('scene-dialog');
+    dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">Question ${r + 1} · Scene ${i + 1}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><img class="scene-large" ${fastSrc(src, 1600, esc)} alt="Anime scene ${i + 1} of question ${r + 1}">`;
+    dialog.querySelector('img').addEventListener('error', (e) => recoverImage(e.target), {once: true});
+    dialog.showModal();
     return;
   }
   if (action === 'close-dialog') {
@@ -2379,10 +2408,14 @@ app.addEventListener('click', (e) => {
   handleAction(b.dataset.action).catch(onError);
 });
 dialog.addEventListener('click', (e) => {
+  if (e.target === dialog && dialog.classList.contains('scene-dialog')) return dialog.close();
   const b = e.target.closest('[data-action]');
   if (b) handleAction(b.dataset.action).catch(onError);
 });
-dialog.addEventListener('close', stopAudio);
+dialog.addEventListener('close', () => {
+  stopAudio();
+  dialog.classList.remove('scene-dialog');
+});
 dialog.addEventListener('submit', (e) => {
   if (e.target.dataset.communityForm) {
     e.preventDefault();
