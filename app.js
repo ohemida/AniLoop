@@ -966,12 +966,27 @@ function dailyGate() {
     waiting = !accountChecked || (signedIn && (cloudDaily.loading || !cloudDaily.error));
   return `${modeToolbar()}<section class="hero hub-hero daily-gate"><div class="hero-copy"><span class="hub-mode">Daily quiz</span><h1>${waiting ? 'Loading today’s daily…' : signedIn ? 'The daily quiz is unavailable.' : 'One daily. One try.'}</h1><p>${waiting ? 'Fetching today’s questions from the server.' : signedIn ? esc(cloudDaily.error) : 'The daily quiz is the same for every player and counts for the leaderboard, so it needs an account: each account gets exactly one attempt and every answer is checked on the server. Infinity and Category loops stay free for everyone, no account needed.'}</p><div class="hero-actions">${waiting ? '' : signedIn ? button('daily-retry', 'Try again') : button('login', 'Sign in to play') + button('register', 'Create account', 'btn ghost')}${button('mode-infinity', 'Play Infinity', 'btn ghost')}${button('mode-loop', 'Category loop', 'btn ghost')}</div></div></section>`;
 }
+/** True when every anime (and character) a session refers to exists in the given library. */
+function sessionAnimeKnown(s, entries) {
+  const index = catalogIndex(entries);
+  return CATEGORIES.every((c) => {
+    const g = s?.games?.[c.id];
+    if (!g || !Array.isArray(g.questions)) return false;
+    if (!g.questions.flat().every((id) => index.byId.has(id))) return false;
+    return (
+      c.id !== 'character' ||
+      (g.characterRefs || []).every((refs, r) =>
+        refs.every((ref, i) => index.byId.get(g.questions[r]?.[i])?.characters?.some((x) => x.id === ref)),
+      )
+    );
+  });
+}
 // ===== Archive: replay past daily quizzes as practice (no leaderboard, shards or streaks) =====
 const validPastDay = (p) =>
   !!p &&
   /^\d{4}-\d{2}-\d{2}$/.test(p.day || '') &&
   p.session?.version === 2 &&
-  CATEGORIES.every((c) => Array.isArray(p.session.games?.[c.id]?.questions));
+  sessionAnimeKnown(p.session, cloudMode ? starter.anime : pack.anime);
 function prettyDay(day) {
   const [y, m, d] = String(day).split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
@@ -2661,6 +2676,7 @@ const friends = createFriends({
   },
 });
 const social = createSocial({
+  playable: (s) => sessionAnimeKnown(s, starter.anime),
   appearanceTeaser: () => appearance.rewardsTeaser(),
   titleMarkup,
   app,
@@ -2694,6 +2710,7 @@ const social = createSocial({
 const cloudDaily = createCloudDaily({
   api: communityAPI,
   user: () => currentUser,
+  playable: (s) => sessionAnimeKnown(s, starter.anime),
   toast,
   setRewards: (value) => {
     social.setRewards(value);

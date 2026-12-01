@@ -62,6 +62,11 @@ export function createCloudDaily(ctx) {
     loading = (async () => {
       try {
         const next = await ctx.api('/api/daily');
+        // A server still on an older anime library would send anime this page doesn't know; never render that.
+        if (next?.session && ctx.playable && !ctx.playable(next.session))
+          throw new Error(
+            'Today’s daily quiz is being updated to the new anime library. Please try again in a few minutes.',
+          );
         if (ctx.user()?.id === owner) {
           merge(next);
           error = '';

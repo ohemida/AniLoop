@@ -355,3 +355,19 @@ test('each day keeps the questions everyone got, even after the pool changes',as
   assert.deepEqual(archived.session.games.character.characterRefs,played.games.character.characterRefs);
  }
 });
+
+test('a daily saved with an outdated pool version is rebuilt without granting a second scored attempt',async()=>{
+ const repo=new FakeRepo(),api=new CloudService(repo,pack,{dailySecret:'test-secret'});
+ const todayKey=new Date().toISOString().slice(0,10);
+ const first=(await api.daily(users.one)).session;
+ // simulate a record from an earlier build: same pack key, but a character that no longer exists
+ const doc=repo.docs.get('daily:'+users.one);
+ doc.value.session.games.character.characterRefs[0][0]='al-gone';
+ doc.value.scored=true;
+ repo.docs.delete('daily-set:'+todayKey);
+ const again=(await api.daily(users.one)).session;
+ assert.notEqual(again.games.character.characterRefs[0][0],'al-gone');
+ assert.ok(api.playableSession(again));
+ assert.equal(repo.docs.get('daily:'+users.one).value.scored,true);
+ assert.deepEqual(again.games.anidle.questions,first.games.anidle.questions);
+});

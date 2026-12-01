@@ -132,6 +132,8 @@ export function createSocial(ctx) {
   }
   function roomView() {
     if (!room) return roomsView();
+    if (room.session && ctx.playable && !ctx.playable(room.session))
+      return `<section class="room-heading"><div><span class="mode-label">Room ${esc(room.code)}</span><h1>This room uses the old anime library.</h1><p class="subtle">AniLoop switched to a new anime library, so this room's questions can't be shown anymore. Leave it and start a new room.</p></div>${btn('social:leave', 'Leave room', 'btn')}</section>`;
     if (sharingDrafts()) queueMicrotask(applyDrafts);
     const category = CATEGORIES.find((c) => c.id === room.category),
       g = room.session?.games[room.category];

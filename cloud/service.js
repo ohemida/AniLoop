@@ -124,11 +124,22 @@ export class CloudService {
   }
   // Each day's question set is stored the first time it is built ('daily-set:<day>'), so the daily, the admin
   // answers and the archive always show the questions everyone got, even after the anime pool is rebuilt.
+  // A stored session is only usable if every anime and character it refers to is still in the current pool
+  // (a rebuilt pool can merge films into their show or move a character to another entry).
   playableSession(session) {
-    this.animeIds ??= new Set(this.pack.anime.map((a) => a.id));
+    this.byId ??= new Map(this.pack.anime.map((a) => [a.id, a]));
     return (
       !!session?.games &&
-      CATEGORIES.every((c) => session.games[c.id]?.questions?.flat().every((id) => this.animeIds.has(id)))
+      CATEGORIES.every((c) => {
+        const g = session.games[c.id];
+        if (!g?.questions?.flat().every((id) => this.byId.has(id))) return false;
+        return (
+          c.id !== 'character' ||
+          (g.characterRefs || []).every((refs, r) =>
+            refs.every((ref, i) => this.byId.get(g.questions[r]?.[i])?.characters?.some((x) => x.id === ref)),
+          )
+        );
+      })
     );
   }
   async dailySet(day, tx = null) {
@@ -152,12 +163,13 @@ export class CloudService {
     return transaction(this.repo, actor, async (tx) => {
       const key = 'daily:' + actor;
       let record = await tx.get(key);
-      if (!record || record.day !== day || record.packKey !== this.pack.key) {
+      if (!record || record.day !== day || record.packKey !== this.pack.key || !this.playableSession(record.session)) {
         const set = await this.dailySet(day, tx);
         if (!set.stored) await tx.put('daily-set:' + day, {day, session: set.session}, null);
         const session = JSON.parse(JSON.stringify(set.session));
         session.seed = day;
-        record = {day, packKey: this.pack.key, session, scored: false};
+        // A same-day rebuild (outdated set) keeps the scored flag, so nobody gets a second scored attempt.
+        record = {day, packKey: this.pack.key, session, scored: record?.day === day ? !!record.scored : false};
         await tx.put(key, record, actor);
       }
       return this.dailyView(record);
@@ -170,7 +182,7 @@ export class CloudService {
         const key = 'daily:' + actor,
           record = await tx.get(key);
         check(
-          record && record.day === day && record.packKey === this.pack.key,
+          record && record.day === day && record.packKey === this.pack.key && this.playableSession(record.session),
           'A new daily quiz has started. Reload to play it.',
           409,
         );
