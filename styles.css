@@ -10694,3 +10694,75 @@ main h1[tabindex='-1']:focus-visible {
   background: var(--tile);
   text-align: center;
 }
+
+/* Compact header: logo · menu · profile picture + settings on one row; categories (games only) below. */
+.sidebar .header-inner {
+  padding: 10px 28px;
+  gap: 0 20px;
+}
+.sidebar .brand {
+  font-size: 1.4rem;
+}
+.sidebar .brand img {
+  width: 32px;
+  height: 32px;
+}
+.sidebar .sidebar-links {
+  grid-column: 2;
+  grid-row: 1;
+  justify-content: center;
+  margin: 0;
+}
+.sidebar .sidebar-links button {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.sidebar nav[aria-label='categories'] {
+  grid-row: 2;
+  padding: 2px 0 8px;
+  gap: 6px;
+}
+.sidebar nav[aria-label='categories'] button {
+  padding: 6px 12px;
+  font-size: 0.72rem;
+}
+.sidebar nav[aria-label='categories'] button small {
+  display: none;
+}
+.sidebar .header-end .account-entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  max-width: none;
+}
+.sidebar .header-end .account-entry:hover {
+  background: var(--tile-2);
+}
+.sidebar .header-end .account-entry > span:last-child {
+  display: inline;
+}
+.account-gear {
+  font-size: 1.35rem;
+  line-height: 1;
+  color: var(--muted);
+}
+.account-entry:hover .account-gear {
+  color: var(--ink);
+}
+.account-signin {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+@media (max-width: 1080px) {
+  .sidebar .sidebar-links {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    margin-top: 6px;
+  }
+  .sidebar nav[aria-label='categories'] {
+    grid-row: 3;
+  }
+}

@@ -891,7 +891,7 @@ function shell(content) {
     .map(([id, label]) => button(id, label, view === id ? 'active' : ''))
     .join(
       '',
-    )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end"><button type="button" class="account-entry" data-action="account"><span class="avatar ${social.frameClass()}">${ownProfileImage() || esc(shownUser() ? shownUser().username.slice(0, 2).toUpperCase() : 'You')}</span><span>${esc(shownUser()?.username || 'Guest player')}<small>${shownUser() ? 'Manage account' : 'Sign in / create account'}</small></span></button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${social.active ? 'Room progress saved on the server' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span></footer>`;
+    )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end"><button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? 'Account settings for ' + esc(shownUser().username) : 'Sign in or create an account'}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}"><span class="avatar ${social.frameClass()}">${ownProfileImage() || esc(shownUser() ? shownUser().username.slice(0, 2).toUpperCase() : 'You')}</span>${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : '<span class="account-signin">Sign in</span>'}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${social.active ? 'Room progress saved on the server' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span></footer>`;
 }
 function sidebarProgress(s, count) {
   if (isLoop()) {
@@ -2589,7 +2589,8 @@ async function init() {
     if (remoteDaily()) render();
     if (view === 'leaderboard') await loadLeaderboard();
     else if (view === 'friends') await friends.load();
-    else if (['home', 'account', 'appearance', 'room', 'rooms', 'rewards'].includes(view)) render();
+    // Redraw every page once the account is known, so the header shows the signed-in player everywhere.
+    else render();
     if (initialRoute.view === 'home') social.boot();
     setInterval(() => {
       updateCountdown();
