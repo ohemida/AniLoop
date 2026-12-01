@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {compareAnime, sameSeries} from '../core.js';
+import {answerRoom} from '../cloud/engine.js';
+
+const pack = JSON.parse(readFileSync(new URL('../data/pool.json', import.meta.url)));
+const lite = JSON.parse(readFileSync(new URL('../data/pool-lite.json', import.meta.url)));
+const byTitle = (t) => pack.anime.find((a) => a.title === t);
+
+test('studio and source match regardless of capitalisation and punctuation', () => {
+  const a = {year: 2020, studio: 'WHITE FOX', source: 'Light Novel', genres: [], tags: []},
+    b = {year: 2016, studio: 'White Fox', source: 'Light novel', genres: [], tags: []};
+  const c = compareAnime(a, b);
+  assert.equal(c.studio, true);
+  assert.equal(c.source, true);
+  assert.equal(compareAnime({...a, studio: ''}, {...b, studio: ''}).studio, false);
+});
+
+test('the pool uses one spelling per studio and source', () => {
+  for (const field of ['studio', 'source']) {
+    const seen = new Map();
+    for (const a of pack.anime) {
+      if (!a[field]) continue;
+      const key = a[field].toLowerCase().replace(/[\W_]+/g, '');
+      if (seen.has(key)) assert.equal(seen.get(key), a[field], `${field} spelled two ways`);
+      else seen.set(key, a[field]);
+    }
+  }
+});
+
+test('seasons and sequels are merged into one entry whose aliases cover every season', () => {
+  const holders = (t) => pack.anime.filter((a) => a.aliases.includes(t));
+  for (const [season, main] of [
+    ['Shingeki no Kyojin Season 2', 'Shingeki no Kyojin'],
+    ['Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season', 'Re:Zero kara Hajimeru Isekai Seikatsu'],
+    ['One Punch Man 2', 'One Punch Man'],
+  ]) {
+    const hits = holders(season);
+    assert.equal(hits.length, 1, season);
+    assert.equal(hits[0].title, main);
+    assert.ok(hits[0].seasons > 1);
+  }
+  // a separate story with a similar name stays separate
+  assert.notEqual(holders('Kidou Senshi Gundam 00')[0]?.id, byTitle('Kidou Senshi Gundam')?.id);
+  // the browser copy is the same pool
+  assert.equal(lite.anime.length, pack.anime.length);
+});
+
+test('a later season title is accepted as the correct answer for the merged show', () => {
+  const aot = byTitle('Shingeki no Kyojin');
+  const g = {questions: [aot.id], guesses: [], attempt: 5, hints: [], scores: [], answers: []};
+  answerRoom(g, 'anidle', 0, {value: 'Shingeki no Kyojin Season 2'}, pack, false);
+  assert.equal(g.answers[0].correct, true);
+  assert.equal(g.scores[0], 9000);
+  const other = {questions: [aot.id], guesses: [], attempt: 5, hints: [], scores: [], answers: []};
+  answerRoom(other, 'anidle', 0, {value: 'Steins;Gate'}, pack, false);
+  assert.equal(other.scores.length, 0);
+  assert.equal(other.attempt, 6);
+  assert.ok(sameSeries(aot, aot));
+});

@@ -1,0 +1,452 @@
+:root {
+  color-scheme: dark;
+}
+/* Admin page sits on the site's theme + backdrop (styles.css); only admin parts are styled here. */
+body.admin-page {
+  color: var(--ink);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+.admin-page main {
+  max-width: 1080px;
+  margin: 28px auto 60px;
+  padding: 0 20px;
+}
+.admin-page a {
+  color: var(--accent-soft, var(--accent));
+}
+.admin-page h1 {
+  font-size: 2.2rem;
+  margin: 0.4em 0 0.2em;
+}
+.admin-page h2 {
+  margin: 0 0 4px;
+}
+.admin-page p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.admin-page section,
+.admin-page article.report {
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 20px);
+  padding: 22px;
+  margin: 22px 0;
+}
+article.report {
+  background: var(--tile-2);
+}
+article.report p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-page input,
+.admin-page button,
+.admin-page select {
+  font: inherit;
+  background: var(--tile-2);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.admin-page button {
+  cursor: pointer;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b0b0b;
+  font-weight: 600;
+}
+button.ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+button.danger {
+  color: #ff9aa8;
+  border-color: #5a2f39;
+}
+button:hover {
+  filter: brightness(1.12);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.hidden {
+  display: none;
+}
+:focus-visible {
+  outline: 2px solid var(--accent-soft, var(--accent));
+  outline-offset: 3px;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 0.8rem;
+  margin: 6px 0 0;
+}
+.overview {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 18px;
+}
+.stat {
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.stat strong {
+  display: block;
+  font-size: 1.5rem;
+}
+.stat span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.filter-state {
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+}
+.filter-state.ok {
+  background: #14231c;
+  border: 1px solid #2f5a44;
+  color: #a6e3c2;
+}
+.filter-state.warn {
+  background: #2a1d14;
+  border: 1px solid #6b4a2a;
+  color: #ffd2a3;
+}
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.section-head p {
+  margin: 4px 0 0;
+  max-width: 620px;
+}
+#player-search {
+  min-width: 240px;
+}
+.players {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.player {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--tile-2);
+  overflow: hidden;
+}
+.player.open {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.player-head {
+  display: grid;
+  grid-template-columns: minmax(120px, 1.2fr) 70px 110px minmax(160px, 1.4fr) 140px;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  padding: 12px 16px;
+  font-weight: 400;
+}
+.player-head strong {
+  overflow-wrap: anywhere;
+}
+.badge {
+  font-size: 0.72rem;
+  justify-self: start;
+}
+.badge.admin {
+  background: var(--accent);
+  color: #0b0b0b;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-weight: 700;
+}
+.player-body {
+  padding: 6px 16px 16px;
+  border-top: 1px solid var(--line);
+}
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.row > label {
+  min-width: 110px;
+  color: var(--accent-soft, var(--accent));
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.row input[type='number'] {
+  width: 140px;
+}
+.picture-review {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.picture {
+  background: var(--tile-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  text-align: center;
+  margin: 0;
+}
+.picture img {
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  margin: 0 auto 8px;
+}
+.picture h3 {
+  font-size: 0.95rem;
+  margin: 0 0 10px;
+}
+.picture button {
+  margin: 3px;
+}
+.picture-feedback {
+  color: var(--muted, #bcb6c1);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  margin: 8px 0 0;
+}
+.picture-feedback:empty {
+  display: none;
+}
+@media (max-width: 760px) {
+  .overview {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .player-head {
+    grid-template-columns: 1fr auto;
+  }
+  .player-head span.muted {
+    grid-column: 1/-1;
+    font-size: 0.8rem;
+  }
+  .row > label {
+    min-width: 100%;
+  }
+}
+.daily-answers {
+  display: grid;
+  gap: 14px;
+  margin-top: 6px;
+}
+.daily-category {
+  background: var(--tile-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.daily-category h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: var(--accent-soft, var(--accent));
+}
+.daily-round {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.daily-round:first-of-type {
+  border-top: 0;
+}
+.daily-round > span {
+  min-width: 96px;
+}
+.daily-round img {
+  width: 64px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--paper);
+}
+.daily-round strong {
+  display: block;
+}
+.daily-round small {
+  color: var(--muted);
+}
+.daily-characters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1;
+}
+.daily-character img {
+  width: 60px;
+  height: 80px;
+  object-fit: cover;
+  display: block;
+}
+.daily-character strong {
+  font-size: 0.85rem;
+  margin-top: 4px;
+}
+.daily-character small {
+  display: block;
+  font-size: 0.72rem;
+}
+@media (max-width: 760px) {
+  .daily-characters {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .daily-round {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+/* Header and controls matching the game. */
+.admin-top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.admin-top-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.admin-top .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 1.35rem;
+  text-decoration: none;
+}
+.admin-top .brand img {
+  width: 34px;
+  height: 34px;
+}
+.admin-top nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.admin-top nav a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+.admin-top nav a:hover {
+  color: var(--ink);
+  background: var(--tile-2);
+}
+.admin-top nav a[aria-current='page'] {
+  color: var(--ink);
+  background: var(--tile-2);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.admin-page .mode-label {
+  color: var(--accent-soft, var(--accent));
+}
+.admin-page section {
+  border: 0;
+}
+.admin-page button {
+  border-radius: 12px;
+  padding: 9px 14px;
+  box-shadow: 0 3px 0 var(--press);
+}
+.admin-page button.ghost,
+.admin-page button.danger,
+.admin-page .player-head {
+  box-shadow: none;
+}
+.admin-page button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.admin-page input,
+.admin-page select {
+  background: color-mix(in srgb, var(--paper) 70%, #000);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.admin-page input:focus,
+.admin-page select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.admin-page .stat {
+  border: 0;
+  border-radius: 16px;
+}
+.admin-page .stat strong {
+  color: var(--accent-soft, var(--accent));
+}
+/* Player rows are buttons, but should read as list rows, not accent buttons. */
+.admin-page .player-head {
+  background: none;
+  color: var(--ink);
+  border: 0;
+  border-radius: 0;
+  padding: 12px 16px;
+  font-weight: 400;
+}
+.admin-page .player-head:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  filter: none;
+}
+.admin-page .player {
+  border: 0;
+  border-radius: 14px;
+}
+.admin-page .player.open {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.admin-page .badge:empty {
+  visibility: hidden;
+}
+.admin-page .badge {
+  background: none;
+  box-shadow: none;
+}
+.admin-page .badge.admin {
+  background: var(--accent);
+  color: #0b0b0b;
+}
