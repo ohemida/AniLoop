@@ -59,3 +59,16 @@ test('a later season title is accepted as the correct answer for the merged show
   assert.equal(other.attempt, 6);
   assert.ok(sameSeries(aot, aot));
 });
+
+test('each character belongs to exactly one anime, and films join their show', () => {
+  const owners = new Map();
+  for (const a of pack.anime)
+    for (const c of a.characters) {
+      assert.ok(!owners.has(c.id), `${c.name} is in ${owners.get(c.id)} and ${a.title}`);
+      owners.set(c.id, a.title);
+    }
+  const fairyTail = byTitle('FAIRY TAIL');
+  assert.ok(fairyTail.characters.some((c) => /Fullbuster/.test(c.name)));
+  assert.ok(fairyTail.aliases.some((t) => /Houou no Miko|Phoenix Priestess/i.test(t)));
+  assert.ok(!pack.anime.some((a) => /^FAIRY TAIL: (DRAGON CRY|Houou no Miko)$/.test(a.title)));
+});

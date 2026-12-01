@@ -10682,3 +10682,15 @@ main h1[tabindex='-1']:focus-visible {
   display: inline-block;
   margin-bottom: 6px;
 }
+.archive-rebuilt {
+  color: var(--muted);
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+.archive-empty {
+  color: var(--muted);
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--tile);
+  text-align: center;
+}

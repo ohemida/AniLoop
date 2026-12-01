@@ -234,10 +234,17 @@ function seriesKeys(media) {
   // Union sequel/prequel chains inside the pool: seasons of one show share a key.
   const parent = new Map(media.map((m) => [m.id, m.id])),
     find = (x) => (parent.get(x) === x ? x : (parent.set(x, find(parent.get(x))), parent.get(x)));
+  // Films, shorts and recaps linked to a show as side story / parent / summary belong to that show too
+  // (e.g. the Fairy Tail films). Separate TV/ONA spin-offs stay their own entry.
+  const formatOf = new Map(media.map((m) => [m.id, m.format])),
+    short = (id) => ['MOVIE', 'TV_SHORT', 'SPECIAL'].includes(formatOf.get(id));
   for (const m of media)
-    for (const e of m.relations?.edges || [])
-      if (['SEQUEL', 'PREQUEL'].includes(e.relationType) && e.node.type === 'ANIME' && parent.has(e.node.id))
-        parent.set(find(m.id), find(e.node.id));
+    for (const e of m.relations?.edges || []) {
+      if (e.node.type !== 'ANIME' || !parent.has(e.node.id)) continue;
+      const sequel = ['SEQUEL', 'PREQUEL'].includes(e.relationType),
+        attached = ['SIDE_STORY', 'PARENT', 'SUMMARY'].includes(e.relationType) && (short(m.id) || short(e.node.id));
+      if (sequel || attached) parent.set(find(m.id), find(e.node.id));
+    }
   const groups = new Map();
   for (const m of media) groups.set(find(m.id), [...(groups.get(find(m.id)) || []), m]);
   const keys = new Map();
@@ -362,6 +369,17 @@ function mergeSeries(anime) {
   }
   // Difficulty from popularity after merging (most popular third Easy, middle Medium, rest Hard).
   out.sort((a, b) => b._pop - a._pop);
+  // A character belongs to one anime only: the most popular entry they appear in (crossovers, spin-offs).
+  const owner = new Set();
+  for (const e of out) {
+    e.characters = e.characters.filter((c) => !owner.has(c.id) && owner.add(c.id));
+    Object.assign(e, {
+      character: e.characters[0]?.name || '',
+      characterAliases: e.characters[0]?.aliases || [],
+      characterImage: e.characters[0]?.image || null,
+      popularCharacter: e.characters[0]?.name || e.popularCharacter,
+    });
+  }
   out.forEach((e, i) => {
     const level = tercile(i, out.length);
     // A screenshot question shows three different scenes, so fewer than three stills are not usable.

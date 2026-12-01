@@ -15,7 +15,7 @@ import {
   dailyAction,
 } from './engine.js';
 import {transaction} from './store.js';
-import {CATEGORIES, createSession, totalScore} from '../core.js';
+import {CATEGORIES, createSession, totalScore, ARCHIVE_START} from '../core.js';
 
 const validId = (value) => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
 const cleanText = (value, max) =>
@@ -101,15 +101,14 @@ export class CloudService {
     );
     return [...bytes.slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
   }
-  // Archive: an earlier daily quiz (last 30 days, never today) for practice. Its questions are no longer
+  // Archive: an earlier daily quiz (from the first daily on ARCHIVE_START up to yesterday) for practice. Its questions are no longer
   // secret once the day is over, so guests may play it too; nothing here touches scores or rewards.
   async dailyArchive(day) {
-    const now = today(),
-      age = /^\d{4}-\d{2}-\d{2}$/.test(day || '') ? (Date.parse(now) - Date.parse(day)) / 86400000 : NaN;
-    check(Number.isInteger(age) && age >= 1 && age <= 30, 'Choose a day from the last 30 days.');
-    const session = createSession('daily', day, await this.dailySeed(day), this.pack.anime, this.pack.key);
+    const valid = /^\d{4}-\d{2}-\d{2}$/.test(day || '') && !Number.isNaN(Date.parse(day));
+    check(valid && day >= ARCHIVE_START && day < today(), 'Choose a day between the first daily and yesterday.');
+    const {session, original} = await this.dailySet(day);
     session.seed = day;
-    return {day, session};
+    return {day, session, original};
   }
   dailyView(record, account = null, earned = 0) {
     const finished = CATEGORIES.every((c) => record.session.games[c.id].done);
@@ -123,14 +122,40 @@ export class CloudService {
       earned,
     };
   }
+  // Each day's question set is stored the first time it is built ('daily-set:<day>'), so the daily, the admin
+  // answers and the archive always show the questions everyone got, even after the anime pool is rebuilt.
+  playableSession(session) {
+    this.animeIds ??= new Set(this.pack.anime.map((a) => a.id));
+    return (
+      !!session?.games &&
+      CATEGORIES.every((c) => session.games[c.id]?.questions?.flat().every((id) => this.animeIds.has(id)))
+    );
+  }
+  async dailySet(day, tx = null) {
+    const key = 'daily-set:' + day,
+      stored = tx ? await tx.get(key) : (await this.repo.getRuntime(key))?.value;
+    if (this.playableSession(stored?.session))
+      return {
+        session: {...JSON.parse(JSON.stringify(stored.session)), packKey: this.pack.key},
+        original: true,
+        stored: true,
+      };
+    // Days before stored sets existed (or whose anime left the pool) are rebuilt from the seed and the current pool.
+    return {
+      session: createSession('daily', day, await this.dailySeed(day), this.pack.anime, this.pack.key),
+      original: false,
+      stored: false,
+    };
+  }
   async daily(actor) {
-    const day = today(),
-      seed = await this.dailySeed(day);
+    const day = today();
     return transaction(this.repo, actor, async (tx) => {
       const key = 'daily:' + actor;
       let record = await tx.get(key);
       if (!record || record.day !== day || record.packKey !== this.pack.key) {
-        const session = createSession('daily', day, seed, this.pack.anime, this.pack.key);
+        const set = await this.dailySet(day, tx);
+        if (!set.stored) await tx.put('daily-set:' + day, {day, session: set.session}, null);
+        const session = JSON.parse(JSON.stringify(set.session));
         session.seed = day;
         record = {day, packKey: this.pack.key, session, scored: false};
         await tx.put(key, record, actor);
@@ -854,8 +879,7 @@ export class CloudService {
   async adminDailyAnswers(actor) {
     check(await this.repo.isAdmin(actor), 'Administrator access required.', 403);
     const day = today(),
-      seed = await this.dailySeed(day),
-      session = createSession('daily', day, seed, this.pack.anime, this.pack.key),
+      {session} = await this.dailySet(day),
       byId = new Map(this.pack.anime.map((a) => [a.id, a]));
     const title = (a) => (a ? a.englishTitle || a.alternativeTitle || a.title : 'Unknown anime'),
       song = (m) => (m ? [m.song, m.artist].filter(Boolean).join(' – ') : '');

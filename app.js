@@ -32,6 +32,7 @@ import {
   poolCounts,
   eligible,
   summarizeAnidle,
+  ARCHIVE_START,
   sameSeries,
   videoBounds,
 } from './core.js';
@@ -911,7 +912,7 @@ function modeToolbar() {
     ...(isArchive() ? [['archive', '🗓 ' + prettyDay(state.pastDay.day)]] : []),
   ];
   const loopCat = cat(selected || state.loopCategory);
-  return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label]) => button('mode-' + id, label, state.mode === id && view !== 'archive' ? 'selected' : '', 'aria-pressed="' + (state.mode === id && view !== 'archive') + '"')).join('')}${button('archive', 'Archive', 'toolbar-archive' + (view === 'archive' ? ' selected' : ''), 'title="Play past daily quizzes"')}</div><span class="round-label">${view === 'archive' ? 'Practice · not on the leaderboard' : state.mode === 'infinity' ? `Round <strong>${session().number}</strong> · No time limit` : state.mode === 'loop' ? (view === 'game' ? `${esc(loopCat.name)} loop · Round <strong>${session().number}</strong>` : 'Endless rounds of one category') : isArchive() ? 'Archive practice · not on the leaderboard' : `${cloudMode && cloudDaily.day ? cloudDaily.day + ' (UTC)' : new Date().toLocaleDateString('en-US')} · <span id="countdown"></span>`}</span></div>`;
+  return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label]) => button('mode-' + id, label, state.mode === id && view !== 'archive' ? 'selected' : '', 'aria-pressed="' + (state.mode === id && view !== 'archive') + '"')).join('')}${button('archive', 'Archive', 'toolbar-archive' + (view === 'archive' ? ' selected' : ''), 'title="Play past daily quizzes"')}</div><span class="round-label">${view === 'archive' ? 'Practice · not on the leaderboard' : state.mode === 'infinity' ? `Round <strong>${session().number}</strong> · No time limit` : state.mode === 'loop' ? (view === 'game' ? `${esc(loopCat.name)} loop · Round <strong>${session().number}</strong>` : 'Endless rounds of one category') : isArchive() ? (state.pastDay.original === false ? 'Archive practice · rebuilt questions' : 'Archive practice · not on the leaderboard') : `${cloudMode && cloudDaily.day ? cloudDaily.day + ' (UTC)' : new Date().toLocaleDateString('en-US')} · <span id="countdown"></span>`}</span></div>`;
 }
 function hasProgress(s) {
   return Object.values(s?.games || {}).some((g) => g.scores?.length);
@@ -966,7 +967,6 @@ function dailyGate() {
   return `${modeToolbar()}<section class="hero hub-hero daily-gate"><div class="hero-copy"><span class="hub-mode">Daily quiz</span><h1>${waiting ? 'Loading today’s daily…' : signedIn ? 'The daily quiz is unavailable.' : 'One daily. One try.'}</h1><p>${waiting ? 'Fetching today’s questions from the server.' : signedIn ? esc(cloudDaily.error) : 'The daily quiz is the same for every player and counts for the leaderboard, so it needs an account: each account gets exactly one attempt and every answer is checked on the server. Infinity and Category loops stay free for everyone, no account needed.'}</p><div class="hero-actions">${waiting ? '' : signedIn ? button('daily-retry', 'Try again') : button('login', 'Sign in to play') + button('register', 'Create account', 'btn ghost')}${button('mode-infinity', 'Play Infinity', 'btn ghost')}${button('mode-loop', 'Category loop', 'btn ghost')}</div></div></section>`;
 }
 // ===== Archive: replay past daily quizzes as practice (no leaderboard, shards or streaks) =====
-const ARCHIVE_DAYS = 30;
 const validPastDay = (p) =>
   !!p &&
   /^\d{4}-\d{2}-\d{2}$/.test(p.day || '') &&
@@ -978,42 +978,53 @@ function prettyDay(day) {
 }
 // Live site: the daily changes at midnight UTC; local play uses the local date.
 const archiveToday = () => (cloudMode ? new Date().toISOString().slice(0, 10) : dayKey());
+// Every day from AniLoop's first daily (ARCHIVE_START) up to yesterday, newest first.
 function archiveDays() {
   const [y, m, d] = archiveToday().split('-').map(Number),
     days = [];
-  for (let i = 1; i <= ARCHIVE_DAYS; i++) days.push(dayKey(new Date(y, m - 1, d - i)));
+  for (let i = 1; ; i++) {
+    const day = dayKey(new Date(y, m - 1, d - i));
+    if (day < ARCHIVE_START) break;
+    days.push(day);
+  }
   return days;
 }
 function rememberPastDay() {
   const p = state.pastDay;
   if (!p || !hasProgress(p.session)) return;
-  (state.archiveScores ??= {})[p.day] = {score: totalScore(p.session), done: completedCount(p.session)};
+  (state.archiveScores ??= {})[p.day] = {
+    score: totalScore(p.session),
+    done: completedCount(p.session),
+    ...(p.original === false ? {rebuilt: true} : {}),
+  };
 }
 function archiveView() {
   rememberPastDay();
   const scores = state.archiveScores || {};
-  return `${modeToolbar()}<section class="archive-heading"><span class="mode-label">Archive</span><h1>Play past daily quizzes.</h1><p>Every earlier daily quiz from the last ${ARCHIVE_DAYS} days, with the same questions everyone got. Archive rounds are practice: they don't count for the leaderboard, Loop Shards or your daily streak.</p></section><div class="archive-grid">${archiveDays()
+  return `${modeToolbar()}<section class="archive-heading"><span class="mode-label">Archive</span><h1>Play past daily quizzes.</h1><p>Every daily quiz since ${new Date(ARCHIVE_START + 'T12:00:00').toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric'})}, with the same questions everyone got that day. Archive rounds are practice: they don't count for the leaderboard, Loop Shards or your daily streak.</p></section>${archiveDays().length ? '' : `<p class="archive-empty">No archived days yet. Today's daily quiz joins the archive tomorrow.</p>`}<div class="archive-grid">${archiveDays()
     .map((day) => {
       const r = scores[day],
         current = state.pastDay?.day === day,
         label = r ? (r.done === 5 ? 'Replay' : 'Continue') : 'Play';
-      return `<article class="archive-day ${r?.done === 5 ? 'is-done' : ''} ${current && state.mode === 'archive' ? 'is-current' : ''}"><div><strong>${esc(prettyDay(day))}</strong><small>${new Date(day + 'T12:00:00').toLocaleDateString('en-US', {weekday: 'long'})}</small></div><p>${r ? `${fmt(r.score)} points · ${r.done}/5 categories` : 'Not played yet'}</p>${button('archive-play:' + day, label, r?.done === 5 ? 'btn ghost small' : 'btn small')}</article>`;
+      return `<article class="archive-day ${r?.done === 5 ? 'is-done' : ''} ${current && state.mode === 'archive' ? 'is-current' : ''}"><div><strong>${esc(prettyDay(day))}</strong><small>${new Date(day + 'T12:00:00').toLocaleDateString('en-US', {weekday: 'long'})}</small></div><p>${r ? `${fmt(r.score)} points · ${r.done}/5 categories` : 'Not played yet'}${r?.rebuilt ? '<br><span class="archive-rebuilt">Rebuilt questions</span>' : ''}</p>${button('archive-play:' + day, label, r?.done === 5 ? 'btn ghost small' : 'btn small')}</article>`;
     })
     .join('')}</div>`;
 }
 async function playArchiveDay(day, {replay = false} = {}) {
   if (!archiveDays().includes(day)) throw new Error('This day is not in the archive.');
   rememberPastDay();
-  let session;
+  let session,
+    original = true;
   const done = state.archiveScores?.[day]?.done === 5;
-  if (state.pastDay?.day === day && !(done && replay)) session = state.pastDay.session;
+  if (state.pastDay?.day === day && !(done && replay)) ({session, original = true} = state.pastDay);
   else if (cloudMode) {
     const data = await communityAPI('/api/daily/archive?day=' + day);
     session = data.session;
+    original = data.original !== false;
   } else session = createSession('daily', day, `${day}:${packKey()}`, pack.anime, packKey());
   // Own mode/seed so history and statistics keep archive rounds apart from real dailies.
   Object.assign(session, {mode: 'archive', seed: 'archive:' + day});
-  state.pastDay = {day, session};
+  state.pastDay = {day, session, original};
   state.mode = 'archive';
   persist();
   go('home');

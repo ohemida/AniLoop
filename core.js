@@ -46,6 +46,8 @@ export const CATEGORIES = [
   },
 ];
 export const MAX_SCORE = 100000;
+/** First archived daily (fresh start with the current anime library); the archive offers every day from here up to yesterday. */
+export const ARCHIVE_START = '2026-12-01';
 export function dayKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }

@@ -321,14 +321,37 @@ test('co-op character drafts sync per field and stay out of party rooms',async()
  await assert.rejects(api.roomMutate(users.one,party,{action:'draft',step:room.step,loop:room.loop,field:0,part:'animeValue',value:'x'}),/Nothing to share/);
 });
 
-test('archive serves earlier daily quizzes (last 30 days, never today) to anyone',async()=>{
+test('archive serves every earlier daily since the fresh start (Dec 1), never today, to anyone',async()=>{
  const api=new CloudService(new FakeRepo(),pack,{dailySecret:'test-secret'});
  const day=(n)=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
- const yesterday=await api.handle(null,null,'GET','/api/daily/archive?day='+day(1),{});
- assert.equal(yesterday.day,day(1));
- // same questions everyone got that day
- const expected=createSession('daily',day(1),await api.dailySeed(day(1)),pack.anime,pack.key);
- assert.deepEqual(Object.fromEntries(Object.entries(yesterday.session.games).map(([k,g])=>[k,g.questions])),Object.fromEntries(Object.entries(expected.games).map(([k,g])=>[k,g.questions])));
- assert.ok((await api.dailyArchive(day(30))).session);
- for(const bad of [day(0),day(31),day(-1),'2026-13-01','yesterday',null])await assert.rejects(api.dailyArchive(bad),/last 30 days|Choose/);
+ if(day(1)>='2026-12-01'){
+  const yesterday=await api.handle(null,null,'GET','/api/daily/archive?day='+day(1),{});
+  assert.equal(yesterday.day,day(1));
+ }
+ for(const bad of [day(0),day(-1),'2026-11-30','2026-11-16','2025-01-01','2026-13-01','yesterday',null])await assert.rejects(api.dailyArchive(bad),/first daily|Choose/);
+});
+
+test('each day keeps the questions everyone got, even after the pool changes',async()=>{
+ const repo=new FakeRepo(),api=new CloudService(repo,pack,{dailySecret:'test-secret'});
+ const todayKey=new Date().toISOString().slice(0,10);
+ const played=(await api.daily(users.one)).session;
+ const stored=repo.docs.get('daily-set:'+todayKey);
+ assert.ok(stored,'set stored on first play');
+ assert.equal(stored.owner,null);
+ // a second player gets the identical set, read from storage
+ assert.deepEqual((await api.daily(users.two)).session.games.anidle.questions,played.games.anidle.questions);
+ // the pool is rebuilt (different order, same anime) and the secret rotates: the stored set still wins
+ const shuffled={...pack,anime:[...pack.anime].reverse()},rebuilt=new CloudService(repo,shuffled,{dailySecret:'other-secret'});
+ const again=await rebuilt.dailySet(todayKey);
+ assert.equal(again.original,true);
+ assert.deepEqual(again.session.games.screenshot.questions,played.games.screenshot.questions);
+ // archive for a past day without a stored set is rebuilt and says so; with a stored set it is original
+ const yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);
+ if(yesterday>='2026-12-01'){
+  assert.equal((await api.dailyArchive(yesterday)).original,false);
+  repo.docs.set('daily-set:'+yesterday,{value:{day:yesterday,session:played},owner:null,revision:1});
+  const archived=await api.dailyArchive(yesterday);
+  assert.equal(archived.original,true);
+  assert.deepEqual(archived.session.games.character.characterRefs,played.games.character.characterRefs);
+ }
 });

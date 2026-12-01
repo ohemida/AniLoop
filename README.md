@@ -34,16 +34,16 @@ Maximum round score: **100,000**.
 
 ## Catalog
 
-The pool contains **1,855 unique anime** (seasons and sequel films merged into one entry each). Random selection uses real eligible media, with one question per difficulty for each category except Anidle. Previous-round titles are avoided when possible. The pool is finite, so titles can recur in later rounds.
+The pool contains **1,768 unique anime** (seasons, sequels, films and recaps merged into their show). Random selection uses real eligible media, with one question per difficulty for each category except Anidle. Previous-round titles are avoided when possible. The pool is finite, so titles can recur in later rounds.
 
 | Content | Easy | Medium | Hard | Total |
 |---|---:|---:|---:|---:|
-| Anime with screenshots | 610 | 603 | 587 | 1,800 |
-| Individual screenshots | 4,319 | 3,829 | 3,543 | 11,691 |
-| Unique characters | 1,935 | 4,188 | 3,720 | 9,843 |
-| Anime with openings | 548 | 516 | 482 | 1,546 |
-| Anime with endings | 571 | 550 | 509 | 1,630 |
-| Anidle candidates | 619 | 618 | 610 | 1,847 |
+| Anime with screenshots | 582 | 575 | 562 | 1,719 |
+| Individual screenshots | 4,171 | 3,679 | 3,371 | 11,221 |
+| Unique characters | 1,908 | 4,175 | 3,699 | 9,782 |
+| Anime with openings | 529 | 515 | 490 | 1,534 |
+| Anime with endings | 547 | 541 | 512 | 1,600 |
+| Anidle candidates | 590 | 589 | 584 | 1,763 |
 
 Rebuild with `node scripts/build_open_pool.mjs` (see Media loading). The library supports search, category filters, and 60-item pages. It deliberately reveals answers. The larger catalog is not a literal 1,000-fold expansion; entries are not duplicated to inflate counts.
 
