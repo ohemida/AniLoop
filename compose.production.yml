@@ -1,4 +1,4 @@
-# Run only from the sanitized release, after PUBLIC_LAUNCH.md is resolved.
+# Optional self-hosted setup; run only from the sanitized release (scripts/prepare_release.py).
 # Loopback binding is deliberate; public binding requires an explicit host setting.
 services:
   app:

@@ -40,7 +40,7 @@ def build(output=None,prepare_fn=prepare):
             'artifact':'repository-and-python-backend',
             'githubPagesStandalone':False,
             'publicLaunchCleared':False,
-            'requires':['Python backend','persistent database','ffmpeg','review PUBLIC_LAUNCH.md'],
+            'requires':['Python backend','persistent database','ffmpeg'],
             'supabaseIntegration':'Supabase Auth/profiles connected; game data stays on Python/SQLite; account_actions.sql required for cloud export/deletion'
         },indent=2)+'\n',encoding='utf-8')
         (pending/MARKER).write_text(json.dumps({'generator':GENERATOR,'files':hashes(pending)},sort_keys=True,indent=2)+'\n',encoding='utf-8')

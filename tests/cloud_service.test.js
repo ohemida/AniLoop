@@ -371,3 +371,14 @@ test('a daily saved with an outdated pool version is rebuilt without granting a 
  assert.equal(repo.docs.get('daily:'+users.one).value.scored,true);
  assert.deepEqual(again.games.anidle.questions,first.games.anidle.questions);
 });
+
+test('admin daily answers follow the game order even if storage reorders keys',async()=>{
+ const repo=new FakeRepo(),api=new CloudService(repo,pack,{dailySecret:'test-secret'});
+ const todayKey=new Date().toISOString().slice(0,10);
+ const session=(await api.daily(users.two)).session;
+ // like Postgres JSONB: shorter keys first
+ const games=Object.fromEntries(Object.entries(session.games).sort(([a],[b])=>a.length-b.length||a.localeCompare(b)));
+ repo.docs.set('daily-set:'+todayKey,{value:{day:todayKey,session:{...session,games}},owner:null,revision:5});
+ const answers=await api.adminDailyAnswers(users.one);
+ assert.deepEqual(answers.categories.map((c)=>c.id),['screenshot','character','opening','ending','anidle']);
+});

@@ -895,7 +895,8 @@ export class CloudService {
       byId = new Map(this.pack.anime.map((a) => [a.id, a]));
     const title = (a) => (a ? a.englishTitle || a.alternativeTitle || a.title : 'Unknown anime'),
       song = (m) => (m ? [m.song, m.artist].filter(Boolean).join(' – ') : '');
-    const categories = Object.entries(session.games).map(([id, g]) => ({
+    // Game order (Screenshots, Characters, Openings, Endings, Anidle); the database does not keep key order.
+    const categories = CATEGORIES.map((c) => [c.id, session.games[c.id]]).map(([id, g]) => ({
       id,
       rounds: g.questions.map((q, r) => {
         const level = g.levels?.[r] || null;
