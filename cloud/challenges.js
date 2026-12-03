@@ -57,6 +57,8 @@ export class Challenges {
       finished, score, badge: allAnswered(run) && run.mode === 'hardcore' && score >= HARDCORE_BADGE_SCORE,
       review: !finished && !!run.review, last: !finished && run.step === CATEGORIES.length - 1,
       category: finished ? null : CATEGORIES[run.step].id, game: finished ? null : run.questions[run.step],
+      // End-of-run overview: every question with its answer, only once the run is over.
+      overview: finished ? run.questions.map((game, i) => ({category: CATEGORIES[i].id, game})) : null,
     }, now};
   }
   async play(actor, data = {}) {

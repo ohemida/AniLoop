@@ -529,3 +529,36 @@ test('ranked Duel has identical questions, server timing, scoped invites, and on
   assert.deepEqual((await api.duel(users.two)).match.ratings, finished.ratings);
   assert.equal(repo.docs.get('duel-rating:' + users.one).value.played, 1);
 });
+
+test('Duel time settings use separate queues, ratings and an end-of-match overview', async () => {
+  const repo = new FakeRepo();
+  let time = 100000;
+  const api = new CloudService(repo, pack, {duelClock: () => time});
+  assert.equal((await api.duel(users.one, {action: 'quick', time: 'bullet'})).queuedTime, 'bullet');
+  // A Quick player is not paired with someone waiting for Bullet.
+  assert.equal((await api.duel(users.two, {action: 'quick', time: 'quick'})).queuedTime, 'quick');
+  assert.equal((await api.duel(users.one)).queuedTime, 'bullet');
+  // Switching queues leaves the old one, so two Quick players now meet.
+  const match = (await api.duel(users.one, {action: 'quick', time: 'quick'})).match;
+  assert.equal(match.time, 'quick');
+  await api.duel(users.one, {action: 'leave-queue', time: 'quick'});
+  const two = (await api.duel(users.two)).match;
+  assert.equal(two.id, match.id);
+  time += 5 * 30000;
+  const done = (await api.duel(users.one)).match;
+  assert.equal(done.phase, 'complete');
+  assert.equal(done.review.length, 5);
+  assert.deepEqual(Object.keys(done.review[0].games).sort(), [users.one, users.two].sort());
+  assert.equal(repo.docs.get('duel-rating:' + users.one).value.played, 1);
+  assert.equal(repo.docs.has('duel-bullet-rating:' + users.one), false);
+  await api.duel(users.one, {action: 'close', id: done.id});
+  await api.duel(users.two, {action: 'close', id: done.id});
+  // A Bullet match gives 60 seconds per question and only changes the Bullet rating.
+  await api.duel(users.one, {action: 'quick', time: 'bullet'});
+  const bullet = (await api.duel(users.two, {action: 'quick', time: 'bullet'})).match;
+  assert.equal(bullet.deadline, time + 60000);
+  time += 5 * 60000;
+  await api.duel(users.one);
+  assert.equal(repo.docs.get('duel-bullet-rating:' + users.one).value.played, 1);
+  assert.equal(repo.docs.get('duel-rating:' + users.one).value.played, 1);
+});

@@ -46,6 +46,8 @@ test('Hardcore rejects clues and auto-submits an expired run once to its own ran
     if (step < CATEGORIES.length - 1) assert.equal(run.deadline, now + HARDCORE_TIME);
   }
   assert.equal(run.finished, true);
+  assert.deepEqual(run.overview.map((row) => row.category), CATEGORIES.map(({id}) => id));
+  assert.equal(run.overview.every((row) => row.game.done), true);
   await challenges.play('owner');
   assert.deepEqual(values.get('challenge-score:hardcore:owner'), {mode: 'hardcore', score: 0, rounds: 1});
 });

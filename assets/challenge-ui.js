@@ -52,6 +52,14 @@ export function createChallengeUI(ctx) {
     if (!clock()) send();
   }
 
+  function overview() {
+    if (!run?.overview) return '';
+    return `<section class="run-overview" aria-label="Overview"><h2>Overview</h2><div class="run-overview-scroll"><table class="run-overview-table"><thead><tr><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">You</th></tr></thead><tbody>${run.overview.map((row, i) => {
+      const cell = ctx.answerCell(row.game, row.category);
+      return `<tr><th scope="row">${i + 1}. ${esc(localize(ctx.category(row.category).name))}</th><td>${cell.correct}</td><td><strong>${fmt(cell.score)}</strong><small>${cell.given}</small></td></tr>`;
+    }).join('')}</tbody><tfoot><tr><th scope="row" colspan="2">Total</th><td><strong>${fmt(run.score)}</strong></td></tr></tfoot></table></div></section>`;
+  }
+
   function view() {
     const status = error ? `<p class="media-error" role="alert">${esc(error)}</p>` : '';
     if (!ctx.user())
@@ -66,7 +74,7 @@ export function createChallengeUI(ctx) {
     }
     const mode = challengeMode(run.mode);
     if (run.finished)
-      return `<section class="community-intro"><span class="mode-label">${esc(localize(mode.name))}</span><h1>${t('challenge.done')}</h1><p>${fmt(run.score)} / 40,000 points</p>${run.badge ? `<span class="reward-claimed">✦ ${t('challenge.finisher')}</span>` : ''}<div class="hero-actions">${button('challenge:close', 'Back to challenges')}${button('challenge:board:' + run.mode, 'Leaderboard', 'btn ghost')}</div></section>${status}`;
+      return `<section class="community-intro"><span class="mode-label">${esc(localize(mode.name))}</span><h1>${t('challenge.done')}</h1><p>${fmt(run.score)} / 40,000 points</p>${run.badge ? `<span class="reward-claimed">✦ ${t('challenge.finisher')}</span>` : ''}<div class="hero-actions">${button('challenge:close', 'Back to challenges')}${button('challenge:board:' + run.mode, 'Leaderboard', 'btn ghost')}</div></section>${status}${overview()}`;
     const result = run.review ? ctx.result(run.game, run.category, button('challenge:next', run.last ? 'See results' : 'Next question')) : '';
     return `<div class="game-heading"><div><span class="mode-label">${esc(localize(mode.name))} · ${t('game.question', {current: run.step + 1, total: 5})}</span><h1>${localize(ctx.category(run.category).name)}</h1><p class="subtle">${fmt(run.score)} points</p></div>${ticking() ? `<span id="challenge-timer" role="timer" class="duel-timer" aria-label="${t('game.time.left')}">${clock()} s</span>` : ''}</div>${status}<div class="game-layout"><section class="game-panel${hardcore() ? ' hardcore-round' : ''}" data-category="${run.category}" aria-label="Challenge question">${ctx.playable(run.game, run.category) ? ctx.question(run.game, run.category) : `<p class="media-error">${t('game.needs.library')}</p>`}${result}</section></div><div class="hero-actions">${button('challenge:close', 'End challenge', 'btn ghost small')}</div>`;
   }

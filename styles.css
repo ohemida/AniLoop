@@ -11004,3 +11004,169 @@ dialog.scene-dialog .dialog-head {
   gap: 10px;
   align-items: center;
 }
+
+/* Duel time picker */
+.duel-time-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 0 18px;
+}
+.duel-time-picker .segmented button small {
+  font-weight: 400;
+  opacity: 0.75;
+  margin-inline-start: 4px;
+}
+
+/* End-of-run overview (Duels, Hardcore, Packs) */
+.run-overview {
+  margin: 22px 0;
+}
+.run-overview h2 {
+  font-size: 1.2rem;
+  margin: 0 0 10px;
+}
+.run-overview-scroll {
+  overflow-x: auto;
+  border-radius: var(--radius, 16px);
+  background: var(--tile, #151215);
+}
+.run-overview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.run-overview-table th,
+.run-overview-table td {
+  text-align: start;
+  vertical-align: top;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line, #2c2530);
+}
+.run-overview-table thead th {
+  color: var(--muted, #aaa1af);
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+.run-overview-table td strong {
+  display: block;
+}
+.run-overview-table td small {
+  display: block;
+  color: var(--muted, #aaa1af);
+  margin-top: 2px;
+}
+.run-overview-table .ok {
+  color: #7ee2a8;
+}
+.run-overview-table .miss {
+  color: #ff8a8a;
+}
+.run-overview-table td.is-best strong {
+  color: var(--accent);
+}
+.run-overview-table tfoot th,
+.run-overview-table tfoot td {
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+/* AniLoop Wrapped */
+.wrapped-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin: 22px 0;
+  padding: 20px 24px;
+  border-radius: var(--radius, 16px);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 30%, var(--tile, #151215)), var(--tile, #151215) 70%);
+  box-shadow: 0 5px 0 rgb(0 0 0 / 0.4);
+}
+.wrapped-banner h2 {
+  margin: 4px 0;
+  font-size: 1.3rem;
+}
+.wrapped-banner p {
+  margin: 0;
+  color: var(--muted, #aaa1af);
+}
+.wrapped-hero {
+  margin: 10px 0 22px;
+}
+.wrapped-hero h1 {
+  font-size: clamp(2.4rem, 7vw, 4.2rem);
+  margin: 6px 0;
+  background: linear-gradient(90deg, var(--accent), #c4a0d0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.wrapped-hero p {
+  color: var(--muted, #aaa1af);
+  margin: 0;
+}
+.wrapped-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+}
+.wrapped-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  border-radius: var(--radius, 16px);
+  background: var(--tile, #151215);
+  box-shadow: 0 5px 0 rgb(0 0 0 / 0.4);
+}
+.wrapped-card span {
+  color: var(--muted, #aaa1af);
+  font-size: 0.78rem;
+}
+.wrapped-card strong {
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.wrapped-card small {
+  color: var(--muted, #aaa1af);
+  font-size: 0.75rem;
+}
+.wrapped-big strong {
+  font-size: 2.3rem;
+}
+.wrapped-accent {
+  background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 22%, var(--tile, #151215)), var(--tile, #151215));
+}
+.wrapped-categories {
+  margin: 26px 0 8px;
+  padding: 20px 22px;
+  border-radius: var(--radius, 16px);
+  background: var(--tile, #151215);
+}
+.wrapped-categories h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+.wrapped-bar {
+  display: grid;
+  grid-template-columns: 120px 1fr 48px;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0;
+  font-size: 0.85rem;
+}
+.wrapped-bar i {
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent) var(--rate), color-mix(in srgb, var(--ink, #fff) 10%, transparent) var(--rate));
+}
+.wrapped-bar strong {
+  text-align: end;
+}
+.wrapped-actions {
+  margin-top: 20px;
+}

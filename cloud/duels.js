@@ -3,9 +3,16 @@ import {answerRoom, check, dailyAction} from './engine.js';
 import {transaction} from './store.js';
 
 export const QUESTION_TIME = 30_000;
+// Time per question. Quick match only pairs players who picked the same setting.
+export const DUEL_TIMES = {quick: 30_000, bullet: 60_000, long: 180_000};
+const timeOf = (match) => DUEL_TIMES[match?.time] || QUESTION_TIME;
+const pickTime = (value) => (Object.hasOwn(DUEL_TIMES, value) ? value : 'quick');
+const queueKeyOf = (time) => (time === 'quick' ? 'duel-queue' : 'duel-queue:' + time);
 const WAIT_TIME = 120_000;
 const pointer = (id) => 'duel-player:' + id;
-const ratingKey = (id) => 'duel-rating:' + id;
+// Separate Elo per time setting. Quick keeps the original key so existing ratings stay.
+export const ratingPrefix = (time) => (time === 'bullet' || time === 'long' ? 'duel-' + time + '-rating:' : 'duel-rating:');
+const ratingKey = (id, time) => ratingPrefix(time) + id;
 const matchKey = (id) => 'duel:' + id;
 const emptyRating = () => ({rating: 1000, played: 0, wins: 0, draws: 0});
 const blocking = (match) => ['invite', 'playing'].includes(match?.phase);
@@ -42,7 +49,7 @@ export class Duels {
         characterRefs: game.characterRefs.length ? [game.characterRefs[index]] : []};
     });
     Object.assign(match, {
-      phase: 'playing', step: 0, deadline: now + QUESTION_TIME,
+      phase: 'playing', step: 0, deadline: now + timeOf(match),
       answers: Object.fromEntries(match.players.map(({id}) => [id, structuredClone(questions)])),
     });
   }
@@ -63,20 +70,20 @@ export class Duels {
         const ids = match.players.map(({id}) => id);
         const scores = ids.map((id) => score(match.answers[id]));
         const result = scores[0] === scores[1] ? 0.5 : Number(scores[0] > scores[1]);
-        const before = await Promise.all(ids.map(async (id) => (await tx.get(ratingKey(id))) || emptyRating()));
+        const before = await Promise.all(ids.map(async (id) => (await tx.get(ratingKey(id, match.time))) || emptyRating()));
         const ratings = changeRating(before[0], before[1], result);
-        for (const [i, id] of ids.entries()) await tx.put(ratingKey(id), ratings[i], id);
+        for (const [i, id] of ids.entries()) await tx.put(ratingKey(id, match.time), ratings[i], id);
         Object.assign(match, {phase: 'complete', winner: result === 0.5 ? null : ids[result === 1 ? 0 : 1],
           ratings: Object.fromEntries(ids.map((id, i) => [id, {rating: ratings[i].rating, delta: ratings[i].rating - before[i].rating}]))});
       } else {
         match.step++;
-        match.deadline = Math.min(now, match.deadline) + QUESTION_TIME;
+        match.deadline = Math.min(now, match.deadline) + timeOf(match);
       }
     }
     return changed;
   }
-  async make(tx, first, second, quick, now) {
-    const match = {id: crypto.randomUUID(), players: [first, second], phase: 'invite', deadline: now + WAIT_TIME};
+  async make(tx, first, second, quick, now, time = 'quick') {
+    const match = {id: crypto.randomUUID(), players: [first, second], phase: 'invite', deadline: now + WAIT_TIME, time: pickTime(time)};
     if (quick) this.start(match, now);
     for (const {id} of match.players) await tx.put(pointer(id), {id: match.id}, id);
     await tx.put(matchKey(match.id), match, first.id);
@@ -87,6 +94,11 @@ export class Duels {
     return {
       id: match.id, phase: match.phase, invited: match.phase === 'invite' && match.players[1].id === actor,
       step: match.step, deadline: match.deadline, winner: match.winner, ratings: match.ratings,
+      time: pickTime(match.time), seconds: timeOf(match) / 1000,
+      // After the last question both players see every answer side by side.
+      review: match.phase === 'complete'
+        ? CATEGORIES.map(({id}, i) => ({category: id, games: Object.fromEntries(match.players.map((p) => [p.id, match.answers[p.id][i]]))}))
+        : null,
       category: match.phase === 'playing' ? CATEGORIES[match.step].id : null,
       game: match.phase === 'playing' ? match.answers[actor][match.step] : null,
       players: match.players.map((p) => ({...p, score: score(match.answers?.[p.id] || [])})),
@@ -98,10 +110,23 @@ export class Duels {
       let match = await this.match(tx, actor);
       let changed = await this.advance(tx, match, now);
       if (changed) await tx.put(matchKey(match.id), match, match.players[0].id);
-      const queueKey = 'duel-queue';
+      const action = data.action;
+      const time = pickTime(data.time);
+      const queueKey = queueKeyOf(time);
       const storedQueue = (await tx.get(queueKey))?.waiting;
       let waiting = storedQueue?.until > now ? storedQueue : null;
-      const action = data.action;
+      // Leave any other time queue so a player waits in one queue at most.
+      const otherQueues = async () => {
+        let queuedTime = waiting?.id === actor ? time : null;
+        for (const other of Object.keys(DUEL_TIMES)) {
+          if (other === time) continue;
+          const entry = (await tx.get(queueKeyOf(other)))?.waiting;
+          if (entry?.id !== actor || !(entry.until > now)) continue;
+          if (['invite', 'quick', 'leave-queue'].includes(action)) await tx.put(queueKeyOf(other), {waiting: null}, null);
+          else queuedTime = other;
+        }
+        return queuedTime;
+      };
       if (action === 'invite' || action === 'quick') {
         check(!blocking(match), 'Finish or cancel your existing Duel first.', 409);
         const target = invitedUser || (action === 'quick' && waiting?.id !== actor ? waiting : null);
@@ -112,10 +137,10 @@ export class Duels {
         if (await this.advance(tx, opponent, now)) await tx.put(matchKey(opponent.id), opponent, opponent.players[0].id);
         if (action === 'invite') check(target && !blocking(opponent), 'That friend already has a pending or active Duel.', 409);
         if (target && !blocking(opponent)) {
-          match = await this.make(tx, {id: actor, username: player.username}, {id: target.id, username: target.username}, action === 'quick', now);
+          match = await this.make(tx, {id: actor, username: player.username}, {id: target.id, username: target.username}, action === 'quick', now, time);
           if ([actor, target.id].includes(waiting?.id)) waiting = null;
         } else {
-          waiting = {id: actor, username: player.username, until: now + WAIT_TIME};
+          waiting = {id: actor, username: player.username, until: now + WAIT_TIME, time};
           await tx.remove(pointer(actor));
           match = null;
         }
@@ -150,7 +175,8 @@ export class Duels {
         } else if (!changed) check(false, 'The question timer has ended.', 409);
       }
       if (changed) await tx.put(matchKey(match.id), match, match.players[0].id);
-      return {match: this.view(match, actor), queued: waiting?.id === actor, now};
+      const queuedTime = await otherQueues();
+      return {match: this.view(match, actor), queued: !!queuedTime, queuedTime, now};
     });
   }
 }

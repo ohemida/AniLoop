@@ -14,6 +14,7 @@ from daily import Daily
 from infinity import Infinity
 from my_list import MyList
 from duels import Duels
+from wrapped import Wrapped
 from reminders import Reminders
 from challenges import Challenges,MODES as CHALLENGE_MODES
 from friends import Friends
@@ -79,7 +80,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if picture is None:raise APIError('No profile picture.',404)
                 self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Content-Length',str(len(picture)));self.end_headers();return BytesIO(picture)
             except APIError as error:self.json_error(error.status,error.message);return None
-        if route in {'/api/admin','/api/account','/api/account/export','/api/leaderboard','/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/daily/archive','/api/streaks','/api/infinity','/api/achievements','/api/my-list','/api/duel','/api/reminders','/api/challenge'}:
+        if route in {'/api/admin','/api/account','/api/account/export','/api/leaderboard','/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/daily/archive','/api/streaks','/api/infinity','/api/achievements','/api/my-list','/api/duel','/api/reminders','/api/challenge','/api/wrapped'}:
             try:
                 if route=='/api/admin':result=self.server.community.admin_summary(self.authenticated_user())
                 elif route=='/api/account':
@@ -91,7 +92,7 @@ class Handler(SimpleHTTPRequestHandler):
                     result=self.server.supabase.export(user,self.session_token()) if user.get('provider')=='supabase' else self.server.community.export(user)
                 elif route == '/api/daily/archive':
                     result = self.server.daily.archive(parse_qs(urlsplit(self.path).query).get('day', [None])[0])
-                elif route in {'/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/streaks','/api/infinity','/api/achievements','/api/my-list','/api/duel','/api/reminders','/api/challenge'}:
+                elif route in {'/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/streaks','/api/infinity','/api/achievements','/api/my-list','/api/duel','/api/reminders','/api/challenge','/api/wrapped'}:
                     user=self.authenticated_user()
                     if not user:raise APIError('Sign in to continue.',401)
                     if route=='/api/friends':result=self.server.friends.view(user,parse_qs(urlsplit(self.path).query).get('day',[None])[0])
@@ -99,6 +100,7 @@ class Handler(SimpleHTTPRequestHandler):
                     elif route=='/api/infinity':result=self.server.infinity.play(user)
                     elif route=='/api/my-list':result=self.server.my_list.get(user)
                     elif route=='/api/duel':result=self.server.duels.play(user)
+                    elif route=='/api/wrapped':result=self.server.wrapped.get(user,parse_qs(urlsplit(self.path).query).get('year',[None])[0])
                     elif route=='/api/challenge':result=self.server.challenges.play(user)
                     elif route=='/api/reminders':result={'publicKey':getattr(getattr(self.server,'reminders',None),'public_key','')}
                     elif route=='/api/achievements':
@@ -110,7 +112,7 @@ class Handler(SimpleHTTPRequestHandler):
                     else:result=self.server.rooms.get(user,parse_qs(urlsplit(self.path).query).get('code',[''])[0])
                 else:
                     query=parse_qs(urlsplit(self.path).query);mode=query.get('mode',['infinity'])[0]
-                    if mode=='duel':result=self.server.duels.leaderboard()
+                    if mode=='duel':result=self.server.duels.leaderboard(query.get('time',['quick'])[0])
                     elif CHALLENGE_MODES.get(mode,{}).get('ranked'):result=self.server.challenges.leaderboard(mode)
                     else:result=self.server.community.leaderboard(mode,query.get('period',['all'])[0])
                 data=json.dumps(result).encode()
@@ -304,6 +306,7 @@ if __name__=='__main__':
         server.infinity=Infinity(server.daily)
         server.my_list=MyList(server.community)
         server.duels=Duels(server.daily)
+        server.wrapped=Wrapped(server.community,server.duels)
         server.challenges=Challenges(server.daily)
         server.reminders=Reminders(server.daily)
         server.reminders.start()

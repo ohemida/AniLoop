@@ -18,7 +18,7 @@ BEGIN
  DELETE FROM public.aniloop_runtime WHERE key LIKE 'duel:%' AND
   (value->'players') @> jsonb_build_array(jsonb_build_object('id', OLD.id));
  UPDATE public.aniloop_runtime SET value=jsonb_build_object('waiting',null), revision=revision+1
-  WHERE key='duel-queue' AND value->'waiting'->>'id'=OLD.id::text;
+  WHERE (key='duel-queue' OR key LIKE 'duel-queue:%') AND value->'waiting'->>'id'=OLD.id::text;
  RETURN OLD;
 END $$;
 REVOKE ALL ON FUNCTION public.aniloop_remove_duel_participant() FROM PUBLIC,anon,authenticated;

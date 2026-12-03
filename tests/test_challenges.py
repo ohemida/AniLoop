@@ -43,6 +43,7 @@ class ChallengeTests(unittest.TestCase):
         finished = run
         self.assertTrue(finished['finished'])
         self.assertEqual(finished['score'], 0)
+        self.assertEqual(len(finished['overview']), 5)
         self.service.play(self.user)
         self.assertEqual(self.service.leaderboard('hardcore')['entries'][0]['rounds'], 1)
         self.assertEqual(self.service.leaderboard('shonen')['entries'], [])

@@ -58,3 +58,24 @@ class DuelTests(unittest.TestCase):
         game = self.duels.play(self.b, {'action': 'accept', 'id': invited['id']})['match']
         self.assertEqual(game['phase'], 'playing')
 
+
+
+class DuelTimeTests(unittest.TestCase):
+    setUp = DuelTests.setUp
+
+    def test_time_settings_have_own_queue_rating_and_overview(self):
+        from duels import DUEL_TIMES
+        self.assertEqual(self.duels.play(self.a, {'action': 'quick', 'time': 'long'})['queuedTime'], 'long')
+        # Different settings never meet.
+        self.assertEqual(self.duels.play(self.b, {'action': 'quick', 'time': 'bullet'})['queuedTime'], 'bullet')
+        match = self.duels.play(self.c, {'action': 'quick', 'time': 'long'})['match']
+        self.assertEqual(match['time'], 'long')
+        self.assertEqual(match['deadline'], self.clock + DUEL_TIMES['long'])
+        self.clock += 5 * DUEL_TIMES['long']
+        done = self.duels.play(self.a)['match']
+        self.assertEqual(done['phase'], 'complete')
+        self.assertEqual(len(done['review']), 5)
+        self.assertEqual(set(done['review'][0]['games']), {1, 3})
+        self.assertEqual(self.duels.leaderboard('long')['entries'][0]['rounds'], 1)
+        self.assertEqual(self.duels.leaderboard('quick')['entries'], [])
+        self.assertEqual(self.duels.leaderboard('bullet')['entries'], [])

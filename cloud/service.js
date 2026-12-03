@@ -15,7 +15,8 @@ import {
   dailyAction,
 } from './engine.js';
 import {transaction} from './store.js';
-import {Duels} from './duels.js';
+import {Duels, ratingPrefix} from './duels.js';
+import {releasedWrappedYear, runningWrappedYear, wrappedPeriod} from '../assets/wrapped.js';
 import {Reminders} from './reminders.js';
 import {Challenges} from './challenges.js';
 import {challengeMode} from '../assets/themed-packs.js';
@@ -487,8 +488,37 @@ export class CloudService {
       return {background: backgroundView(value)};
     });
   }
-  async duelLeaderboard(actor) {
-    const rows = await this.repo.request('/rest/v1/rpc/aniloop_duel_leaderboard', {});
+  // Raw yearly results for AniLoop Wrapped; the browser builds the recap from them.
+  async wrapped(actor, requested) {
+    const now = new Date();
+    const year = Number(requested) || releasedWrappedYear(now);
+    const preview = year === runningWrappedYear(now);
+    check(Number.isInteger(year) && (year === releasedWrappedYear(now) || (preview && await this.repo.isAdmin(actor))),
+      'This Wrapped is not available yet.', 404);
+    const {from, to} = wrappedPeriod(year);
+    const next = new Date(Date.parse(to + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
+    const [rows, ...ratings] = await Promise.all([
+      this.repo.wrappedRows(actor, from, next),
+      ...['quick', 'bullet', 'long'].map((time) => this.repo.getRuntime(ratingPrefix(time) + actor)),
+    ]);
+    return {
+      year, preview,
+      rows: rows.map((r) => ({mode: r.mode, score: r.score, breakdown: r.breakdown, day: r.quiz_day || String(r.created_at).slice(0, 10)})),
+      duel: Object.fromEntries(['quick', 'bullet', 'long'].map((time, i) => [time, ratings[i]?.value || null])),
+    };
+  }
+  async duelLeaderboard(actor, time = 'quick') {
+    let rows;
+    if (time === 'bullet' || time === 'long') {
+      const stored = (await this.repo.list(ratingPrefix(time), 1000))
+        .filter((row) => row.owner_id && Number.isFinite(row.value?.rating))
+        .sort((a, b) => b.value.rating - a.value.rating || (b.value.wins || 0) - (a.value.wins || 0))
+        .slice(0, 100);
+      const names = await this.repo.usernames(stored.map((row) => row.owner_id));
+      rows = stored.filter((row) => names.has(row.owner_id)).map((row) => ({
+        userId: row.owner_id, username: names.get(row.owner_id), score: row.value.rating, rounds: row.value.played, wins: row.value.wins,
+      }));
+    } else rows = await this.repo.request('/rest/v1/rpc/aniloop_duel_leaderboard', {});
     const looks = await this.looksFor(rows.map(({userId}) => userId));
     return {scope: 'global', entries: rows.map((row, i) => ({
       ...row, rank: i + 1, isSelf: row.userId === actor, ...DEFAULT_LOOK, ...looks.get(row.userId),
@@ -509,7 +539,7 @@ export class CloudService {
     return result;
   }
   async leaderboard(q, actor = null) {
-    if (q.get('mode') === 'duel') return this.duelLeaderboard(actor);
+    if (q.get('mode') === 'duel') return this.duelLeaderboard(actor, q.get('time'));
     const challenge = challengeMode(q.get('mode'));
     if (challenge?.ranked) {
       const rows = await this.repo.request('/rest/v1/rpc/aniloop_challenge_leaderboard', {p_mode: challenge.id});
@@ -992,6 +1022,7 @@ export class CloudService {
       return {pictureUrl: pictureUrl(a), pictureStatus: pictureStatus(a)};
     }
     if (route === '/api/streaks') return this.accountStreaks(actor);
+    if (route === '/api/wrapped') return this.wrapped(actor, query.get('year'));
     if (route === '/api/reminders') return method === 'GET' ? {publicKey: this.reminders.publicKey} : this.reminders.change(actor, payload);
     if (route === '/api/duel') return this.duel(actor);
     if (route === '/api/challenge') return this.challenges.play(actor);

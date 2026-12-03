@@ -105,6 +105,9 @@ class Challenges:
             'last': not finished and run['step'] == len(CATEGORIES) - 1,
             'category': None if finished else CATEGORIES[run['step']],
             'game': None if finished else run['questions'][run['step']],
+            # End-of-run overview: every question with its answer, only once the run is over.
+            'overview': [{'category': category, 'game': game} for category, game in zip(CATEGORIES, run['questions'])]
+            if finished else None,
         }, 'now': now}
 
     def play(self, user, data=None):

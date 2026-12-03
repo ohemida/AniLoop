@@ -107,6 +107,27 @@ export class CloudRepository {
         }),
     );
   }
+  async wrappedRows(actor, from, to) {
+    const rows = [];
+    const params = new URLSearchParams({
+      user_id: 'eq.' + actor, and: `(created_at.gte.${from}T00:00:00Z,created_at.lt.${to}T00:00:00Z)`,
+      select: 'id,mode,score,breakdown,quiz_day,created_at', order: 'id.asc', limit: '1000',
+    });
+    // Supabase may cap the page size below our requested limit.
+    for (;;) {
+      const page = await this.request('/rest/v1/aniloop_scores?' + params);
+      if (!page.length) break;
+      rows.push(...page);
+      params.set('id', 'gt.' + page.at(-1).id);
+    }
+    return rows;
+  }
+  async usernames(ids) {
+    const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 250);
+    if (!unique.length) return new Map();
+    const rows = await this.request('/rest/v1/aniloop_profiles?' + new URLSearchParams({id: 'in.(' + unique.join(',') + ')', select: 'id,username'}));
+    return new Map(rows.map((row) => [row.id, row.username]));
+  }
   async getRuntime(key) {
     return (
       (
