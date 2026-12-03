@@ -86,13 +86,16 @@ export function createCloudDaily(ctx) {
     busy = true;
     try {
       const g = data.session.games[category];
-      const next = await ctx.api('/api/daily/action', {category, index: g.index, action, ...extra});
+      const owner = ctx.user()?.id;
+      const next = await ctx.api('/api/daily/action', {day: data.day, category, index: g.index, action, ...extra});
+      if (ctx.user()?.id !== owner) return null;
       merge(next);
       if (next.rewards) ctx.setRewards?.(next.rewards);
+      if (next.finished) await ctx.refreshStreaks?.();
       if (next.earned) ctx.toast(`Daily complete! +${next.earned} Loop Shards.`);
       return next;
     } catch (cause) {
-      if (/another tab|new daily/i.test(cause.message || '')) await load();
+      if (/another tab|new daily|already finished/i.test(cause.message || '')) await load();
       throw cause;
     } finally {
       busy = false;

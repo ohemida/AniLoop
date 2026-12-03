@@ -17,6 +17,10 @@ class AccountHTTPTests(unittest.TestCase):
         cls.server.community=Community(ROOT,Path(cls.temp.name)/'accounts.sqlite3')
         from friends import Friends
         cls.server.friends=Friends(cls.server.community)
+        from rooms import Rooms
+        from rewards import Rewards
+        from daily import Daily
+        cls.server.daily=Daily(cls.server.community,Rooms(cls.server.community),Rewards(cls.server.community))
         cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start();cls.url=f'http://127.0.0.1:{cls.server.server_port}'
     @classmethod
     def tearDownClass(cls):cls.server.shutdown();cls.server.server_close();cls.thread.join();cls.temp.cleanup()
@@ -30,6 +34,25 @@ class AccountHTTPTests(unittest.TestCase):
     def test_account_config_has_no_keys_and_reports_local_mode(self):
         status,_,body=self.request('/api/config');self.assertEqual(status,200)
         self.assertEqual(json.loads(body),{'supabaseEnabled':False,'defaultAuthProvider':'local','gameDataStorage':'local-backend'})
+
+    def test_daily_streak_is_account_only_and_accepts_no_client_results(self):
+        for route in ('/api/daily', '/api/streaks'):
+            self.assertEqual(self.request(route)[0], 401)
+        _, headers, _ = self.request('/api/register', {
+            'username': 'DailyUTC', 'password': 'Daily HTTP test password!', 'adultConfirmed': True,
+        })
+        cookie = {'Cookie': headers['Set-Cookie'].split(';')[0]}
+        status, _, quiz = self.request('/api/daily', headers=cookie)
+        self.assertEqual(status, 200)
+        day = json.loads(quiz)['day']
+        status, _, status_body = self.request('/api/streaks', headers=cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(status_body)['daily']['day'], day)
+        self.assertEqual(self.request('/api/scores', {'round': {'mode': 'daily', 'seed': day}}, cookie)[0], 400)
+        self.assertEqual(self.request('/api/rewards/claim', {'round': {'mode': 'daily', 'seed': day}}, cookie)[0], 400)
+        status, _, body = self.request('/assets/runtime-config.js')
+        self.assertEqual(status, 200)
+        self.assertIn(b'mode: "local"', body)
 
     def test_private_project_files_and_directory_lists_are_blocked(self):
         for path in ['/community.py','/server.py','/.runtime/community.sqlite3','/data/','/assets/','/tests/test_community.py']:

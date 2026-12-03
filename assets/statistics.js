@@ -215,6 +215,7 @@ export function createStatistics(ctx) {
   }
   function view() {
     const stats = collectStatistics(ctx.state());
+    const daily = ctx.dailyStreak();
     rows = historySeries(stats.rounds, {mode, range});
     const current = ctx.session(),
       progress = completedCount(current);
@@ -222,11 +223,19 @@ export function createStatistics(ctx) {
     return `<section class="statistics-heading"><div><h1>Your anime record.</h1><p>Every round tells a story. See where you’re improving.</p></div><span class="stats-local-label">Saved on this device</span></section><div class="stats-metrics">${[
       {label: 'Recorded active days', value: fmt(stats.activeDays), note: 'Days with recorded solo play'},
       {
-        label: 'Current play streak',
+        label: 'Current solo play streak',
         value: fmt(stats.currentStreak),
         note: stats.currentStreak ? 'Keep it going with a round today' : 'Play today to start a streak',
       },
-      {label: 'Best play streak', value: fmt(stats.bestStreak), note: 'Consecutive recorded play days'},
+      {label: 'Best solo play streak', value: fmt(stats.bestStreak), note: 'Consecutive recorded play days'},
+      ...(daily ? [
+        {
+          label: 'Current Daily streak',
+          value: fmt(daily.current),
+          note: daily.atRisk ? 'At risk · Finish today’s Daily' : daily.completedToday ? 'Today’s Daily is complete' : 'Consecutive completed Dailies',
+        },
+        {label: 'Best Daily streak', value: fmt(daily.best), note: 'Account record'},
+      ] : []),
       {
         label: 'Highest daily score',
         value: stats.highestDaily ? fmt(stats.highestDaily.score) : '—',
@@ -248,7 +257,7 @@ export function createStatistics(ctx) {
             )
             .join('')}</tbody></table></div></details>`
         : `<div class="stats-empty"><span>◈</span><h3>${stats.rounds.some((r) => r.mode === mode && r.complete) ? 'No completed rounds in this range.' : 'Your first result is waiting.'}</h3><p>${stats.rounds.some((r) => r.mode === mode && r.complete) ? 'Choose a longer range to see older results.' : 'Complete all five categories to add a score to your history.'}</p>${btn('stats-play:' + mode, mode === 'daily' ? 'Play the daily quiz' : 'Play Infinity', 'btn secondary')}</div>`
-    }<p class="stats-source-note">Solo results saved on this device. Play streaks are separate from reward-claim streaks. Older archives retain totals and their saved dates; category lines start where detailed scores are available.</p></section><div class="stats-footer-summary"><span><strong>${fmt(stats.completed)}</strong> completed rounds</span><span><strong>${stats.average === null ? '—' : fmt(stats.average)}</strong> average completed round</span><span><strong>${fmt(stats.totalPoints)}</strong> recorded points</span></div><section class="stats-current-round"><div><h2>Your current ${current.mode === 'daily' ? 'daily quiz' : 'Infinity round'}</h2><p>${progress} of 5 categories complete</p></div><div class="stats-current-categories">${CATEGORIES.map((c) => `<div><span>${c.name}${current.games[c.id].done ? ' ✓' : ''}</span><strong>${fmt(current.games[c.id].scores.reduce((a, b) => a + b, 0))}<small> / ${fmt(c.max)}</small></strong></div>`).join('')}</div>${btn('home', 'Continue playing', 'btn secondary small')}</section><details class="stats-archive"><summary>Round archive <span>${stats.rounds.length} recorded rounds</span></summary>${
+    }<p class="stats-source-note">Solo activity is saved on this device. Daily streaks come from completed quizzes on your account. Older archives retain totals and their saved dates; category lines start where detailed scores are available.</p></section><div class="stats-footer-summary"><span><strong>${fmt(stats.completed)}</strong> completed rounds</span><span><strong>${stats.average === null ? '—' : fmt(stats.average)}</strong> average completed round</span><span><strong>${fmt(stats.totalPoints)}</strong> recorded points</span></div><section class="stats-current-round"><div><h2>Your current ${current.mode === 'daily' ? 'daily quiz' : 'Infinity round'}</h2><p>${progress} of 5 categories complete</p></div><div class="stats-current-categories">${CATEGORIES.map((c) => `<div><span>${c.name}${current.games[c.id].done ? ' ✓' : ''}</span><strong>${fmt(current.games[c.id].scores.reduce((a, b) => a + b, 0))}<small> / ${fmt(c.max)}</small></strong></div>`).join('')}</div>${btn('home', 'Continue playing', 'btn secondary small')}</section><details class="stats-archive"><summary>Round archive <span>${stats.rounds.length} recorded rounds</span></summary>${
       stats.rounds.length
         ? `<div class="stats-table-scroll"><table><thead><tr><th scope="col">Round</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Score</th></tr></thead><tbody>${[
             ...stats.rounds,

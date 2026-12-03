@@ -28,11 +28,21 @@ class Rewards:
         today=self.today().isoformat()
         with self.community.db() as db:
             db.execute('BEGIN IMMEDIATE')
-            if db.execute('SELECT 1 FROM daily_claims WHERE user_id=? AND (day=? OR seed=?)',(user['id'],today,seed)).fetchone():raise APIError('This daily reward has already been claimed.',409)
-            summary=self.summary(db,user);amount=100+(50 if (summary['streak']+1)%7==0 else 0)
-            db.execute('INSERT INTO daily_claims VALUES(?,?,?,?,?,?)',(user['id'],today,seed,amount,score,int(time.time())))
-            db.execute('INSERT INTO wallets(user_id,shards) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET shards=shards+excluded.shards',(user['id'],amount))
-            return {'earned':amount,'rewards':self.summary(db,user)}
+            result = self.record_daily(db, user, today, seed, score)
+            if not result['earned']:
+                raise APIError('This daily reward has already been claimed.', 409)
+            return result
+
+    def record_daily(self, db, user, day, seed, score):
+        uid = user['id']
+        summary = self.summary(db, user)
+        earned = 100 + (50 if (summary['streak'] + 1) % 7 == 0 else 0)
+        if not db.execute('INSERT INTO daily_claims VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING',
+                          (uid, day, seed, earned, score, int(time.time()))).rowcount:
+            return {'earned': 0, 'rewards': summary}
+        db.execute('INSERT INTO wallets(user_id,shards) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET shards=shards+excluded.shards',
+                   (uid, earned))
+        return {'earned': earned, 'rewards': self.summary(db, user)}
     def cosmetic(self,user,item,equip=False):
         if not isinstance(item, str):
             raise APIError('Unknown cosmetic.')

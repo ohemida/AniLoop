@@ -182,7 +182,8 @@ export class CloudService {
         const key = 'daily:' + actor,
           record = await tx.get(key);
         check(
-          record && record.day === day && record.packKey === this.pack.key && this.playableSession(record.session),
+          record && record.day === day && (!payload?.day || payload.day === day) &&
+            record.packKey === this.pack.key && this.playableSession(record.session),
           'A new daily quiz has started. Reload to play it.',
           409,
         );
@@ -862,6 +863,7 @@ export class CloudService {
       const a = await this.ensureAccount(actor);
       return {pictureUrl: pictureUrl(a), pictureStatus: pictureStatus(a)};
     }
+    if (route === '/api/streaks') return {daily: await this.repo.dailyStreak(actor, today())};
     if (route === '/api/daily') return this.daily(actor);
     if (route === '/api/daily/action') return this.dailyAct(actor, payload);
     if (route === '/api/scores') return this.submit(actor, payload.round);

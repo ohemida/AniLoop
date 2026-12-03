@@ -10,6 +10,7 @@ from community import Community,APIError
 from media_cache import MediaCache
 from rooms import Rooms
 from rewards import Rewards
+from daily import Daily
 from friends import Friends
 from bugs import BugReports
 from retention import Maintenance
@@ -58,6 +59,11 @@ class Handler(SimpleHTTPRequestHandler):
         route=urlsplit(self.path).path
         if any(part.startswith('.') for part in Path(self.translate_path(self.path)).relative_to(Path(self.directory)).parts):
             self.send_error(404);return None
+        if route == '/assets/runtime-config.js':
+            data = b'export const runtimeConfig = Object.freeze({mode: "local"});'
+            self.send_response(200);self.send_header('Content-Type','text/javascript')
+            self.send_header('Content-Length',str(len(data)))
+            self.end_headers();return BytesIO(data)
         if route=='/api/config':
             cloud=getattr(self.server,'supabase',None)
             data=json.dumps({'supabaseEnabled':bool(cloud),'defaultAuthProvider':'supabase' if cloud else 'local','gameDataStorage':'local-backend'}).encode()
@@ -68,7 +74,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if picture is None:raise APIError('No profile picture.',404)
                 self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Content-Length',str(len(picture)));self.end_headers();return BytesIO(picture)
             except APIError as error:self.json_error(error.status,error.message);return None
-        if route in {'/api/admin','/api/account','/api/account/export','/api/leaderboard','/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends'}:
+        if route in {'/api/admin','/api/account','/api/account/export','/api/leaderboard','/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/daily/archive','/api/streaks'}:
             try:
                 if route=='/api/admin':result=self.server.community.admin_summary(self.authenticated_user())
                 elif route=='/api/account':
@@ -78,10 +84,14 @@ class Handler(SimpleHTTPRequestHandler):
                     user=self.authenticated_user()
                     if not user:raise APIError('Sign in to continue.',401)
                     result=self.server.supabase.export(user,self.session_token()) if user.get('provider')=='supabase' else self.server.community.export(user)
-                elif route in {'/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends'}:
+                elif route == '/api/daily/archive':
+                    result = self.server.daily.archive(parse_qs(urlsplit(self.path).query).get('day', [None])[0])
+                elif route in {'/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/streaks'}:
                     user=self.authenticated_user()
                     if not user:raise APIError('Sign in to continue.',401)
                     if route=='/api/friends':result=self.server.friends.view(user,parse_qs(urlsplit(self.path).query).get('day',[None])[0])
+                    elif route=='/api/daily':result=self.server.daily.quiz(user)
+                    elif route=='/api/streaks':result=self.server.daily.status(user)
                     elif route=='/api/rewards':result={'rewards':self.server.rewards.get(user)}
                     elif route.endswith('/current'):result=self.server.rooms.current(user)
                     else:result=self.server.rooms.get(user,parse_qs(urlsplit(self.path).query).get('code',[''])[0])
@@ -174,13 +184,19 @@ class Handler(SimpleHTTPRequestHandler):
                     service.throttle('picture:'+str(user['id']));result=service.set_picture(user,payload)
                 elif self.path.startswith('/api/friends/'):
                     result=self.server.friends.change(user,self.path.rsplit('/',1)[1],payload)
-                elif self.path=='/api/scores':result=service.submit(user,payload.get('round'))
+                elif self.path=='/api/daily/action':result=self.server.daily.action(user,payload)
+                elif self.path=='/api/scores':
+                    run=payload.get('round')
+                    if isinstance(run,dict) and run.get('mode')=='daily':
+                        raise APIError('Daily results are saved automatically when you finish the daily quiz.')
+                    result=service.submit(user,run)
                 elif self.path=='/api/rooms/create':
                     service.throttle('rooms:'+self.client_address[0]);result=self.server.rooms.create(user,payload.get('mode'))
                 elif self.path=='/api/rooms/join':
                     service.throttle('rooms:'+self.client_address[0]);result=self.server.rooms.join(user,payload.get('code'))
                 elif self.path=='/api/rooms/action':result=self.server.rooms.action(user,payload.get('code'),payload)
-                elif self.path=='/api/rewards/claim':result=self.server.rewards.claim(user,payload.get('round'))
+                elif self.path=='/api/rewards/claim':
+                    raise APIError('Daily rewards are granted automatically when you finish the daily quiz.')
                 elif self.path in {'/api/rewards/buy','/api/rewards/equip'}:result=self.server.rewards.cosmetic(user,payload.get('item'),self.path.endswith('/equip'))
                 elif self.path=='/api/account/delete':
                     service.throttle(self.client_address[0])
@@ -200,7 +216,7 @@ class Handler(SimpleHTTPRequestHandler):
         data=json.dumps({'error':message}).encode()
         self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
     def do_POST(self):
-        if self.path in {'/api/admin/action','/api/account/picture','/api/bugs','/api/register','/api/login','/api/logout','/api/account/delete','/api/scores','/api/rooms/create','/api/rooms/join','/api/rooms/action','/api/rewards/claim','/api/rewards/buy','/api/rewards/equip','/api/friends/request','/api/friends/accept','/api/friends/decline','/api/friends/cancel','/api/friends/remove'}:
+        if self.path in {'/api/admin/action','/api/account/picture','/api/bugs','/api/register','/api/login','/api/logout','/api/account/delete','/api/scores','/api/daily/action','/api/rooms/create','/api/rooms/join','/api/rooms/action','/api/rewards/claim','/api/rewards/buy','/api/rewards/equip','/api/friends/request','/api/friends/accept','/api/friends/decline','/api/friends/cancel','/api/friends/remove'}:
             self.community_post();return
         if self.path != '/api/hints':
             self.send_error(404);return
@@ -262,6 +278,7 @@ if __name__=='__main__':
         server.bugs=BugReports(server.community)
         server.friends=Friends(server.community)
         server.rooms=Rooms(server.community);server.rewards=Rewards(server.community)
+        server.daily=Daily(server.community,server.rooms,server.rewards)
         server.maintenance=Maintenance(server.community,backups=os.environ.get('ANILOOP_MANAGED_BACKUPS')=='1',access_logs=os.environ.get('ANILOOP_ACCESS_LOG')=='1')
         server.maintenance.start()
         server.media_cache=MediaCache(root,args.cache_mb*1024**2)

@@ -9,7 +9,7 @@ and find the target in **Anidle** by comparing year, studio, source, rating, gen
 
 - **Infinity:** endless rounds; each round has all five categories.
 - **Category loop:** endless rounds of a single category.
-- **Daily quiz:** the same questions for everyone, one attempt per account, on the leaderboard.
+- **Daily quiz:** the same questions for signed-in players on each server, one attempt per account, on the leaderboard. Resets at midnight UTC on both backends. The account streak counts consecutive Daily completions. The local server also offers device-only guest practice.
 - **Archive:** replay earlier daily quizzes (from 1 December 2026) with the questions everyone got that day.
   Practice only: no leaderboard, shards or streak.
 - **Party rooms / Co-op Infinity:** play together; in Co-op the team shares answers live.

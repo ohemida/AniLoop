@@ -6,7 +6,9 @@ The Pages client uses the existing Supabase project URL and publishable key from
 
 The user has already applied the base `setup.sql` and `account_actions.sql` to this project. Run `cloud_runtime.sql` once in Supabase **SQL Editor**. It is additive: it creates private cloud state, an Edge-only profile initializer and rate-limited bug intake; it does not drop tables, touch local browser saves or migrate Python/SQLite accounts. Do not reset the project or rerun migrations by dropping existing data.
 
-The Edge Function relies on the tables and owner-only RPCs from all three SQL files. Anonymous access to private state is denied. The browser never receives a service key. Admin access is not granted by username: after an account is created and verified, an operator must deliberately insert that user's UUID into `aniloop_admins` in the SQL Editor.
+After those files, run `daily_streak.sql` to derive account streaks from completed Daily leaderboard results. The streak RPC is available only to the backend service role.
+
+The Edge Function relies on these tables and backend RPCs. Anonymous access to private state is denied. The browser never receives a service key. Admin access is not granted by username: after an account is created and verified, an operator must deliberately insert that user's UUID into `aniloop_admins` in the SQL Editor.
 
 ## Deploy the Edge Function
 

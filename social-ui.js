@@ -34,17 +34,14 @@ export function createSocial(ctx) {
     }).join('');
   }
   function claimButton() {
-    const ready = ctx.soloDaily()?.games && CATEGORIES.every((c) => ctx.soloDaily().games[c.id].done);
     return !ctx.user()
       ? btn('login', 'Sign in to earn shards', 'btn secondary')
       : rewards?.claimedToday
         ? '<span class="reward-claimed">✓ Daily reward claimed</span>'
-        : ready
-          ? btn('social:claim', 'Claim daily reward')
-          : btn('social:play-daily', 'Play the daily quiz');
+        : btn('social:play-daily', 'Play the daily quiz');
   }
   function dailyPanel() {
-    return `<section class="daily-panel" aria-label="Daily streak and rewards"><div class="daily-streak"><div class="streak-ring">${fire}<strong>${rewards?.streak || 0}</strong></div><div><span class="mode-label">Keep your loop alive</span><h2>${rewards?.streak ? 'A little anime, every day.' : 'Your next daily starts a streak.'}</h2><p>Finish all five daily categories and claim <strong>100 Loop Shards</strong> to grow your streak. Every seventh streak day earns 50 extra.</p></div></div><div class="daily-calendar">${daysMarkup()}</div><div class="daily-panel-actions">${claimButton()}${btn('rewards', 'View rewards', 'btn ghost small')}</div><span class="daily-reset">Rewards reset at 00:00 UTC · Cosmetic rewards only</span></section>`;
+    return `<section class="daily-panel" aria-label="Daily streak and rewards"><div class="daily-streak"><div class="streak-ring">${fire}<strong>${rewards?.streak || 0}</strong></div><div><span class="mode-label">Keep your loop alive</span><h2>${rewards?.streak ? 'A little anime, every day.' : 'Your next daily starts a streak.'}</h2><p>Finish all five daily categories to earn <strong>100 Loop Shards</strong> and grow your reward streak. Every seventh streak day earns 50 extra.</p></div></div><div class="daily-calendar">${daysMarkup()}</div><div class="daily-panel-actions">${claimButton()}${btn('rewards', 'View rewards', 'btn ghost small')}</div><span class="daily-reset">Rewards reset at 00:00 UTC · Cosmetic rewards only</span></section>`;
   }
   function rewardsView() {
     return `<section class="community-intro"><span class="mode-label">Daily rewards</span><h1>Make every day a loop.</h1><p>Build your streak, collect Loop Shards, and unlock profile frames. Shards never buy points, extra guesses, or team hints.</p></section>${dailyPanel()}${rewardError ? `<p class="media-error" role="alert">${esc(rewardError)}</p>` : ''}<section class="reward-milestones"><div class="section-top"><h2>Your streak milestones</h2><p>Best streak: ${rewards?.bestStreak || 0} days</p></div><div class="milestone-grid">${(
@@ -356,12 +353,6 @@ export function createSocial(ctx) {
         } catch {
           ctx.toast('Room code: ' + room.code);
         }
-      }
-      if (operation === 'claim') {
-        const result = await ctx.api('/api/rewards/claim', {round: ctx.soloDaily()});
-        rewards = result.rewards;
-        ctx.render();
-        ctx.toast('Daily claimed: +' + result.earned + ' Loop Shards.');
       }
       if (operation === 'buy' || operation === 'equip') {
         const result = await ctx.api('/api/rewards/' + operation, {item: parts[2]});

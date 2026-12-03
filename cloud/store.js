@@ -148,6 +148,9 @@ export class CloudRepository {
     if (since) params.set('created_at', 'gte.' + since);
     return this.request('/rest/v1/aniloop_scores?' + params);
   }
+  async dailyStreak(actor, day) {
+    return this.request('/rest/v1/rpc/aniloop_daily_streak', {p_user: actor, p_day: day});
+  }
   async pendingPictures(limit = 50) {
     return this.request(
       '/rest/v1/aniloop_runtime?' +

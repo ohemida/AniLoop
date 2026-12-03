@@ -1,10 +1,7 @@
-import {CATEGORIES, dayKey} from '../core.js';
-import {runtimeConfig} from './runtime-config.js';
+import {CATEGORIES} from '../core.js';
 import {avatarMarkup} from './avatar.js';
 import {nameMarkup, bannerClass} from './cosmetics.js';
-// The hosted daily is account-bound, resets at midnight UTC and saves scores automatically.
-const hosted = runtimeConfig.mode === 'supabase';
-const quizDay = () => (hosted ? new Date().toISOString().slice(0, 10) : dayKey());
+const quizDay = () => new Date().toISOString().slice(0, 10);
 export function createFriends(ctx) {
   const {esc, button: btn, fmt} = ctx;
   let data = null,

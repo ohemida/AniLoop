@@ -105,7 +105,8 @@ test('daily quiz is secret-seeded, the same for everyone and limited to one serv
  assert.notDeepEqual(rotated.session.games.screenshot.questions,first.session.games.screenshot.questions);
  assert.equal(first.session.seed,first.day);
 
- await api.dailyAct(users.one,{category:'screenshot',index:0,action:'giveup'});
+ await assert.rejects(api.dailyAct(users.one,{day:'2000-01-01',category:'screenshot',index:0,action:'giveup'}),/new daily/);
+ await api.dailyAct(users.one,{day:first.day,category:'screenshot',index:0,action:'giveup'});
  assert.equal((await api.daily(users.one)).session.games.screenshot.scores.length,1,'reloading keeps the attempt');
  await assert.rejects(api.dailyAct(users.one,{category:'screenshot',index:0,action:'giveup'}),/already finished/);
  await assert.rejects(api.dailyAct(users.one,{category:'screenshot',index:1,action:'answer',value:'x'}),/another tab/);
@@ -381,4 +382,18 @@ test('admin daily answers follow the game order even if storage reorders keys',a
  repo.docs.set('daily-set:'+todayKey,{value:{day:todayKey,session:{...session,games}},owner:null,revision:5});
  const answers=await api.adminDailyAnswers(users.one);
  assert.deepEqual(answers.categories.map((c)=>c.id),['screenshot','character','opening','ending','anidle']);
+});
+
+test('streak status uses the authenticated account and server day', async () => {
+  const repo = new FakeRepo();
+  repo.dailyStreak = async (id, day) => {
+    assert.equal(id, users.one);
+    assert.equal(day, new Date().toISOString().slice(0, 10));
+    return {day, current: 12, best: 15, atRisk: true, completedToday: false};
+  };
+  const api = new CloudService(repo, pack);
+  const response = await api.handle(users.one, {}, 'GET', '/api/streaks?userId=' + users.two, null, '');
+  assert.equal(response.daily.current, 12);
+  assert.equal(response.daily.atRisk, true);
+  await assert.rejects(api.handle(null, {}, 'GET', '/api/streaks', null, ''), /Sign in/);
 });

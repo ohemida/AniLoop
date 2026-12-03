@@ -253,6 +253,32 @@ async function prepareHints() {
 
 let authProvider = cloudMode ? 'supabase' : 'local',
   supabaseEnabled = cloudMode;
+const utcDay = () => new Date().toISOString().slice(0, 10);
+let streaks = null;
+let streakRequest = 0;
+let streakCheckedDay = '';
+const dailyStreak = () => (streaks?.owner === currentUser?.id ? streaks?.daily : null);
+async function refreshStreaks() {
+  const owner = currentUser?.id;
+  if (!owner) return false;
+  const request = ++streakRequest;
+  streakCheckedDay = utcDay();
+  try {
+    const data = await communityAPI('/api/streaks');
+    if (currentUser?.id !== owner || request !== streakRequest) return false;
+    streaks = {...data, owner};
+    return true;
+  } catch {
+    return false;
+  }
+}
+function headerStreak() {
+  if (!currentUser) return '';
+  const streak = dailyStreak();
+  const days = streak?.current ?? 0;
+  const label = `Daily streak: ${days} ${days === 1 ? 'day' : 'days'}${streak?.atRisk ? ' · at risk' : ''}`;
+  return `<span class="header-daily-streak${streak?.atRisk ? ' at-risk' : ''}" role="img" aria-label="${label}" title="${label}"><span aria-hidden="true">🔥</span><strong aria-hidden="true">${fmt(days)}</strong></span>`;
+}
 let accountChecked = false,
   currentUser = null,
   board = {scope: 'global', mode: 'infinity', period: 'all', entries: [], loading: false, error: ''},
@@ -347,6 +373,7 @@ function scoreButton() {
   if (isLoop() || isArchive()) return '';
   if (remoteDaily())
     return completedCount(session()) === 5 ? '<span class="reward-claimed">✓ Saved to the leaderboard</span>' : '';
+  if (state.mode === 'daily') return '';
   const submitted = currentUser && session().submittedBy?.includes(currentUser.id);
   return completedCount(session()) === 5
     ? button(
@@ -507,7 +534,8 @@ async function submitCommunity(form) {
     const previousUser = currentUser;
     currentUser = result.user;
     if (cloudMode) await switchStateForUser(currentUser, previousUser);
-    await social.refresh();
+    else if (remoteDaily()) await cloudDaily.load();
+    await Promise.all([social.refresh(), refreshStreaks()]);
     dialog.close();
     render();
     if (view === 'friends') await friends.load();
@@ -545,10 +573,10 @@ let starter,
   editing = null,
   toastTimer;
 const packKey = () => pack.key || 'custom';
-const remoteDaily = () => cloudMode && !social.active && state.mode === 'daily';
+const remoteDaily = () => (cloudMode || !!currentUser) && !social.active && state.mode === 'daily';
 const isArchive = () => !social.active && state.mode === 'archive' && !!state.pastDay?.session;
 // Archive (past daily quizzes): on the live site the server picks them from the default pool.
-const ids = () => (social.active || remoteDaily() || (cloudMode && isArchive()) ? starter.anime : pack.anime);
+const ids = () => (social.active || remoteDaily() || (isArchive() && state.pastDay.session.packKey === starter.key) ? starter.anime : pack.anime);
 const anime = (id) => catalogIndex(ids()).byId.get(id);
 const cat = (id) => CATEGORIES.find((c) => c.id === id);
 const isLoop = () => !social.active && state.mode === 'loop';
@@ -584,7 +612,7 @@ const session = () =>
   social.active
     ? social.session
     : state.mode === 'daily'
-      ? cloudMode
+      ? remoteDaily()
         ? cloudDaily.session || cloudDaily.placeholder
         : state.daily
       : state.mode === 'loop'
@@ -674,7 +702,7 @@ function ensureSessions() {
         CATEGORIES.every((c) => prior.games?.[c.id]?.questions?.flat().every((id) => anime(id)))
       ) {
         prior.packKey = packKey();
-        if (key === 'daily') prior.seed = `${dayKey()}:${packKey()}`;
+        if (key === 'daily') prior.seed = `${utcDay()}:${packKey()}`;
       }
     }
   }
@@ -686,9 +714,9 @@ function ensureSessions() {
   state.loops = state.loops && typeof state.loops === 'object' ? state.loops : {};
   for (const [id, loop] of Object.entries(state.loops)) if (!cat(id) || !validSession(loop)) delete state.loops[id];
   if (!cat(state.loopCategory)) state.loopCategory = 'screenshot';
-  if (!validSession(state.daily) || state.daily.seed !== `${dayKey()}:${packKey()}`) {
+  if (!validSession(state.daily) || state.daily.seed !== `${utcDay()}:${packKey()}`) {
     if (validSession(state.daily)) archive(state.daily);
-    state.daily = createSession('daily', dayKey(), `${dayKey()}:${packKey()}`, ids(), packKey());
+    state.daily = createSession('daily', utcDay(), `${utcDay()}:${packKey()}`, pack.anime, packKey());
   }
   if (state.infinity && !validSession(state.infinity)) archive(state.infinity);
   if (!validSession(state.infinity)) state.infinity = createSession('infinity', 1, uid(), ids(), packKey());
@@ -897,7 +925,7 @@ function shell(content) {
     .map(([id, label]) => button(id, label, view === id ? 'active' : ''))
     .join(
       '',
-    )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end"><button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? 'Account settings for ' + esc(shownUser().username) : 'Sign in or create an account'}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}">${avatarMarkup(shownUser()?.username, ownProfileUrl(), esc, ownLook().frame, {variant: 'avatar', initials: shownUser() ? undefined : 'You'})}${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : '<span class="account-signin">Sign in</span>'}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${social.active ? 'Room progress saved on the server' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span></footer>`;
+    )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end">${headerStreak()}<button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? 'Account settings for ' + esc(shownUser().username) : 'Sign in or create an account'}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}">${avatarMarkup(shownUser()?.username, ownProfileUrl(), esc, ownLook().frame, {variant: 'avatar', initials: shownUser() ? undefined : 'You'})}${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : '<span class="account-signin">Sign in</span>'}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${social.active ? 'Room progress saved on the server' : remoteDaily() ? 'Daily progress saved on your account' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span></footer>`;
 }
 function sidebarProgress(s, count) {
   if (isLoop()) {
@@ -918,7 +946,7 @@ function modeToolbar() {
     ...(isArchive() ? [['archive', '🗓 ' + prettyDay(state.pastDay.day)]] : []),
   ];
   const loopCat = cat(selected || state.loopCategory);
-  return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label]) => button('mode-' + id, label, state.mode === id && view !== 'archive' ? 'selected' : '', 'aria-pressed="' + (state.mode === id && view !== 'archive') + '"')).join('')}${button('archive', 'Archive', 'toolbar-archive' + (view === 'archive' ? ' selected' : ''), 'title="Play past daily quizzes"')}</div><span class="round-label">${view === 'archive' ? 'Practice · not on the leaderboard' : state.mode === 'infinity' ? `Round <strong>${session().number}</strong> · No time limit` : state.mode === 'loop' ? (view === 'game' ? `${esc(loopCat.name)} loop · Round <strong>${session().number}</strong>` : 'Endless rounds of one category') : isArchive() ? (state.pastDay.original === false ? 'Archive practice · rebuilt questions' : 'Archive practice · not on the leaderboard') : `${cloudMode && cloudDaily.day ? cloudDaily.day + ' (UTC)' : new Date().toLocaleDateString('en-US')} · <span id="countdown"></span>`}</span></div>`;
+  return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label]) => button('mode-' + id, label, state.mode === id && view !== 'archive' ? 'selected' : '', 'aria-pressed="' + (state.mode === id && view !== 'archive') + '"')).join('')}${button('archive', 'Archive', 'toolbar-archive' + (view === 'archive' ? ' selected' : ''), 'title="Play past daily quizzes"')}</div><span class="round-label">${view === 'archive' ? 'Practice · not on the leaderboard' : state.mode === 'infinity' ? `Round <strong>${session().number}</strong> · No time limit` : state.mode === 'loop' ? (view === 'game' ? `${esc(loopCat.name)} loop · Round <strong>${session().number}</strong>` : 'Endless rounds of one category') : isArchive() ? (state.pastDay.original === false ? 'Archive practice · rebuilt questions' : 'Archive practice · not on the leaderboard') : `${(cloudDaily.day || utcDay()) + ' (UTC)'} · <span id="countdown"></span>`}</span></div>`;
 }
 function hasProgress(s) {
   return Object.values(s?.games || {}).some((g) => g.scores?.length);
@@ -997,8 +1025,7 @@ function prettyDay(day) {
   const [y, m, d] = String(day).split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
 }
-// Live site: the daily changes at midnight UTC; local play uses the local date.
-const archiveToday = () => (cloudMode ? new Date().toISOString().slice(0, 10) : dayKey());
+const archiveToday = utcDay;
 // Every day from AniLoop's first daily (ARCHIVE_START) up to yesterday, newest first.
 function archiveDays() {
   const [y, m, d] = archiveToday().split('-').map(Number),
@@ -1038,11 +1065,11 @@ async function playArchiveDay(day, {replay = false} = {}) {
     original = true;
   const done = state.archiveScores?.[day]?.done === 5;
   if (state.pastDay?.day === day && !(done && replay)) ({session, original = true} = state.pastDay);
-  else if (cloudMode) {
+  else {
     const data = await communityAPI('/api/daily/archive?day=' + day);
-    session = data.session;
+    session = data.session || createSession('daily', day, `${day}:${starter.key}`, starter.anime, starter.key);
     original = data.original !== false;
-  } else session = createSession('daily', day, `${day}:${packKey()}`, pack.anime, packKey());
+  }
   // Own mode/seed so history and statistics keep archive rounds apart from real dailies.
   Object.assign(session, {mode: 'archive', seed: 'archive:' + day});
   state.pastDay = {day, session, original};
@@ -1057,7 +1084,7 @@ function dashboard() {
     first = CATEGORIES.find((c) => !s.games[c.id].done),
     infinity = state.mode === 'infinity',
     covers = pack.anime.filter((a) => a.cover).slice(0, 8);
-  return `${modeToolbar()}${count === 5 ? `<div class="completion"><div><h2>Round complete!</h2><p>${fmt(totalScore(s))} of 100,000 points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p></div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : button('share', 'Copy result', 'btn')}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? 'Infinity quiz' : 'Daily quiz'}</span><h1>What are we<br>guessing today?</h1><p>Five ways to know your anime. Pick a challenge and keep your loop going.</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : button('share', 'Copy result', 'btn')}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / 100,000 points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${infinity ? nextButton('btn secondary small') : `<span class="subtle">Daily quiz resets at midnight${cloudMode ? ' UTC' : ''}</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${CATEGORIES.map(
+  return `${modeToolbar()}${count === 5 ? `<div class="completion"><div><h2>Round complete!</h2><p>${fmt(totalScore(s))} of 100,000 points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p></div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : button('share', 'Copy result', 'btn')}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? 'Infinity quiz' : remoteDaily() ? 'Daily quiz' : 'Daily practice'}</span><h1>What are we<br>guessing today?</h1><p>Five ways to know your anime. Pick a challenge and keep your loop going.</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : button('share', 'Copy result', 'btn')}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / 100,000 points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${infinity ? nextButton('btn secondary small') : `<span class="subtle">Daily quiz resets at midnight UTC</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${CATEGORIES.map(
     (c, index) => {
       const g = s.games[c.id],
         started = g.scores.length || g.guesses.length || g.hints.length;
@@ -1573,7 +1600,7 @@ function confirmDialog(title, body, action, label) {
   dialog.showModal();
 }
 function help() {
-  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">How to play AniLoop</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="help-copy"><p>In Infinity, all five categories belong to one round. Complete every category to unlock the next round. Play in any order. Giving up scores zero for the current question.</p><h3>Category loop</h3><p>Want only screenshots, or only openings? Switch to <strong>⟳ Category loop</strong> and pick a category. Every loop round has three questions (one game for Anidle); finish it and start the next round with one click. Each category keeps its own round counter, best score and average, separate from Infinity and the daily quiz.</p><h3>100,000 points per round</h3><ul><li><strong>Screenshots:</strong> Three questions worth 10,000 points each. Every additional clue costs 2,500 points. Each question has three real scenes, selected randomly.</li><li><strong>Characters:</strong> Three questions with four characters each. Earn 2,000 points for each name and 500 for their anime. Partial answers count.</li><li><strong>Openings & Endings:</strong> Three questions per category, worth 5,000 points each. Hear the complete opening or ending. Unlock a blurred video clue for 2,500 points. Opening video is locked to 35–65% of the clip by default. Ending video is complete, allows free seeking, and includes a blurred cover.</li><li><strong>Anidle:</strong> Earn 10,000 points on guesses 1–3, then lose 500 per guess, including skips. You have 22 guesses, with 500 points available on the last. Cover clue at guess 13, synopsis at 18, most popular character at 22. The summary combines evidence from previous guesses.</li></ul><p>In Anidle, green means a match and amber a secondary tag. Arrows show whether the target year or rating is higher or lower. Ratings are saved catalog values; each guess shows its source. Missing values appear as —.</p><h3>Easy, Medium, Hard</h3><p>Each category except Anidle includes one Easy, Medium, and Hard question. Anime, characters, and scenes are randomly drawn from matching pools. Previous-round titles are avoided where possible. Anidle draws from anime with complete comparison data.</p><h3>Daily quiz & saves</h3><p>${cloudMode ? 'The daily quiz is the same for everyone, resets at midnight UTC and needs an account: you get one attempt, and the server checks every answer. Infinity and Category loops need no account and are saved in your browser; signed-in players also get a cloud copy.' : 'The daily quiz resets at local midnight. Play as many Infinity and loop rounds as you like. Progress is saved in your browser and custom media in IndexedDB. No account is required; signed-in players also get a cloud copy of their progress.'}</p></div>`;
+  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">How to play AniLoop</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="help-copy"><p>In Infinity, all five categories belong to one round. Complete every category to unlock the next round. Play in any order. Giving up scores zero for the current question.</p><h3>Category loop</h3><p>Want only screenshots, or only openings? Switch to <strong>⟳ Category loop</strong> and pick a category. Every loop round has three questions (one game for Anidle); finish it and start the next round with one click. Each category keeps its own round counter, best score and average, separate from Infinity and the daily quiz.</p><h3>100,000 points per round</h3><ul><li><strong>Screenshots:</strong> Three questions worth 10,000 points each. Every additional clue costs 2,500 points. Each question has three real scenes, selected randomly.</li><li><strong>Characters:</strong> Three questions with four characters each. Earn 2,000 points for each name and 500 for their anime. Partial answers count.</li><li><strong>Openings & Endings:</strong> Three questions per category, worth 5,000 points each. Hear the complete opening or ending. Unlock a blurred video clue for 2,500 points. Opening video is locked to 35–65% of the clip by default. Ending video is complete, allows free seeking, and includes a blurred cover.</li><li><strong>Anidle:</strong> Earn 10,000 points on guesses 1–3, then lose 500 per guess, including skips. You have 22 guesses, with 500 points available on the last. Cover clue at guess 13, synopsis at 18, most popular character at 22. The summary combines evidence from previous guesses.</li></ul><p>In Anidle, green means a match and amber a secondary tag. Arrows show whether the target year or rating is higher or lower. Ratings are saved catalog values; each guess shows its source. Missing values appear as —.</p><h3>Easy, Medium, Hard</h3><p>Each category except Anidle includes one Easy, Medium, and Hard question. Anime, characters, and scenes are randomly drawn from matching pools. Previous-round titles are avoided where possible. Anidle draws from anime with complete comparison data.</p><h3>Daily quiz & saves</h3><p>${cloudMode ? 'The daily quiz is the same for everyone, resets at midnight UTC and needs an account: you get one attempt, and the server checks every answer. Infinity and Category loops need no account and are saved in your browser; signed-in players also get a cloud copy.' : 'The Daily resets at midnight UTC. Sign in for one server-checked attempt a day, a leaderboard score and a Daily streak. Guests can play Daily practice, Infinity and Category loops on this device.'}</p></div>`;
   dialog.showModal();
 }
 function resolveTitle(value) {
@@ -1951,7 +1978,7 @@ async function handleAction(action) {
     const loopId = selected || state.loopCategory,
       text = isLoop()
         ? `AniLoop ⟳ ${cat(loopId).name} loop · round ${session().number}: ${fmt(session().games[loopId].scores.reduce((a, b) => a + b, 0))}/${fmt(cat(loopId).max)} points.`
-        : `AniLoop ${state.mode === 'infinity' ? '∞ Round ' + session().number : isArchive() ? 'Archive ' + state.pastDay.day : 'Daily quiz ' + ((cloudMode && cloudDaily.day) || dayKey())}: ${fmt(totalScore(session()))}/100,000 points · ${completedCount(session())}/5 categories.`;
+        : `AniLoop ${state.mode === 'infinity' ? '∞ Round ' + session().number : isArchive() ? 'Archive ' + state.pastDay.day : 'Daily quiz ' + (cloudDaily.day || utcDay())}: ${fmt(totalScore(session()))}/100,000 points · ${completedCount(session())}/5 categories.`;
     try {
       await navigator.clipboard.writeText(text);
       toast('Result copied.');
@@ -2278,8 +2305,7 @@ function updateCountdown() {
   if (e) {
     const now = new Date(),
       midnight = new Date(now);
-    if (cloudMode) midnight.setUTCHours(24, 0, 0, 0);
-    else midnight.setHours(24, 0, 0, 0);
+    midnight.setUTCHours(24, 0, 0, 0);
     const t = Math.max(0, Math.floor((midnight - now) / 1000));
     e.textContent = `Resets in ${String(Math.floor(t / 3600)).padStart(2, '0')}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
   }
@@ -2624,7 +2650,7 @@ async function init() {
         toast('The server is not reachable right now. You are still signed in, reload in a moment.');
     }
     accountChecked = true;
-    await social.refresh();
+    await Promise.all([social.refresh(), refreshStreaks()]);
     if (remoteDaily()) render();
     if (view === 'leaderboard') await loadLeaderboard();
     else if (view === 'friends') await friends.load();
@@ -2634,15 +2660,22 @@ async function init() {
     setInterval(() => {
       updateCountdown();
       social.tick();
-      if (state.daily.seed !== `${dayKey()}:${packKey()}`) {
+      if (currentUser && streakCheckedDay !== utcDay()) {
+        refreshStreaks().then((updated) => {
+          if (!updated) return;
+          const previous = app.querySelector('.header-daily-streak');
+          if (previous) previous.outerHTML = headerStreak();
+          if (view === 'stats') render();
+        });
+      }
+      if (state.daily.seed !== `${utcDay()}:${packKey()}`) {
         ensureSessions();
-        if (!cloudMode && state.mode === 'daily' && !social.active) {
+        if (!remoteDaily() && state.mode === 'daily' && !social.active) {
           go('home');
           toast('A new daily quiz has begun.');
         }
       }
       if (
-        cloudMode &&
         cloudDaily.day &&
         cloudDaily.day !== new Date().toISOString().slice(0, 10) &&
         !cloudDaily.loading
@@ -2658,6 +2691,12 @@ async function init() {
     app.innerHTML = `<main class="page"><div class="panel"><h1>AniLoop could not start.</h1><p style="margin-top:20px">${esc(error.message)} ${cloudMode ? 'Check the Supabase project configuration and deployed Edge Function.' : 'Start the project with python3 server.py and open localhost:8097.'}</p></div></main>`;
   }
 }
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !currentUser || !(await refreshStreaks())) return;
+  const previous = app.querySelector('.header-daily-streak');
+  if (previous) previous.outerHTML = headerStreak();
+  if (view === 'stats') render();
+});
 window.addEventListener('popstate', () => restoreNavigation().catch(onError));
 window.addEventListener('hashchange', () => restoreNavigation().catch(onError));
 dialog.addEventListener('cancel', (event) => {
@@ -2695,6 +2734,7 @@ const statistics = createStatistics({
   app,
   state: () => state,
   session: () => session(),
+  dailyStreak,
   render,
   play: (mode) => {
     setMode(mode).catch(onError);
@@ -2736,7 +2776,6 @@ const social = createSocial({
   render,
   toast,
   login: () => authDialog(),
-  soloDaily: () => (cloudMode ? cloudDaily.session : state.daily),
   playDaily: () => {
     setMode('daily').catch(onError);
   },
@@ -2750,6 +2789,7 @@ const social = createSocial({
   },
 });
 const cloudDaily = createCloudDaily({
+  refreshStreaks,
   api: communityAPI,
   user: () => currentUser,
   playable: (s) => sessionAnimeKnown(s, starter.anime),

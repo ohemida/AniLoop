@@ -10759,6 +10759,22 @@ dialog.scene-dialog .dialog-head {
   margin: 0;
 }
 
+.header-daily-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline-end: 6px;
+  font-size: 0.8rem;
+  color: #ffba71;
+  white-space: nowrap;
+}
+.header-daily-streak.at-risk {
+  color: var(--muted);
+}
+.header-daily-streak.at-risk > span {
+  filter: grayscale(1);
+  opacity: 0.65;
+}
 .account-intro.has-banner {
   padding-inline: 24px;
   border-radius: 16px;

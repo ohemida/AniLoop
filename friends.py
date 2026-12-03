@@ -1,5 +1,5 @@
 """Mutual friend requests and comparisons of explicitly submitted quiz results."""
-from datetime import date,timedelta
+from datetime import date,datetime,timedelta,timezone
 import json,re,time
 from community import APIError
 
@@ -56,10 +56,11 @@ class Friends:
         return {'ok':True}
 
     def view(self,user,day=None):
-        try:selected=date.fromisoformat(day) if day else date.today()
+        today = datetime.now(timezone.utc).date()
+        try:selected=date.fromisoformat(day) if day else today
         except (ValueError,TypeError):raise APIError('Choose a valid quiz date.')
         if day and day!=selected.isoformat():raise APIError('Choose a valid quiz date.')
-        if not date.today()-timedelta(days=365)<=selected<=date.today()+timedelta(days=1):raise APIError('Choose a quiz date within the past year.')
+        if not today-timedelta(days=365)<=selected<=today+timedelta(days=1):raise APIError('Choose a quiz date within the past year.')
         days=[(selected-timedelta(days=i)).isoformat() for i in range(6,-1,-1)]
         with self.community.db() as db:
             rows=db.execute('''SELECT f.*,u.id,u.username FROM friendships f JOIN users u
