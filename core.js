@@ -100,7 +100,13 @@ export function poolCounts(entries) {
     ]),
   );
 }
-export function createSession(mode, number, seed, items, packKey = 'starter', previous = null) {
+export function practiceCategories(entries) {
+  return CATEGORIES.filter(({id}) => {
+    if (id === 'character') return new Set(entries.flatMap((entry) => (entry.characters || []).map((c) => c.id))).size >= 4;
+    return entries.filter((entry) => eligible(entry, id)).length >= (id === 'anidle' ? 1 : 3);
+  }).map(({id}) => id);
+}
+export function createSession(mode, number, seed, items, packKey = 'starter', previous = null, practice = false) {
   const entries = items.map((item) => (typeof item === 'string' ? {id: item} : item)),
     ids = entries.map((a) => a.id);
   if (ids.length < 4 || new Set(ids).size !== ids.length) throw new Error('At least four unique anime are required.');
@@ -120,6 +126,7 @@ export function createSession(mode, number, seed, items, packKey = 'starter', pr
     if (pool.length < count) throw new Error('The media pool has too few matching questions.');
     return pool.slice(0, count);
   };
+  const available = practice ? practiceCategories(entries) : null;
   for (const c of CATEGORIES) {
     const old = previous?.games?.[c.id],
       avoid = old?.questions.flat() || [];
@@ -127,7 +134,9 @@ export function createSession(mode, number, seed, items, packKey = 'starter', pr
       characterRefs = [],
       frames = [],
       levels = [];
-    if (!real) {
+    if (available && !available.includes(c.id)) {
+      questions = [];
+    } else if (!real) {
       const selected = shuffled(ids, random);
       questions = Array.from({length: c.rounds}, (_, i) =>
         c.id === 'character'
@@ -135,11 +144,15 @@ export function createSession(mode, number, seed, items, packKey = 'starter', pr
           : selected[i % ids.length],
       );
     } else if (c.id === 'character') {
+      const characters = entries.flatMap((a) =>
+        (a.characters || []).map((v) => ({id: v.id, animeId: a.id, difficulty: v.difficulty})),
+      );
       questions = LEVELS.map((level) => {
-        let candidates = entries.flatMap((a) =>
-            (a.characters || []).filter((v) => v.difficulty === level).map((v) => ({id: v.id, animeId: a.id})),
-          ),
-          used = old?.characterRefs?.flat() || [];
+        const matching = characters.filter((v) => v.difficulty === level);
+        const mixed = practice && new Set(matching.map((v) => v.id)).size < 4;
+        const candidates = mixed ? characters : matching;
+        levels.push(mixed ? 'Mixed' : level);
+        const used = old?.characterRefs?.flat() || [];
         const ordered = pick(candidates, candidates.length, used),
           chosen = [];
         for (const v of ordered)
@@ -149,21 +162,26 @@ export function createSession(mode, number, seed, items, packKey = 'starter', pr
         characterRefs.push(chosen.map((v) => v.id));
         return chosen.map((v) => v.animeId);
       });
-      levels = [...LEVELS];
     } else if (c.id === 'anidle') {
       const valid = entries.filter((a) => eligible(a, c.id));
       questions = pick(valid, 1, avoid).map((a) => a.id);
       levels = questions.map((id) => entries.find((a) => a.id === id).difficulty.anidle || 'Medium');
     } else {
-      questions = LEVELS.map(
-        (level) =>
-          pick(
-            entries.filter((a) => eligible(a, c.id) && (a[c.id]?.difficulty || a.difficulty?.[c.id]) === level),
-            1,
-            avoid,
-          )[0].id,
-      );
-      levels = [...LEVELS];
+      const candidates = entries.filter((a) => eligible(a, c.id));
+      const difficulty = (a) => a[c.id]?.difficulty || a.difficulty?.[c.id];
+      const used = new Set();
+      const remainingLevels = new Set(LEVELS);
+      questions = LEVELS.map((level) => {
+        remainingLevels.delete(level);
+        const remaining = candidates.filter((a) => !used.has(a.id));
+        const matching = remaining.filter((a) => difficulty(a) === level);
+        const extras = remaining.filter((a) => !remainingLevels.has(difficulty(a)));
+        const pool = !practice || matching.length ? matching : extras.length ? extras : remaining;
+        const choice = pick(pool, 1, avoid)[0];
+        used.add(choice.id);
+        levels.push(difficulty(choice) || 'Mixed');
+        return choice.id;
+      });
       if (c.id === 'screenshot')
         frames = questions.map((id) => {
           const a = entries.find((a) => a.id === id);
@@ -174,6 +192,7 @@ export function createSession(mode, number, seed, items, packKey = 'starter', pr
         });
     }
     games[c.id] = {
+      ...(available && !questions.length ? {unavailable: true} : {}),
       questions,
       index: 0,
       scores: [],

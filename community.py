@@ -166,7 +166,7 @@ class Community:
                 import base64
                 result['profilePicture']='data:image/png;base64,'+base64.b64encode(picture['image']).decode()
             tables={row['name'] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            for table,key in [('scores','scores'),('daily_claims','dailyClaims'),('wallets','wallet'),('cosmetics','cosmetics'),('equipped_cosmetics','equippedCosmetics'),('daily_attempts','dailyAttempts'),('infinity_runs','infinityRuns'),('achievements','achievements')]:
+            for table,key in [('scores','scores'),('daily_claims','dailyClaims'),('wallets','wallet'),('cosmetics','cosmetics'),('equipped_cosmetics','equippedCosmetics'),('daily_attempts','dailyAttempts'),('infinity_runs','infinityRuns'),('achievements','achievements'),('my_list','myList')]:
                 if table in tables:result[key]=[dict(row) for row in db.execute(f'SELECT * FROM {table} WHERE user_id=?',(user['id'],))]
             if 'friendships' in tables:result['friendships']=[dict(row) for row in db.execute('SELECT * FROM friendships WHERE user_low=? OR user_high=?',(user['id'],user['id']))]
             if 'rooms' in tables and 'room_members' in tables:

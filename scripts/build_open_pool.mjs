@@ -362,6 +362,7 @@ function mergeSeries(anime) {
       characterImage: main.characters[0]?.image || null,
       popularCharacter: main.characters[0]?.name || '',
       seasons: members.length,
+      anilistIds: members.map((entry) => entry.anilistId).sort((a, b) => a - b),
       _pop: Math.max(...members.map((m) => m._pop)),
     });
     delete main.series;

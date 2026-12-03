@@ -15,6 +15,7 @@ import {
   dailyAction,
 } from './engine.js';
 import {transaction} from './store.js';
+import {fetchAniList, matchAniListIds} from './my-list.js';
 import {answerAchievement, grantAchievements, isPerfect, partyWinner, sameQuestions} from './achievements.js';
 import {CATEGORIES, createSession, totalScore, ARCHIVE_START} from '../core.js';
 
@@ -83,6 +84,7 @@ export class CloudService {
     this.pack = pack;
     this.dailySecret = options.dailySecret || '';
     this.moderateImage = options.moderateImage || null;
+    this.aniListFetch = options.aniListFetch || fetch;
     this.moderationConfigured = options.moderationConfigured ?? !!this.moderateImage;
   }
   // The daily seed is an HMAC of the date with a server secret, so nobody can
@@ -371,6 +373,27 @@ export class CloudService {
     );
     await this.ensureAccount(actor);
     return await this.repo.profile(actor);
+  }
+  async myList(actor, method, data) {
+    const key = 'account:' + actor;
+    const existing = (await this.repo.getRuntime(key))?.value?.myList || [];
+    if (method === 'GET') {
+      this.byId ??= new Map(this.pack.anime.map((entry) => [entry.id, entry]));
+      return {ids: existing.filter((id) => this.byId.has(id))};
+    }
+    check(['import', 'clear'].includes(data.action), 'Choose an AniList import action.');
+    const ids = data.action === 'clear' ? [] : matchAniListIds(this.pack.anime, await fetchAniList(
+      typeof data.username === 'string' ? data.username.trim() : data.username,
+      this.aniListFetch,
+    ));
+    return transaction(this.repo, actor, async (tx) => {
+      const account = (await tx.get(key)) || newAccount();
+      check(JSON.stringify(account.myList || []) === JSON.stringify(existing), 'The saved list changed in another tab. Try again.', 409);
+      if (ids.length) account.myList = ids;
+      else delete account.myList;
+      await tx.put(key, account, actor);
+      return {ids};
+    });
   }
   async current(actor, user) {
     if (!actor) return {user: null};
@@ -931,6 +954,7 @@ export class CloudService {
       ]);
       return {daily, infinity: {current: infinity?.value?.current || 0, best: infinity?.value?.best || 0}};
     }
+    if (route === '/api/my-list') return this.myList(actor, method, payload);
     if (route === '/api/achievements') {
       const account = await this.ensureAccount(actor);
       return {unlocked: account.achievements?.unlocked || {}};

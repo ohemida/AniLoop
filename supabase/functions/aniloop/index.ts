@@ -179,7 +179,7 @@ Deno.serve(async (request) => {
       '/api/achievements',
     ]);
     if (
-      route === '/api/account/save' || route === '/api/account/picture' || route === '/api/appearance/background'
+      route === '/api/account/save' || route === '/api/account/picture' || route === '/api/appearance/background' || route === '/api/my-list'
         ? !['GET', 'POST'].includes(method)
         : reads.has(route)
           ? method !== 'GET'

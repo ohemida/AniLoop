@@ -32,7 +32,9 @@ import {
   skipAnidle,
   clueTarget,
   poolCounts,
+  practiceCategories,
   eligible,
+  rng,
   summarizeAnidle,
   ARCHIVE_START,
   sameSeries,
@@ -308,6 +310,62 @@ function achievementsView() {
     .map((item) => `<li class="${unlocked[item.id] ? 'unlocked' : 'locked'}"><div><strong>${esc(item.name)}</strong><span>${unlocked[item.id] ? 'Unlocked' : 'Locked'}</span></div><p>${esc(item.description)}</p>${item.shards ? `<small>◇ ${fmt(item.shards)} Loop Shards</small>` : ''}</li>`)
     .join('')}</ul></section>`;
 }
+const MIN_MY_LIST = 20;
+let myList = {owner: null, entries: [], categories: []};
+let changingMyList = false;
+let myListNote = '';
+let myListError = '';
+function setMyList(owner, ids) {
+  const found = new Set(ids);
+  const entries = starter.anime.filter(({id}) => found.has(id));
+  const signature = Math.floor(rng(entries.map(({id}) => id).join(','))() * 2 ** 32).toString(36);
+  myList = {owner, entries, categories: practiceCategories(entries), key: 'my-list:' + signature};
+}
+async function refreshMyList() {
+  const owner = currentUser?.id;
+  if (!owner) return;
+  myListNote = myListError = '';
+  try {
+    const {ids} = await communityAPI('/api/my-list');
+    if (currentUser?.id === owner) setMyList(owner, ids);
+  } catch {
+    // The full pool remains available.
+  }
+}
+function canUseMyList(mode) {
+  return myList.owner === currentUser?.id && myList.entries.length >= MIN_MY_LIST &&
+    (mode === 'infinity' ? myList.categories.length === CATEGORIES.length : myList.categories.length > 0);
+}
+function myListSettings() {
+  const count = myList.owner === currentUser?.id ? myList.entries.length : 0;
+  const message = myListNote || (count ? `${count} matched anime.${count < MIN_MY_LIST ? ' You need at least ' + MIN_MY_LIST + ' to play.' : ''}` : '');
+  return `<section class="panel account-settings" id="my-list-settings"><h2>My List</h2><p class="subtle">Import the anime you’re watching or have completed from a public AniList account. At least ${MIN_MY_LIST} matches are required for practice.</p><form class="account-form" data-my-list-form><div class="field"><label for="anilist-username">Public AniList username</label><input id="anilist-username" name="username" required maxlength="50" autocomplete="off"></div><div class="hero-actions"><button type="submit" class="btn secondary small"${changingMyList ? ' disabled' : ''}>Import list</button>${count ? button('my-list-clear', 'Remove list', 'btn ghost small', changingMyList ? 'disabled' : '') : ''}</div></form>${myListError ? `<p class="account-error" role="alert">${esc(myListError)}</p>` : ''}<p class="subtle" role="status">${esc(message)}</p></section>`;
+}
+async function changeMyList(action, username) {
+  const owner = currentUser?.id;
+  if (!owner || changingMyList) return;
+  changingMyList = true;
+  myListError = '';
+  myListNote = action === 'clear' ? 'Removing your list…' : 'Importing your AniList…';
+  render();
+  try {
+    const {ids} = await communityAPI('/api/my-list', {action, username});
+    if (currentUser?.id !== owner) return;
+    setMyList(owner, ids);
+    if (!ids.length) state.useMyList = false;
+    myListNote = action === 'clear' ? 'List removed.' :
+      `${myList.entries.length} matched anime.${myList.entries.length < MIN_MY_LIST ? ' You need at least ' + MIN_MY_LIST + ' to play.' : ''}`;
+    persist();
+  } catch (error) {
+    if (currentUser?.id === owner) {
+      myListNote = '';
+      myListError = error.message;
+    }
+  } finally {
+    changingMyList = false;
+    if (view === 'account' && currentUser?.id === owner) render();
+  }
+}
 function headerStreak() {
   if (!currentUser) return '';
   const streak = dailyStreak();
@@ -403,10 +461,10 @@ function rememberAccount() {
 function accountView() {
   if (!currentUser)
     return `<section class="community-intro"><img class="community-logo" src="assets/mark.svg" alt="AniLoop original logo"><h1>A name for your score.</h1><p>Play as a guest, or create an account to submit completed rounds and join the community leaderboard.</p><div class="hero-actions">${button('register', 'Create account')}${button('login', 'Sign in', 'btn ghost')}</div></section>`;
-  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p><p class="profile-infinity-streak">Best Infinity streak <strong>${fmt(infinityBest())}</strong></p></section><div class="account-customize">${appearance.accountSections()}</div>${achievementsView()}<section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
+  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p><p class="profile-infinity-streak">Best Infinity streak <strong>${fmt(infinityBest())}</strong></p></section><div class="account-customize">${appearance.accountSections()}</div>${myListSettings()}${achievementsView()}<section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
 }
 function scoreButton() {
-  if (isLoop() || isArchive()) return '';
+  if (isLoop() || isArchive() || isMyList()) return '';
   if (remoteDaily())
     return completedCount(session()) === 5 ? '<span class="reward-claimed">✓ Saved to the leaderboard</span>' : '';
   if (state.mode === 'daily') return '';
@@ -573,7 +631,7 @@ async function submitCommunity(form) {
     cloudInfinity.clear();
     if (cloudMode) await switchStateForUser(currentUser, previousUser);
     else if (remoteDaily()) await cloudDaily.load();
-    await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements()]);
+    await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements(), refreshMyList()]);
     dialog.close();
     render();
     if (view === 'friends') await friends.load();
@@ -615,8 +673,28 @@ const remoteDaily = () => (cloudMode || !!currentUser) && !social.active && stat
 const localInfinityStarted = () => Object.values(state.infinity?.games || {}).some(
   (game) => game.scores?.length || game.guesses?.length || game.hints?.length,
 );
+const isMyList = () => !!currentUser && !social.active && ['infinity', 'loop'].includes(state.mode) &&
+  !!state.useMyList && canUseMyList(state.mode);
 const remoteInfinity = () =>
-  !!currentUser && accountChecked && !social.active && state.mode === 'infinity' && pack === starter && !localInfinityStarted();
+  !!currentUser && accountChecked && !social.active && !isMyList() && state.mode === 'infinity' &&
+  pack === starter && !localInfinityStarted();
+function practiceSaves() {
+  const saved = state.myListPractice;
+  if (saved?.key !== myList.key || saved?.owner !== myList.owner) {
+    state.myListPractice = {owner: myList.owner, key: myList.key, loops: {}, loopStats: {}};
+  }
+  return state.myListPractice;
+}
+function createLoopSession(id, number, previous) {
+  const practice = isMyList();
+  const next = createSession('loop', number, uid(), ids(), practice ? myList.key : packKey(), previous, practice);
+  next.category = id;
+  return next;
+}
+function practiceInfinity() {
+  const saved = practiceSaves();
+  return (saved.infinity ??= createSession('infinity', 1, uid(), myList.entries, myList.key, null, true));
+}
 const infinityBest = () => currentUser
   ? Math.max(streaks?.owner === currentUser.id ? streaks?.infinity?.best || 0 : 0, cloudInfinity.streak?.best || 0)
   : state.infinityStreak?.best || 0;
@@ -632,24 +710,28 @@ function recordInfinityAnswer(correct) {
 }
 const isArchive = () => !social.active && state.mode === 'archive' && !!state.pastDay?.session;
 // Archive (past daily quizzes): on the live site the server picks them from the default pool.
-const ids = () => (social.active || remoteDaily() || remoteInfinity() || (isArchive() && state.pastDay.session.packKey === starter.key) ? starter.anime : pack.anime);
+const ids = () => isMyList() ? myList.entries :
+  social.active || remoteDaily() || remoteInfinity() || (isArchive() && state.pastDay.session.packKey === starter.key)
+    ? starter.anime : pack.anime;
 const anime = (id) => catalogIndex(ids()).byId.get(id);
 const cat = (id) => CATEGORIES.find((c) => c.id === id);
 const isLoop = () => !social.active && state.mode === 'loop';
 // Category loop: endless rounds of a single category (3 questions each, Anidle 1 game).
 function loopSession(id = selected || state.loopCategory) {
   if (!cat(id)) id = 'screenshot';
-  state.loops ??= {};
-  let s = state.loops[id];
-  if (!validSession(s) || s.category !== id) {
-    s = createSession('loop', 1, uid(), ids(), packKey());
-    s.category = id;
-    state.loops[id] = s;
+  const practice = isMyList();
+  if (practice && !myList.categories.includes(id)) id = myList.categories[0];
+  const loops = practice ? practiceSaves().loops : (state.loops ??= {});
+  let s = loops[id];
+  if ((!practice && !validSession(s)) || s?.category !== id) {
+    s = createLoopSession(id, 1);
+    loops[id] = s;
   }
   return s;
 }
 function loopStats(id) {
-  return ((state.loopStats ??= {})[id] ??= {rounds: 0, best: 0, total: 0});
+  const stats = isMyList() ? practiceSaves().loopStats : (state.loopStats ??= {});
+  return (stats[id] ??= {rounds: 0, best: 0, total: 0});
 }
 function nextLoop() {
   const id = selected || state.loopCategory,
@@ -658,9 +740,8 @@ function nextLoop() {
     toast('Finish this loop round first.');
     return false;
   }
-  const next = createSession('loop', old.number + 1, uid(), ids(), packKey(), old);
-  next.category = id;
-  state.loops[id] = next;
+  const loops = isMyList() ? practiceSaves().loops : state.loops;
+  loops[id] = createLoopSession(id, old.number + 1, old);
   persist();
   return true;
 }
@@ -675,7 +756,8 @@ const session = () =>
         ? loopSession()
         : isArchive()
           ? state.pastDay.session
-          : remoteInfinity() ? cloudInfinity.session || cloudInfinity.placeholder : state.infinity;
+          : isMyList() ? practiceInfinity()
+            : remoteInfinity() ? cloudInfinity.session || cloudInfinity.placeholder : state.infinity;
 function toast(message) {
   const el = document.querySelector('#toast');
   el.textContent = message;
@@ -775,7 +857,7 @@ function ensureSessions() {
     state.daily = createSession('daily', utcDay(), `${utcDay()}:${packKey()}`, pack.anime, packKey());
   }
   if (state.infinity && !validSession(state.infinity)) archive(state.infinity);
-  if (!validSession(state.infinity)) state.infinity = createSession('infinity', 1, uid(), ids(), packKey());
+  if (!validSession(state.infinity)) state.infinity = createSession('infinity', 1, uid(), pack.anime, packKey());
   persist();
 }
 function stopAudio() {
@@ -1002,7 +1084,12 @@ function modeToolbar() {
     ...(isArchive() ? [['archive', '🗓 ' + prettyDay(state.pastDay.day)]] : []),
   ];
   const loopCat = cat(selected || state.loopCategory);
-  return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label]) => button('mode-' + id, label, state.mode === id && view !== 'archive' ? 'selected' : '', 'aria-pressed="' + (state.mode === id && view !== 'archive') + '"')).join('')}${button('archive', 'Archive', 'toolbar-archive' + (view === 'archive' ? ' selected' : ''), 'title="Play past daily quizzes"')}</div><span class="round-label">${view === 'archive' ? 'Practice · not on the leaderboard' : state.mode === 'infinity' ? `Round <strong>${session().number}</strong> · No time limit` : state.mode === 'loop' ? (view === 'game' ? `${esc(loopCat.name)} loop · Round <strong>${session().number}</strong>` : 'Endless rounds of one category') : isArchive() ? (state.pastDay.original === false ? 'Archive practice · rebuilt questions' : 'Archive practice · not on the leaderboard') : `${(cloudDaily.day || utcDay()) + ' (UTC)'} · <span id="countdown"></span>`}</span></div>`;
+  const listMode = ['infinity', 'loop'].includes(state.mode) && !social.active && view !== 'archive';
+  const listToggle = listMode
+    ? button('my-list-toggle', isMyList() ? 'My List · Practice' : 'My List', 'toolbar-archive' + (isMyList() ? ' selected' : ''),
+        'aria-pressed="' + isMyList() + '"')
+    : '';
+  return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label]) => button('mode-' + id, label, state.mode === id && view !== 'archive' ? 'selected' : '', 'aria-pressed="' + (state.mode === id && view !== 'archive') + '"')).join('')}${listToggle}${button('archive', 'Archive', 'toolbar-archive' + (view === 'archive' ? ' selected' : ''), 'title="Play past daily quizzes"')}</div><span class="round-label">${view === 'archive' ? 'Practice · not on the leaderboard' : state.mode === 'infinity' ? `Round <strong>${session().number}</strong> · No time limit` : state.mode === 'loop' ? (view === 'game' ? `${esc(loopCat.name)} loop · Round <strong>${session().number}</strong>` : 'Endless rounds of one category') : isArchive() ? (state.pastDay.original === false ? 'Archive practice · rebuilt questions' : 'Archive practice · not on the leaderboard') : `${(cloudDaily.day || utcDay()) + ' (UTC)'} · <span id="countdown"></span>`}</span></div>`;
 }
 function hasProgress(s) {
   return Object.values(s?.games || {}).some((g) => g.scores?.length);
@@ -1032,10 +1119,12 @@ function nextButton(cls = 'btn') {
     : button('home', 'Back to overview', cls);
 }
 function loopDashboard() {
-  const covers = pack.anime.filter((a) => a.cover).slice(0, 8);
-  return `${modeToolbar()}<section class="hero hub-hero loop-hero"><div class="hero-copy"><span class="hub-mode">Category loop</span><h1>One category.<br>Endless rounds.</h1><p>Pick a category and keep looping it: three new questions every round (one game for Anidle). Your Infinity and daily progress stay untouched.</p><div class="hero-actions">${button('play:' + state.loopCategory, state.loops?.[state.loopCategory] ? 'Continue ' + cat(state.loopCategory).name + ' loop' : 'Start ' + cat(state.loopCategory).name + ' loop')}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>Loop rounds finished</span><strong>${fmt(CATEGORIES.reduce((n, c) => n + loopStats(c.id).rounds, 0))}</strong><p>Each category keeps its own round counter, best score and average.</p></div></section><section class="hub-picker" aria-label="Choose a category to loop"><div class="category-grid loop-grid">${CATEGORIES.map(
+  const practice = isMyList();
+  const covers = (practice ? myList.entries : pack.anime).filter((a) => a.cover).slice(0, 8);
+  const categories = practice ? CATEGORIES.filter(({id}) => myList.categories.includes(id)) : CATEGORIES;
+  return `${modeToolbar()}<section class="hero hub-hero loop-hero"><div class="hero-copy"><span class="hub-mode">Category loop</span><h1>One category.<br>Endless rounds.</h1><p>Pick a category and keep looping it: three new questions every round (one game for Anidle). Your Infinity and daily progress stay untouched.</p><div class="hero-actions">${button('play:' + state.loopCategory, state.loops?.[state.loopCategory] ? 'Continue ' + cat(state.loopCategory).name + ' loop' : 'Start ' + cat(state.loopCategory).name + ' loop')}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>Loop rounds finished</span><strong>${fmt(CATEGORIES.reduce((n, c) => n + loopStats(c.id).rounds, 0))}</strong><p>Each category keeps its own round counter, best score and average.</p></div></section><section class="hub-picker" aria-label="Choose a category to loop"><div class="category-grid loop-grid">${categories.map(
     (c, index) => {
-      const loop = state.loops?.[c.id],
+      const loop = (practice ? practiceSaves().loops : state.loops)?.[c.id],
         g = loop?.games[c.id],
         stats = loopStats(c.id);
       return `<button class="category-card hub-game-card" data-category="${c.id}" data-action="play:${c.id}">${covers[index] ? `<img class="hub-card-art" ${fastSrc(covers[index].cover, 640, esc)} alt="" loading="lazy" decoding="async">` : ''}<div class="card-top"><span class="category-icon">${catIcon(c.id)}</span><span class="badge">${loop ? 'Round ' + loop.number : c.rounds === 1 ? '1 game / round' : '3 questions / round'}</span></div><div class="hub-card-copy"><h3>${c.name} loop</h3><p>${c.description}</p><div class="card-bottom"><span>${stats.rounds ? `Best ${fmt(stats.best)} · ${fmt(stats.rounds)} rounds` : 'Up to ' + fmt(c.max) + ' per round'}</span><strong>${g && (g.scores.length || g.guesses.length) ? 'Continue' : 'Loop'} <span aria-hidden="true">⟳</span></strong></div></div></button>`;
@@ -1144,7 +1233,7 @@ function dashboard() {
     count = completedCount(s),
     first = CATEGORIES.find((c) => !s.games[c.id].done),
     infinity = state.mode === 'infinity',
-    covers = pack.anime.filter((a) => a.cover).slice(0, 8);
+    covers = (isMyList() ? myList.entries : pack.anime).filter((a) => a.cover).slice(0, 8);
   return `${modeToolbar()}${count === 5 ? `<div class="completion"><div><h2>Round complete!</h2><p>${fmt(totalScore(s))} of 100,000 points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p></div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : button('share', 'Copy result', 'btn')}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? 'Infinity quiz' : remoteDaily() ? 'Daily quiz' : 'Daily practice'}</span><h1>What are we<br>guessing today?</h1><p>Five ways to know your anime. Pick a challenge and keep your loop going.</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : button('share', 'Copy result', 'btn')}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / 100,000 points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${infinity ? nextButton('btn secondary small') : `<span class="subtle">Daily quiz resets at midnight UTC</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${CATEGORIES.map(
     (c, index) => {
       const g = s.games[c.id],
@@ -1157,8 +1246,9 @@ function dashboard() {
 }
 
 function mediaNotice() {
-  const counts = catalogIndex(pack.anime).counts;
-  return `<aside class="notice"><span>◉</span><span><strong>${pack.anime.length} anime in the pool</strong> · ${counts.screenshot.reduce((a, b) => a + b, 0)} scene sets · ${counts.character.reduce((a, b) => a + b, 0)} characters · ${counts.opening.reduce((a, b) => a + b, 0) + counts.ending.reduce((a, b) => a + b, 0)} music tracks. Easy, Medium, and Hard are reshuffled every round. ${button('library', 'Explore the pool', '')}</span></aside>`;
+  const entries = isMyList() ? myList.entries : pack.anime;
+  const counts = catalogIndex(entries).counts;
+  return `<aside class="notice"><span>◉</span><span><strong>${entries.length} anime in the pool</strong> · ${counts.screenshot.reduce((a, b) => a + b, 0)} scene sets · ${counts.character.reduce((a, b) => a + b, 0)} characters · ${counts.opening.reduce((a, b) => a + b, 0) + counts.ending.reduce((a, b) => a + b, 0)} music tracks. Easy, Medium, and Hard are reshuffled every round. ${button('library', 'Explore the pool', '')}</span></aside>`;
 }
 function field(name, label, list = 'anime', value = '') {
   return `<div class="field"><label for="${name}">${label}</label><input id="${name}" name="${name}" value="${esc(value)}" data-suggest="${list}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${name}-suggestions" autocomplete="off" placeholder="${list === 'character' ? 'Character name' : 'Anime title'}"><div class="suggestions" id="${name}-suggestions" role="listbox" hidden></div></div>`;
@@ -1437,6 +1527,11 @@ function editorView(a) {
   )}</textarea><p class="subtle">Or upload images. Empty fields keep the existing media.</p><input class="file-input" type="file" name="screenshot-files" accept="image/png,image/jpeg,image/webp,image/gif" multiple aria-label="Upload screenshots"></div><div class="field wide"><label for="characterImage">Character image URL</label><input id="characterImage" name="characterImage" type="text" value="${esc(a.characterImage?.startsWith('data:') ? '' : a.characterImage || '')}"><input class="file-input" type="file" name="character-file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Upload character image"></div>${['opening', 'ending'].map((type) => `<div class="field"><h3 style="margin-bottom:14px">${type === 'opening' ? 'Opening' : 'Ending'}</h3><label for="${type}-audio">Audio URL</label><input id="${type}-audio" name="${type}-audio" value="${esc(a[type]?.audio?.startsWith('data:') ? '' : a[type]?.audio || '')}"><input class="file-input" type="file" name="${type}-audio-file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm" aria-label="${type}-Upload audio"><label for="${type}-video" style="margin-top:12px">Video URL (optional)</label><input id="${type}-video" name="${type}-video" value="${esc(a[type]?.video?.startsWith('data:') ? '' : a[type]?.video || '')}"><input class="file-input" type="file" name="${type}-video-file" accept="video/mp4,video/webm" aria-label="${type}-Upload video"><div style="margin-top:12px">${button(`preview:${a.id}:${type}`, a[type] ? '▶ Listen to clip' : 'No clip available', 'btn secondary small', a[type] ? '' : 'disabled')}</div></div>`).join('')}<div class="wide window-editor"><h4>Opening: allowed video window</h4><div class="window-fields"><div class="field"><label for="opening-start">Start (seconds)</label><input id="opening-start" name="opening-start" type="number" min="0" step="0.1" placeholder="Automatic: 35 %" value="${a.opening?.videoWindow?.startSeconds ?? ''}"></div><div class="field"><label for="opening-end">End (seconds)</label><input id="opening-end" name="opening-end" type="number" min="0" step="0.1" placeholder="Automatic: 65 %" value="${a.opening?.videoWindow?.endSeconds ?? ''}"></div></div><p>Leave both fields empty for 35–65% of the video. The video clue only plays inside this window. Audio remains complete.</p></div><p class="subtle wide">Hint videos should not reveal the anime title. Use media you have permission to use. Each upload is limited to 25 MB and stays on this device. </p><div class="wide"><button class="btn" type="submit">Save media & start new games</button></div></div></form></section>`;
 }
 function render() {
+  if (isMyList() && !myList.categories.includes(selected || state.loopCategory)) {
+    selected = null;
+    state.loopCategory = myList.categories[0];
+    if (view === 'game') selected = state.loopCategory;
+  }
   const look = currentUser?.appearance;
   if (look && look !== adoptedLook) {
     adoptedLook = look;
@@ -1684,7 +1779,7 @@ function finish(score, answer) {
       stats.total += total;
       stats.best = Math.max(stats.best, total);
     }
-  } else captureRound(state, s, pack.name);
+  } else if (!isMyList()) captureRound(state, s, pack.name);
   if (currentUser && isArchive() && completedCount(s) === 5) {
     const owner = currentUser.id;
     communityAPI('/api/achievements/archive', {day: state.pastDay.day, round: s})
@@ -1797,7 +1892,34 @@ async function handleAction(action) {
     await loadLeaderboard();
     return;
   }
+  if (action === 'my-list-clear') {
+    await changeMyList('clear');
+    return;
+  }
+  if (action === 'my-list-toggle') {
+    if (!currentUser) {
+      authDialog();
+      return;
+    }
+    if (isMyList()) {
+      state.useMyList = false;
+    } else if (canUseMyList(state.mode)) {
+      state.useMyList = true;
+    } else if (myList.entries.length >= MIN_MY_LIST) {
+      const missing = CATEGORIES.filter(({id}) => !myList.categories.includes(id)).map(({name}) => name);
+      toast('This list needs more playable questions for ' + missing.join(', ') + '.');
+      return;
+    } else {
+      go('account');
+      document.querySelector('#my-list-settings')?.scrollIntoView();
+      return;
+    }
+    persist();
+    go('home');
+    return;
+  }
   if (action === 'submit-score') {
+    if (isMyList()) return;
     await publishScore();
     return;
   }
@@ -1909,7 +2031,7 @@ async function handleAction(action) {
   if (serverQuiz?.session && view === 'game' && cat(selected) && (await quizAction(action, serverQuiz))) return;
   if (action.startsWith('play:')) {
     const id = action.slice(5);
-    if (!cat(id)) return;
+    if (!cat(id) || (isMyList() && !myList.categories.includes(id))) return;
     selected = id;
     if (state.mode === 'loop') {
       state.loopCategory = id;
@@ -1928,9 +2050,8 @@ async function handleAction(action) {
     }
     if (!confirm('Start a new loop round? This round is thrown away and does not count in your loop statistics.'))
       return;
-    const next = createSession('loop', old.number, uid(), ids(), packKey(), old);
-    next.category = id;
-    state.loops[id] = next;
+    const loops = isMyList() ? practiceSaves().loops : state.loops;
+    loops[id] = createLoopSession(id, old.number, old);
     persist();
     render();
     window.scrollTo({top: 0, behavior: 'instant'});
@@ -1953,7 +2074,8 @@ async function handleAction(action) {
     }
     else {
       recordInfinityAnswer(false);
-      state.infinity = createSession('infinity', s.number, uid(), ids(), s.packKey, s);
+      const next = createSession('infinity', s.number, uid(), ids(), s.packKey, s, isMyList());
+      (isMyList() ? practiceSaves() : state).infinity = next;
     }
     persist();
     go('home');
@@ -1975,9 +2097,12 @@ async function handleAction(action) {
       toast('Complete all five categories first.');
       return;
     }
-    archive(session());
+    if (!isMyList()) archive(session());
     if (remoteInfinity()) {
       if (!(await cloudInfinity.act(null, 'next-round'))) return;
+    } else if (isMyList()) {
+      const previous = session();
+      practiceSaves().infinity = createSession('infinity', previous.number + 1, uid(), ids(), myList.key, previous, true);
     } else state.infinity = nextInfinity(session(), ids(), uid());
     persist();
     go('home');
@@ -2541,6 +2666,11 @@ dialog.addEventListener('submit', (e) => {
   }
 });
 app.addEventListener('submit', (e) => {
+  if (e.target.matches('[data-my-list-form]')) {
+    e.preventDefault();
+    changeMyList('import', String(new FormData(e.target).get('username') || '').trim());
+    return;
+  }
   e.preventDefault();
   if (e.target.hasAttribute('data-bug-report')) {
     bugReport.submit(e.target).catch(onError);
@@ -2736,7 +2866,7 @@ async function init() {
         toast('The server is not reachable right now. You are still signed in, reload in a moment.');
     }
     accountChecked = true;
-    await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements()]);
+    await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements(), refreshMyList()]);
     if (remoteDaily()) render();
     if (view === 'leaderboard') await loadLeaderboard();
     else if (view === 'friends') await friends.load();
