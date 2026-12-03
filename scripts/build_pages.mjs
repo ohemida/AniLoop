@@ -2,6 +2,7 @@ import {cp, mkdir, readFile, readdir, stat, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {splitPool} from './split_pool.mjs';
+import {stampAssets} from './stamp_assets.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.resolve(process.argv[2] || path.join(root, 'pages-build'));
@@ -53,6 +54,8 @@ for (const name of [
   'core.js',
   'storage.js',
   'styles.css',
+  'manifest.webmanifest',
+  'sw.js',
 ]) {
   await cp(path.join(root, name), path.join(out, name));
 }
@@ -79,6 +82,7 @@ await writeFile(
   path.join(out, 'assets/runtime-config.js'),
   `export const runtimeConfig=Object.freeze(${JSON.stringify(runtime)});\n`,
 );
+await stampAssets(out);
 await writeFile(path.join(out, '.nojekyll'), '');
 const localHintCache = path.join(root, '.tools/hint-cache');
 let derivativeCount = 0;

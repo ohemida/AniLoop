@@ -16,6 +16,7 @@ import {
 } from './engine.js';
 import {transaction} from './store.js';
 import {Duels} from './duels.js';
+import {Reminders} from './reminders.js';
 import {fetchAniList, matchAniListIds} from './my-list.js';
 import {answerAchievement, grantAchievements, isPerfect, partyWinner, sameQuestions} from './achievements.js';
 import {CATEGORIES, createSession, totalScore, ARCHIVE_START} from '../core.js';
@@ -84,6 +85,7 @@ export class CloudService {
     this.repo = repository;
     this.pack = pack;
     this.duels = new Duels(repository, pack, options.duelClock);
+    this.reminders = new Reminders(repository, options.reminders);
     this.dailySecret = options.dailySecret || '';
     this.moderateImage = options.moderateImage || null;
     this.aniListFetch = options.aniListFetch || fetch;
@@ -978,6 +980,7 @@ export class CloudService {
       ]);
       return {daily, infinity: {current: infinity?.value?.current || 0, best: infinity?.value?.best || 0}};
     }
+    if (route === '/api/reminders') return method === 'GET' ? {publicKey: this.reminders.publicKey} : this.reminders.change(actor, payload);
     if (route === '/api/duel') return this.duel(actor);
     if (route === '/api/duel/action') return this.duel(actor, payload);
     if (route === '/api/my-list') return this.myList(actor, method, payload);

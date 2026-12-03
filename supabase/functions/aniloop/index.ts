@@ -1,3 +1,4 @@
+import webpush from 'npm:web-push@4.0.0';
 import pool from '../../../data/pool.json' with {type: 'json'};
 import {CloudRepository} from '../../../cloud/store.js';
 import {CloudService} from '../../../cloud/service.js';
@@ -17,6 +18,22 @@ const allowed = new Set(
 );
 const repository = new CloudRepository(url, serviceKey);
 const openaiKey = Deno.env.get('OPENAI_API_KEY') || '';
+const reminderKey = Deno.env.get('ANILOOP_REMINDER_JOB_KEY') || '';
+const vapid = {
+  publicKey: Deno.env.get('ANILOOP_VAPID_PUBLIC_KEY') || '',
+  privateKey: Deno.env.get('ANILOOP_VAPID_PRIVATE_KEY') || '',
+  subject: 'mailto:dailyaniloop@gmail.com',
+};
+async function sendReminder(subscription: Parameters<typeof webpush.generateRequestDetails>[0], body: string) {
+  const request = webpush.generateRequestDetails(subscription, JSON.stringify({body}), {vapidDetails: vapid, TTL: 3600});
+  const response = await fetch(request.endpoint, {
+    method: request.method,
+    headers: Object.fromEntries(Object.entries(request.headers).map(([name, value]) => [name, String(value)])),
+    body: request.body ? new Uint8Array(request.body) : undefined,
+    redirect: 'error', signal: AbortSignal.timeout(8000),
+  });
+  return response.status;
+}
 // Profile picture safety filter: OpenAI's free omni-moderation model checks the
 // image for sexual content/nudity, graphic violence and self-harm. Without a key
 // (or if the check fails) pictures stay private until an admin approves them.
@@ -48,6 +65,7 @@ async function moderateImage(dataUrl: string) {
 const service = new CloudService(repository, pool, {
   dailySecret: Deno.env.get('ANILOOP_DAILY_SECRET') || serviceKey,
   moderateImage,
+  reminders: {publicKey: vapid.publicKey, sender: vapid.privateKey && reminderKey ? sendReminder : null},
   moderationConfigured: !!openaiKey,
 });
 const json = (body, status = 200, headers = {}) =>
@@ -144,7 +162,8 @@ async function bugDigest(request) {
 }
 Deno.serve(async (request) => {
   const origin = request.headers.get('Origin') || '';
-  if (!allowed.has(origin)) return json({error: 'This website origin is not allowed.'}, 403);
+  const scheduledRequest = !origin && !!reminderKey && request.headers.get('X-AniLoop-Reminder-Key') === reminderKey;
+  if (!scheduledRequest && !allowed.has(origin)) return json({error: 'This website origin is not allowed.'}, 403);
   const headers = cors(origin);
   if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers});
   if (request.method !== 'POST') return json({error: 'Use the AniLoop JSON API.'}, 405, headers);
@@ -180,13 +199,19 @@ Deno.serve(async (request) => {
       '/api/achievements',
     ]);
     if (
-      route === '/api/account/save' || route === '/api/account/picture' || route === '/api/appearance/background' || route === '/api/my-list'
+      route === '/api/account/save' || route === '/api/account/picture' || route === '/api/appearance/background' ||
+      route === '/api/my-list' || route === '/api/reminders'
         ? !['GET', 'POST'].includes(method)
         : reads.has(route)
           ? method !== 'GET'
           : method !== 'POST'
     )
       throw new GameError('Wrong method for this endpoint.', 405);
+    if (route === '/api/reminders/deliver') {
+      if (!reminderKey || request.headers.get('X-AniLoop-Reminder-Key') !== reminderKey)
+        throw new GameError('Unauthorized reminder job.', 403);
+      return json(await service.reminders.deliver(), 200, headers);
+    }
     if (route === '/api/register') return json(await register(body.payload), 200, headers);
     if (route === '/api/bugs') {
       const p = body.payload || {};

@@ -14,6 +14,7 @@ from daily import Daily
 from infinity import Infinity
 from my_list import MyList
 from duels import Duels
+from reminders import Reminders
 from friends import Friends
 from bugs import BugReports
 from retention import Maintenance
@@ -77,7 +78,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if picture is None:raise APIError('No profile picture.',404)
                 self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Content-Length',str(len(picture)));self.end_headers();return BytesIO(picture)
             except APIError as error:self.json_error(error.status,error.message);return None
-        if route in {'/api/admin','/api/account','/api/account/export','/api/leaderboard','/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/daily/archive','/api/streaks','/api/infinity','/api/achievements','/api/my-list','/api/duel'}:
+        if route in {'/api/admin','/api/account','/api/account/export','/api/leaderboard','/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/daily/archive','/api/streaks','/api/infinity','/api/achievements','/api/my-list','/api/duel','/api/reminders'}:
             try:
                 if route=='/api/admin':result=self.server.community.admin_summary(self.authenticated_user())
                 elif route=='/api/account':
@@ -89,7 +90,7 @@ class Handler(SimpleHTTPRequestHandler):
                     result=self.server.supabase.export(user,self.session_token()) if user.get('provider')=='supabase' else self.server.community.export(user)
                 elif route == '/api/daily/archive':
                     result = self.server.daily.archive(parse_qs(urlsplit(self.path).query).get('day', [None])[0])
-                elif route in {'/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/streaks','/api/infinity','/api/achievements','/api/my-list','/api/duel'}:
+                elif route in {'/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/streaks','/api/infinity','/api/achievements','/api/my-list','/api/duel','/api/reminders'}:
                     user=self.authenticated_user()
                     if not user:raise APIError('Sign in to continue.',401)
                     if route=='/api/friends':result=self.server.friends.view(user,parse_qs(urlsplit(self.path).query).get('day',[None])[0])
@@ -97,6 +98,7 @@ class Handler(SimpleHTTPRequestHandler):
                     elif route=='/api/infinity':result=self.server.infinity.play(user)
                     elif route=='/api/my-list':result=self.server.my_list.get(user)
                     elif route=='/api/duel':result=self.server.duels.play(user)
+                    elif route=='/api/reminders':result={'publicKey':getattr(getattr(self.server,'reminders',None),'public_key','')}
                     elif route=='/api/achievements':
                         with self.server.community.db() as db:
                             result={'unlocked':self.server.community.achievements.load(db,user['id'])['unlocked']}
@@ -121,7 +123,7 @@ class Handler(SimpleHTTPRequestHandler):
             except FileNotFoundError:self.send_error(404,'Unknown media ID');return None
             except (OSError,ValueError):self.send_error(502,'Media source temporarily unavailable');return None
         else:
-            if route not in {'/','/admin.html','/index.html','/app.js','/catalog.js','/social-ui.js','/core.js','/storage.js','/styles.css'} and not route.startswith(('/assets/','/data/')):
+            if route not in {'/','/admin.html','/index.html','/app.js','/catalog.js','/social-ui.js','/core.js','/storage.js','/styles.css','/manifest.webmanifest','/sw.js','/precache.js'} and not route.startswith(('/assets/','/data/')):
                 self.send_error(404);return None
             path=Path(self.translate_path(self.path))
             if path.name.endswith('.session-key') or path.suffix.lower() in {'.db','.sqlite','.sqlite3','.py'} or path.is_dir() and route!='/':
@@ -199,6 +201,7 @@ class Handler(SimpleHTTPRequestHandler):
                 elif self.path=='/api/achievements/archive':result=self.server.daily.archive_result(user,payload)
                 elif self.path=='/api/my-list':result=self.server.my_list.change(user,payload)
                 elif self.path=='/api/duel/action':result=self.server.duels.play(user,payload)
+                elif self.path=='/api/reminders':result=self.server.reminders.change(user,payload)
                 elif self.path=='/api/scores':
                     run=payload.get('round')
                     if isinstance(run,dict) and run.get('mode')=='daily':
@@ -230,7 +233,7 @@ class Handler(SimpleHTTPRequestHandler):
         data=json.dumps({'error':message}).encode()
         self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
     def do_POST(self):
-        if self.path in {'/api/admin/action','/api/account/picture','/api/bugs','/api/register','/api/login','/api/logout','/api/account/delete','/api/scores','/api/daily/action','/api/infinity/action','/api/achievements/archive','/api/my-list','/api/duel/action','/api/rooms/create','/api/rooms/join','/api/rooms/action','/api/rewards/claim','/api/rewards/buy','/api/rewards/equip','/api/friends/request','/api/friends/accept','/api/friends/decline','/api/friends/cancel','/api/friends/remove'}:
+        if self.path in {'/api/admin/action','/api/account/picture','/api/bugs','/api/register','/api/login','/api/logout','/api/account/delete','/api/scores','/api/daily/action','/api/infinity/action','/api/achievements/archive','/api/my-list','/api/duel/action','/api/reminders','/api/rooms/create','/api/rooms/join','/api/rooms/action','/api/rewards/claim','/api/rewards/buy','/api/rewards/equip','/api/friends/request','/api/friends/accept','/api/friends/decline','/api/friends/cancel','/api/friends/remove'}:
             self.community_post();return
         if self.path != '/api/hints':
             self.send_error(404);return
@@ -296,6 +299,8 @@ if __name__=='__main__':
         server.infinity=Infinity(server.daily)
         server.my_list=MyList(server.community)
         server.duels=Duels(server.daily)
+        server.reminders=Reminders(server.daily)
+        server.reminders.start()
         server.maintenance=Maintenance(server.community,backups=os.environ.get('ANILOOP_MANAGED_BACKUPS')=='1',access_logs=os.environ.get('ANILOOP_ACCESS_LOG')=='1')
         server.maintenance.start()
         server.media_cache=MediaCache(root,args.cache_mb*1024**2)
@@ -303,4 +308,6 @@ if __name__=='__main__':
         print(f'AniLoop: http://localhost:{args.port}',flush=True)
         try:server.serve_forever()
         except KeyboardInterrupt:pass
-        finally:server.maintenance.stop()
+        finally:
+            server.reminders.stop()
+            server.maintenance.stop()

@@ -1,6 +1,7 @@
 import {cleanAuthReturn} from './assets/auth-return.js';
 import {runtimeConfig} from './assets/runtime-config.js';
 import {createDuelUI} from './assets/duel-ui.js';
+import {createReminderSettings, installServiceWorker} from './assets/reminders.js';
 import achievementCatalogue from './assets/achievement-catalogue.json' with {type: 'json'};
 import {createCloudRuntime} from './assets/cloud-runtime.js';
 import {readRoute, routeHash} from './assets/navigation.js';
@@ -462,7 +463,7 @@ function rememberAccount() {
 function accountView() {
   if (!currentUser)
     return `<section class="community-intro"><img class="community-logo" src="assets/mark.svg" alt="AniLoop original logo"><h1>A name for your score.</h1><p>Play as a guest, or create an account to submit completed rounds and join the community leaderboard.</p><div class="hero-actions">${button('register', 'Create account')}${button('login', 'Sign in', 'btn ghost')}</div></section>`;
-  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p><p class="profile-infinity-streak">Best Infinity streak <strong>${fmt(infinityBest())}</strong></p></section><div class="account-customize">${appearance.accountSections()}</div>${myListSettings()}${achievementsView()}<section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
+  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p><p class="profile-infinity-streak">Best Infinity streak <strong>${fmt(infinityBest())}</strong></p></section><div class="account-customize">${appearance.accountSections()}</div>${myListSettings()}${reminders.view()}${achievementsView()}<section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
 }
 function scoreButton() {
   if (isLoop() || isArchive() || isMyList()) return '';
@@ -593,6 +594,7 @@ async function submitCommunity(form) {
       await communityAPI('/api/account/save', {state});
     if (mode === 'delete') {
       await communityAPI('/api/account/delete', {password: data.get('password')});
+      await reminders.clear().catch(() => {});
       currentUser = null;
       if (cloudMode) {
         setStateScope(null);
@@ -635,7 +637,7 @@ async function submitCommunity(form) {
     cloudInfinity.clear();
     if (cloudMode) await switchStateForUser(currentUser, previousUser);
     else if (remoteDaily()) await cloudDaily.load();
-    await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements(), refreshMyList()]);
+    await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements(), refreshMyList(), reminders.refresh()]);
     dialog.close();
     render();
     if (view === 'friends') await friends.load();
@@ -1869,6 +1871,7 @@ async function handleAction(action) {
     return;
   }
   if (action === 'logout') {
+    await reminders.clear().catch(() => {});
     if (cloudMode && currentUser) await communityAPI('/api/account/save', {state}).catch(() => {});
     await communityAPI('/api/logout', {});
     currentUser = null;
@@ -1909,6 +1912,10 @@ async function handleAction(action) {
   }
   if (action === 'my-list-clear') {
     await changeMyList('clear');
+    return;
+  }
+  if (action === 'daily-reminder') {
+    await reminders.toggle();
     return;
   }
   if (action === 'my-list-toggle') {
@@ -2891,7 +2898,7 @@ async function init() {
         toast('The server is not reachable right now. You are still signed in, reload in a moment.');
     }
     accountChecked = true;
-    await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements(), refreshMyList()]);
+    await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements(), refreshMyList(), reminders.refresh()]);
     if (remoteDaily()) render();
     if (view === 'leaderboard') await loadLeaderboard();
     else if (view === 'friends') await friends.load();
@@ -3068,6 +3075,10 @@ const duelUI = createDuelUI({
     await loadLeaderboard();
   },
 });
+const reminders = createReminderSettings({
+  user: () => currentUser, api: communityAPI, button, esc, render, inSettings: () => view === 'account',
+});
+installServiceWorker();
 init();
 if (recoveryReturn) authDialog('reset');
 else if (recoveryError) {

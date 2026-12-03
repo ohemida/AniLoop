@@ -16,6 +16,7 @@ and find the target in **Anidle** by comparing year, studio, source, rating, gen
 - **Party rooms / Co-op Infinity:** play together; in Co-op the team shares answers live.
 - **My List:** import a public AniList watch list for Infinity or Category loop practice. At least 20 matching shows are required. Seasons, sequels and films are grouped with their show.
 - **Achievements:** sign in to unlock milestones from verified results. Selected milestones pay a one-time Loop Shard bonus.
+- **Installable app:** install AniLoop from your browser. The app shell and catalogue load offline. Opt into Daily reminders in Account settings.
 - **Shop:** frames, titles, name colours, banners, effects and themes bought with Loop Shards from daily play.
 
 ## Categories and scoring
@@ -66,6 +67,10 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 python -m pip install -r requirements.txt
 python server.py                                    # http://localhost:8097
 ```
+
+For Daily reminders, set `ANILOOP_VAPID_PUBLIC_KEY` and `ANILOOP_VAPID_PRIVATE_KEY` before starting the server.
+Use the unpadded base64url P-256 keys produced by the Web Push library. The local server checks for pending
+notifications every 15 minutes while it is running.
 
 ## Checks
 

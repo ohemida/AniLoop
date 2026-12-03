@@ -10,6 +10,12 @@ After those files, run `daily_streak.sql` to derive account streaks from complet
 
 Run `duels.sql` to install the public Duel leaderboard query and account-deletion cleanup before deploying ranked Duels.
 
+For closed-app Daily reminders, run `reminders.sql`. Set Edge secrets `ANILOOP_VAPID_PUBLIC_KEY`,
+`ANILOOP_VAPID_PRIVATE_KEY` and a long random `ANILOOP_REMINDER_JOB_KEY`. Store the full AniLoop Edge
+Function URL in Vault as `aniloop_edge_url` and the same job key as `aniloop_reminder_job_key`, then run
+`reminder_schedule.sql` from this directory. The job runs every 15 minutes and delivers at most one
+notification per opted-in device per UTC day. Completed Dailies are skipped.
+
 The Edge Function relies on these tables and backend RPCs. Anonymous access to private state is denied. The browser never receives a service key. Admin access is not granted by username: after an account is created and verified, an operator must deliberately insert that user's UUID into `aniloop_admins` in the SQL Editor.
 
 ## Deploy the Edge Function
