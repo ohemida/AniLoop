@@ -32,8 +32,41 @@ test('Hardcore rejects clues and auto-submits an expired run once to its own ran
   await assert.rejects(challenges.play('owner', {
     action: 'hint', seed: started.seed, step: 0, attempt: 1, number: 1,
   }), /no clues/);
-  now += 5 * HARDCORE_TIME;
-  assert.equal((await challenges.play('owner')).run.finished, true);
+  // Each timeout shows the answer first; the next 15 seconds start only when the player continues.
+  let run = started;
+  for (let step = 0; step < CATEGORIES.length; step++) {
+    now += HARDCORE_TIME;
+    run = (await challenges.play('owner')).run;
+    assert.equal(run.review, true);
+    assert.equal(run.deadline, null);
+    assert.equal(run.game.done, true);
+    now += 60_000; // reading the answer costs no time
+    assert.equal((await challenges.play('owner')).run.review, true);
+    run = (await challenges.play('owner', {action: 'next', seed: run.seed, step: run.step})).run;
+    if (step < CATEGORIES.length - 1) assert.equal(run.deadline, now + HARDCORE_TIME);
+  }
+  assert.equal(run.finished, true);
   await challenges.play('owner');
   assert.deepEqual(values.get('challenge-score:hardcore:owner'), {mode: 'hardcore', score: 0, rounds: 1});
+});
+
+test('a finished question waits for "next" and blocks further answers', async () => {
+  const values = new Map();
+  const repo = {transaction: () => ({
+    get: async (key) => structuredClone(values.get(key)),
+    put: async (key, value) => values.set(key, structuredClone(value)),
+    remove: async (key) => values.delete(key),
+    commit: async () => true,
+  })};
+  const challenges = new Challenges(repo, pack, () => 1000);
+  let run = (await challenges.play('owner', {action: 'start', mode: 'shonen'})).run;
+  run = (await challenges.play('owner', {action: 'giveup', seed: run.seed, step: 0, attempt: run.game.attempt})).run;
+  assert.equal(run.step, 0);
+  assert.equal(run.review, true);
+  assert.equal(run.game.done, true);
+  const again = (await challenges.play('owner', {action: 'giveup', seed: run.seed, step: 0, attempt: run.game.attempt})).run;
+  assert.equal(again.step, 0);
+  run = (await challenges.play('owner', {action: 'next', seed: run.seed, step: 0})).run;
+  assert.equal(run.step, 1);
+  assert.equal(run.review, false);
 });

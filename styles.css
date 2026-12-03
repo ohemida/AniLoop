@@ -10881,3 +10881,126 @@ dialog.scene-dialog .dialog-head {
   border-radius: 6px;
   padding: 3px 8px;
 }
+
+/* ---- UI cleanup (Dec 2026) ---- */
+
+/* Mode bar: four tabs; My List / Archive sit as a small chip next to the round info. */
+.toolbar .round-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.toolbar-chip {
+  border: 1px solid var(--line, #3a3340);
+  background: transparent;
+  color: var(--ink, #eee);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.toolbar-chip:hover {
+  border-color: var(--accent);
+}
+.toolbar-chip.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b0b0b;
+}
+@media (max-width: 640px) {
+  .toolbar .segmented {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Galaxy frame: the two stars orbit just outside the ring and scale with the avatar,
+   instead of sweeping the corners of an oversized box over nearby text. */
+.frame-galaxy::before,
+.frame-galaxy::after {
+  inset: -10%;
+  display: grid;
+  justify-items: center;
+  border-radius: 50%;
+  font-size: max(8px, calc(var(--avatar-size, 34px) * 0.14));
+  pointer-events: none;
+}
+.frame-galaxy::before {
+  align-items: start;
+  text-align: center;
+}
+.frame-galaxy::after {
+  align-items: end;
+}
+
+/* Infinity summary: "Next round" and "Fresh round" never share a grid cell. */
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+@media (max-width: 1100px) {
+  .hub-round-summary > .summary-actions {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+
+/* Packs & Hardcore cards */
+.challenge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.challenge-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: var(--radius, 16px);
+  background: var(--tile, #151215);
+  border: 1px solid var(--line, #2c2530);
+  box-shadow: 0 5px 0 rgb(0 0 0 / 0.4);
+}
+.challenge-card h2 {
+  font-size: 1.2rem;
+  margin: 0 0 6px;
+}
+.challenge-card p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted, #aaa1af);
+  line-height: 1.6;
+}
+.challenge-card-hardcore {
+  grid-column: 1 / -1;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 14%, var(--tile, #151215)), var(--tile, #151215) 60%);
+}
+.challenge-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.challenge-tags li {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink, #fff) 8%, transparent);
+  color: var(--ink, #eee);
+}
+.challenge-card-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}

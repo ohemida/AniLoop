@@ -7,6 +7,8 @@ export const HARDCORE_TIME = 15_000;
 export const HARDCORE_BADGE_SCORE = 30000;
 const scoreTotal = (questions) => questions.reduce((sum, game) => sum + (game.scores[0] || 0), 0);
 const completed = (run) => run.step === CATEGORIES.length;
+// Every question answered: either past the last step or reviewing the last answer.
+const allAnswered = (run) => completed(run) || (run.review && run.step === CATEGORIES.length - 1);
 
 export class Challenges {
   constructor(repo, pack, clock = Date.now) {
@@ -35,14 +37,16 @@ export class Challenges {
     run.step++;
     if (run.mode === 'hardcore') run.deadline = anchor + HARDCORE_TIME;
   }
+  // Shows the finished question (score + answer) until the player continues; the Hardcore clock is paused.
+  review(run) {
+    run.review = true;
+    run.deadline = null;
+  }
   expire(run, now) {
-    let changed = false;
-    while (!completed(run) && run.deadline && now >= run.deadline) {
-      answerRoom(run.questions[run.step], CATEGORIES[run.step].id, 0, {}, this.pack, true);
-      this.advance(run, run.deadline);
-      changed = true;
-    }
-    return changed;
+    if (completed(run) || run.review || !run.deadline || now < run.deadline) return false;
+    answerRoom(run.questions[run.step], CATEGORIES[run.step].id, 0, {}, this.pack, true);
+    this.review(run);
+    return true;
   }
   view(run, now) {
     if (!run) return {run: null, now};
@@ -50,7 +54,8 @@ export class Challenges {
     const score = scoreTotal(run.questions);
     return {run: {
       seed: run.seed, mode: run.mode, step: run.step, deadline: finished ? null : run.deadline,
-      finished, score, badge: finished && run.mode === 'hardcore' && score >= HARDCORE_BADGE_SCORE,
+      finished, score, badge: allAnswered(run) && run.mode === 'hardcore' && score >= HARDCORE_BADGE_SCORE,
+      review: !finished && !!run.review, last: !finished && run.step === CATEGORIES.length - 1,
       category: finished ? null : CATEGORIES[run.step].id, game: finished ? null : run.questions[run.step],
     }, now};
   }
@@ -68,18 +73,23 @@ export class Challenges {
         return this.view(null, now);
       } else if (run) {
         changed = this.expire(run, now);
-        if (data.action && run.seed === data.seed && run.step === data.step && !completed(run)) {
+        if (data.action === 'next' && run.seed === data.seed && run.step === data.step && run.review) {
+          run.review = false;
+          this.advance(run, now);
+          changed = true;
+        } else if (data.action && data.action !== 'next' && run.seed === data.seed && run.step === data.step &&
+          !completed(run) && !run.review) {
           check(run.mode !== 'hardcore' || !['hint', 'skip'].includes(data.action), 'Hardcore has no clues.');
           const category = CATEGORIES[run.step].id;
           const game = run.questions[run.step];
           check(data.attempt === game.attempt, 'The question changed. Try again.', 409);
           dailyAction({games: {[category]: game}}, category, {...data, index: 0}, this.pack);
-          if (game.done) this.advance(run, now);
+          if (game.done) this.review(run);
           changed = true;
         }
       }
       if (changed) {
-        if (completed(run) && !run.published && challengeMode(run.mode).ranked) {
+        if (allAnswered(run) && !run.published && challengeMode(run.mode).ranked) {
           const key = 'challenge-score:' + run.mode + ':' + actor;
           const prior = (await tx.get(key)) || {score: 0, rounds: 0};
           await tx.put(key, {mode: run.mode, score: Math.max(prior.score, scoreTotal(run.questions)), rounds: prior.rounds + 1}, actor);

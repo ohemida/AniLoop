@@ -98,6 +98,8 @@ export function createReminderSettings(ctx) {
 
   function view() {
     const supported = browserSupported();
+    // Hide the whole setting until the server has push keys and the browser can use them.
+    if (!enabled && (!supported || !publicKey)) return '';
     const status = message || (!supported ? 'This browser does not support background reminders.' :
       !publicKey ? 'Reminders are unavailable on this server.' : '');
     return `<section class="panel account-settings"><h2>${t('reminder')}</h2><p class="subtle">${t('reminder.description')}</p>${ctx.button(

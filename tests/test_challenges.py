@@ -32,8 +32,15 @@ class ChallengeTests(unittest.TestCase):
         self.assertEqual(run['deadline'], self.clock + HARDCORE_TIME)
         with self.assertRaisesRegex(APIError, 'no clues'):
             self.service.play(self.user, {'action': 'hint', 'seed': run['seed'], 'step': 0, 'attempt': 1, 'number': 1})
-        self.clock += 5 * HARDCORE_TIME
-        finished = self.service.play(self.user)['run']
+        for step in range(5):
+            self.clock += HARDCORE_TIME
+            run = self.service.play(self.user)['run']
+            self.assertTrue(run['review'])
+            self.assertIsNone(run['deadline'])
+            self.clock += 60_000  # reading the answer costs no time
+            self.assertTrue(self.service.play(self.user)['run']['review'])
+            run = self.service.play(self.user, {'action': 'next', 'seed': run['seed'], 'step': step})['run']
+        finished = run
         self.assertTrue(finished['finished'])
         self.assertEqual(finished['score'], 0)
         self.service.play(self.user)

@@ -11,6 +11,7 @@ export function createChallengeUI(ctx) {
   const shown = () => ctx.view() === 'challenge';
   const active = () => shown() && !!run && !run.finished;
   const hardcore = () => active() && run.mode === 'hardcore';
+  const ticking = () => hardcore() && !run.review && !!run.deadline;
   const clock = () => Math.max(0, Math.ceil((run.deadline - serverNow - performance.now() + receivedAt) / 1000));
 
   async function send(data) {
@@ -45,7 +46,7 @@ export function createChallengeUI(ctx) {
   }
 
   function tick() {
-    if (!hardcore()) return;
+    if (!ticking()) return;
     const timer = document.getElementById('challenge-timer');
     if (timer) timer.textContent = clock() + ' s';
     if (!clock()) send();
@@ -56,14 +57,18 @@ export function createChallengeUI(ctx) {
     if (!ctx.user())
       return `<section class="community-intro"><h1>${esc(t('pack.title'))}</h1><p>${t('challenge.signin')}</p>${button('login', 'Sign in')}</section>`;
     if (!run) {
-      return `<section class="community-intro"><h1>${esc(t('pack.title'))}</h1></section>${status}<div class="room-create-grid">${[HARDCORE, ...packs].map((mode) =>
-        `<article class="room-mode-card"><h2>${esc(localize(mode.name))}</h2><p>${esc(localize(mode.description || t('challenge.desc')))}</p><div class="hero-actions">${button('challenge:start:' + mode.id, 'Play')}${mode.ranked ? button('challenge:board:' + mode.id, 'Leaderboard', 'btn ghost small') : `<span class="subtle">${t('challenge.practice')}</span>`}</div></article>`,
-      ).join('')}</div>`;
+      const card = (mode) => {
+        const isHardcore = mode.id === HARDCORE.id;
+        const tags = isHardcore ? ['5 questions', '15 s each', 'No clues', 'Audio only'] : ['5 questions', 'Clues allowed'];
+        return `<article class="challenge-card${isHardcore ? ' challenge-card-hardcore' : ''}"><div><h2>${esc(localize(mode.name))}</h2><p>${esc(localize(mode.description || t('challenge.desc')))}</p><ul class="challenge-tags">${tags.map((tag) => `<li>${esc(tag)}</li>`).join('')}</ul></div><div class="challenge-card-actions">${button('challenge:start:' + mode.id, 'Play', 'btn small')}${button('challenge:board:' + mode.id, 'Leaderboard', 'btn ghost small')}</div></article>`;
+      };
+      return `<section class="community-intro"><h1>${esc(t('pack.title'))}</h1><p class="subtle">Short ranked runs: one question from each category. Your best score counts.</p></section>${status}<div class="challenge-grid">${[HARDCORE, ...packs].map(card).join('')}</div>`;
     }
     const mode = challengeMode(run.mode);
     if (run.finished)
-      return `<section class="community-intro"><span class="mode-label">${esc(localize(mode.name))}</span><h1>${t('challenge.done')}</h1><p>${fmt(run.score)} / 40,000 points</p>${run.badge ? `<span class="reward-claimed">✦ ${t('challenge.finisher')}</span>` : ''}<div class="hero-actions">${button('challenge:close', 'Back to challenges')}${mode.ranked ? button('challenge:board:' + run.mode, 'Leaderboard', 'btn ghost') : ''}</div></section>${status}`;
-    return `<div class="game-heading"><div><span class="mode-label">${esc(localize(mode.name))} · ${t('game.question', {current: run.step + 1, total: 5})}</span><h1>${localize(ctx.category(run.category).name)}</h1><p class="subtle">${fmt(run.score)} points</p></div>${hardcore() ? `<span id="challenge-timer" role="timer" class="duel-timer" aria-label="${t('game.time.left')}">${clock()} s</span>` : ''}</div>${status}<section class="game-panel${hardcore() ? ' hardcore-round' : ''}" aria-label="Challenge question">${ctx.playable(run.game, run.category) ? ctx.question(run.game, run.category) : `<p class="media-error">${t('game.needs.library')}</p>`}</section><div class="hero-actions">${button('challenge:close', 'End challenge', 'btn ghost small')}</div>`;
+      return `<section class="community-intro"><span class="mode-label">${esc(localize(mode.name))}</span><h1>${t('challenge.done')}</h1><p>${fmt(run.score)} / 40,000 points</p>${run.badge ? `<span class="reward-claimed">✦ ${t('challenge.finisher')}</span>` : ''}<div class="hero-actions">${button('challenge:close', 'Back to challenges')}${button('challenge:board:' + run.mode, 'Leaderboard', 'btn ghost')}</div></section>${status}`;
+    const result = run.review ? ctx.result(run.game, run.category, button('challenge:next', run.last ? 'See results' : 'Next question')) : '';
+    return `<div class="game-heading"><div><span class="mode-label">${esc(localize(mode.name))} · ${t('game.question', {current: run.step + 1, total: 5})}</span><h1>${localize(ctx.category(run.category).name)}</h1><p class="subtle">${fmt(run.score)} points</p></div>${ticking() ? `<span id="challenge-timer" role="timer" class="duel-timer" aria-label="${t('game.time.left')}">${clock()} s</span>` : ''}</div>${status}<div class="game-layout"><section class="game-panel${hardcore() ? ' hardcore-round' : ''}" data-category="${run.category}" aria-label="Challenge question">${ctx.playable(run.game, run.category) ? ctx.question(run.game, run.category) : `<p class="media-error">${t('game.needs.library')}</p>`}${result}</section></div><div class="hero-actions">${button('challenge:close', 'End challenge', 'btn ghost small')}</div>`;
   }
 
   async function action(name) {
@@ -75,6 +80,8 @@ export function createChallengeUI(ctx) {
       return true;
     }
     if (!active()) return false;
+    // While the answer is shown, only looking around is allowed (frames, audio/video); no more answers or clues.
+    if (run.review && ['hint', 'skip-anidle', 'giveup', 'continue'].includes(prefix)) return true;
     if (hardcore() && ['hint', 'view-frame', 'music-mode', 'skip-anidle'].includes(prefix)) return true;
     if (prefix === 'hint' && !hardcore()) {
       if (run.category === 'screenshot' && Number(operation) < 3) run.game.activeFrame = Number(operation);
@@ -95,6 +102,7 @@ export function createChallengeUI(ctx) {
     return true;
   }
   async function submit(form) {
+    if (run?.review) return;
     const data = new FormData(form);
     const entries = form.dataset.form === 'characters' ? Array.from({length: 4}, (_, i) => ({
       characterValue: data.get('character-' + i), animeValue: data.get('anime-' + i),

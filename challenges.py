@@ -35,6 +35,11 @@ def completed(run):
     return run['step'] == len(CATEGORIES)
 
 
+def all_answered(run):
+    """Every question answered: past the last step or reviewing the last answer."""
+    return completed(run) or (bool(run.get('review')) and run['step'] == len(CATEGORIES) - 1)
+
+
 class Challenges:
     def __init__(self, daily, clock=None):
         self.daily = daily
@@ -72,13 +77,18 @@ class Challenges:
         if run['mode'] == 'hardcore':
             run['deadline'] = anchor + HARDCORE_TIME
 
+    @staticmethod
+    def review(run):
+        """Show the finished question until the player continues; the Hardcore clock is paused."""
+        run['review'] = True
+        run['deadline'] = None
+
     def expire(self, run, now):
-        changed = False
-        while not completed(run) and run['deadline'] is not None and now >= run['deadline']:
-            self.daily.rooms.answer(run['questions'][run['step']], CATEGORIES[run['step']], 0, {}, True)
-            self.advance(run, run['deadline'])
-            changed = True
-        return changed
+        if completed(run) or run.get('review') or run['deadline'] is None or now < run['deadline']:
+            return False
+        self.daily.rooms.answer(run['questions'][run['step']], CATEGORIES[run['step']], 0, {}, True)
+        self.review(run)
+        return True
 
     @staticmethod
     def view(run, now):
@@ -90,7 +100,9 @@ class Challenges:
             'seed': run['seed'], 'mode': run['mode'], 'step': run['step'],
             'deadline': None if finished else run['deadline'],
             'finished': finished, 'score': score,
-            'badge': finished and run['mode'] == 'hardcore' and score >= HARDCORE_BADGE_SCORE,
+            'badge': all_answered(run) and run['mode'] == 'hardcore' and score >= HARDCORE_BADGE_SCORE,
+            'review': not finished and bool(run.get('review')),
+            'last': not finished and run['step'] == len(CATEGORIES) - 1,
             'category': None if finished else CATEGORIES[run['step']],
             'game': None if finished else run['questions'][run['step']],
         }, 'now': now}
@@ -113,7 +125,12 @@ class Challenges:
                 return self.view(None, now)
             elif run:
                 changed = self.expire(run, now)
-                if action and run['seed'] == data.get('seed') and run['step'] == data.get('step') and not completed(run):
+                same = run['seed'] == data.get('seed') and run['step'] == data.get('step')
+                if action == 'next' and same and run.get('review'):
+                    run['review'] = False
+                    self.advance(run, now)
+                    changed = True
+                elif action and action != 'next' and same and not completed(run) and not run.get('review'):
                     if run['mode'] == 'hardcore' and action in {'hint', 'skip'}:
                         raise APIError('Hardcore has no clues.')
                     category = CATEGORIES[run['step']]
@@ -122,10 +139,10 @@ class Challenges:
                         raise APIError('The question changed. Try again.', 409)
                     self.daily.apply({'games': {category: game}}, {**data, 'category': category, 'index': 0})
                     if game['done']:
-                        self.advance(run, now)
+                        self.review(run)
                     changed = True
             if changed:
-                if completed(run) and not run.get('published') and MODES[run['mode']]['ranked']:
+                if all_answered(run) and not run.get('published') and MODES[run['mode']]['ranked']:
                     db.execute('''INSERT INTO challenge_scores VALUES(?,?,?,1)
                         ON CONFLICT(user_id,mode) DO UPDATE SET score=max(score,excluded.score),rounds=rounds+1''',
                         (uid, run['mode'], score_total(run)))
