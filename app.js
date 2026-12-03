@@ -1,5 +1,6 @@
 import {cleanAuthReturn} from './assets/auth-return.js';
 import {runtimeConfig} from './assets/runtime-config.js';
+import achievementCatalogue from './assets/achievement-catalogue.json' with {type: 'json'};
 import {createCloudRuntime} from './assets/cloud-runtime.js';
 import {readRoute, routeHash} from './assets/navigation.js';
 import {privacyGate} from './assets/privacy-choice.js';
@@ -272,6 +273,41 @@ async function refreshStreaks() {
     return false;
   }
 }
+let achievementAccount = null;
+let unlockedAchievements = {};
+function setAchievements(ids) {
+  const owner = currentUser?.id;
+  if (!owner || !Array.isArray(ids) || !ids.length) return;
+  if (achievementAccount !== owner) unlockedAchievements = {};
+  achievementAccount = owner;
+  const newItems = achievementCatalogue.filter(({id}) => ids.includes(id) && !unlockedAchievements[id]);
+  if (!newItems.length) return;
+  for (const {id} of newItems) unlockedAchievements[id] = new Date().toISOString();
+  const shards = newItems.reduce((sum, item) => sum + item.shards, 0);
+  toast(`Achievement unlocked: ${newItems.map((item) => item.name).join(', ')}${shards ? ` · +${fmt(shards)} Loop Shards` : ''}`);
+  if (shards) communityAPI('/api/rewards').then(({rewards}) => {
+    if (currentUser?.id === owner) social.setRewards(rewards);
+  }).catch(() => {});
+}
+async function refreshAchievements(notify = false) {
+  const owner = currentUser?.id;
+  if (!owner) return;
+  try {
+    const {unlocked} = await communityAPI('/api/achievements');
+    if (currentUser?.id !== owner) return;
+    if (notify && achievementAccount === owner) setAchievements(Object.keys(unlocked));
+    achievementAccount = owner;
+    unlockedAchievements = unlocked;
+  } catch {
+    // Solo play can continue during a connection outage.
+  }
+}
+function achievementsView() {
+  const unlocked = achievementAccount === currentUser?.id ? unlockedAchievements : {};
+  return `<section class="panel achievements" aria-label="Achievements"><h2>Achievements</h2>${currentUser ? '' : '<p class="subtle">Sign in to unlock achievements.</p>'}<ul>${achievementCatalogue
+    .map((item) => `<li class="${unlocked[item.id] ? 'unlocked' : 'locked'}"><div><strong>${esc(item.name)}</strong><span>${unlocked[item.id] ? 'Unlocked' : 'Locked'}</span></div><p>${esc(item.description)}</p>${item.shards ? `<small>◇ ${fmt(item.shards)} Loop Shards</small>` : ''}</li>`)
+    .join('')}</ul></section>`;
+}
 function headerStreak() {
   if (!currentUser) return '';
   const streak = dailyStreak();
@@ -367,7 +403,7 @@ function rememberAccount() {
 function accountView() {
   if (!currentUser)
     return `<section class="community-intro"><img class="community-logo" src="assets/mark.svg" alt="AniLoop original logo"><h1>A name for your score.</h1><p>Play as a guest, or create an account to submit completed rounds and join the community leaderboard.</p><div class="hero-actions">${button('register', 'Create account')}${button('login', 'Sign in', 'btn ghost')}</div></section>`;
-  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p><p class="profile-infinity-streak">Best Infinity streak <strong>${fmt(infinityBest())}</strong></p></section><div class="account-customize">${appearance.accountSections()}</div><section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
+  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p><p class="profile-infinity-streak">Best Infinity streak <strong>${fmt(infinityBest())}</strong></p></section><div class="account-customize">${appearance.accountSections()}</div>${achievementsView()}<section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
 }
 function scoreButton() {
   if (isLoop() || isArchive()) return '';
@@ -537,7 +573,7 @@ async function submitCommunity(form) {
     cloudInfinity.clear();
     if (cloudMode) await switchStateForUser(currentUser, previousUser);
     else if (remoteDaily()) await cloudDaily.load();
-    await Promise.all([social.refresh(), refreshStreaks()]);
+    await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements()]);
     dialog.close();
     render();
     if (view === 'friends') await friends.load();
@@ -1649,6 +1685,12 @@ function finish(score, answer) {
       stats.best = Math.max(stats.best, total);
     }
   } else captureRound(state, s, pack.name);
+  if (currentUser && isArchive() && completedCount(s) === 5) {
+    const owner = currentUser.id;
+    communityAPI('/api/achievements/archive', {day: state.pastDay.day, round: s})
+      .then(({unlocked}) => { if (currentUser?.id === owner) setAchievements(unlocked); })
+      .catch(onError);
+  }
   persist();
   render();
 }
@@ -2694,7 +2736,7 @@ async function init() {
         toast('The server is not reachable right now. You are still signed in, reload in a moment.');
     }
     accountChecked = true;
-    await Promise.all([social.refresh(), refreshStreaks()]);
+    await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements()]);
     if (remoteDaily()) render();
     if (view === 'leaderboard') await loadLeaderboard();
     else if (view === 'friends') await friends.load();
@@ -2780,6 +2822,7 @@ const statistics = createStatistics({
   session: () => session(),
   dailyStreak,
   infinityBest,
+  achievementsView,
   render,
   play: (mode) => {
     setMode(mode).catch(onError);
@@ -2804,6 +2847,7 @@ const friends = createFriends({
 const social = createSocial({
   playable: (s) => sessionAnimeKnown(s, starter.anime),
   appearanceTeaser: () => appearance.rewardsTeaser(),
+  checkAchievements: () => refreshAchievements(true),
   avatarUrl: () => (cloudMode ? ownProfileUrl() : null),
   titleMarkup,
   app,
@@ -2835,6 +2879,7 @@ const social = createSocial({
 });
 const cloudDaily = createCloudDaily({
   refreshStreaks,
+  onUnlock: setAchievements,
   api: communityAPI,
   user: () => currentUser,
   playable: (s) => sessionAnimeKnown(s, starter.anime),
@@ -2844,6 +2889,7 @@ const cloudDaily = createCloudDaily({
   },
 });
 const cloudInfinity = createCloudDaily({
+  onUnlock: setAchievements,
   api: communityAPI,
   user: () => currentUser,
   playable: (s) => sessionAnimeKnown(s, starter.anime),

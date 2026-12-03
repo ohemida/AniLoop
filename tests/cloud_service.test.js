@@ -14,6 +14,10 @@ class FakeRepo{
  isAdmin(id){return Promise.resolve(this.admins.has(id));}
  getRuntime(key){const row=this.docs.get(key);return Promise.resolve(row?{key,...structuredClone(row)}:null);}
  transaction(actor){return new FakeTransaction(this,actor);}
+ async dailyStreak(actor,day){
+  const completedToday=this.scores.some(r=>r.actor===actor&&r.mode==='daily'&&r.seed===day);
+  return {current:Number(completedToday),best:Number(completedToday),completedToday};
+ }
  async scoreRows(ids,mode,since){return this.scores.filter(x=>ids.includes(x.user||x.actor||x.user_id)&&x.mode===mode).map(x=>({user_id:x.user||x.actor||x.user_id,score:x.score,created_at:x.created||'2026-01-01T00:00:00Z'}));}
  async request(path,payload){if(path.includes('friend_scores')){const ids=payload.p_ids;return ids.map(id=>({id,bestInfinity:null,infinityRounds:0,daily:[]}));}throw new Error('Unexpected repository request: '+path);}
 }
@@ -419,4 +423,29 @@ test('server-scored Infinity streak survives reload and resets on a wrong answer
   assert.deepEqual((await api.infinity(users.two)).streak, {current: 0, best: 0});
   assert.deepEqual((await act(full, 'ending', 'giveup')).streak, {current: 0, best: 2});
   assert.equal(repo.scores.length, 0, 'a streak alone does not publish an Infinity score');
+});
+
+
+test('achievement grants are idempotent and only qualifying results pay shards', async () => {
+  const {grantAchievements, partyWinner} = await import('../cloud/achievements.js');
+  const repo = new FakeRepo();
+  const api = new CloudService(repo, pack);
+  const grant = async (value) => {
+    const tx = repo.transaction(users.one);
+    const unlocked = await grantAchievements(tx, users.one, value);
+    assert.ok(await tx.commit());
+    return unlocked;
+  };
+  assert.deepEqual(await grant({max: {daily: 7, infinity: 25}}), ['daily-7', 'infinity-10', 'infinity-25']);
+  assert.deepEqual(await grant({max: {daily: 7, infinity: 25}}), []);
+  assert.equal((await api.rewards(users.one)).rewards.balance, 200);
+  assert.equal(partyWinner([{id: 1, score: 2000}, {id: 2, score: 2000}]), null);
+  assert.equal(partyWinner([{id: 1, score: 2000}, {id: 2, score: 1000}]), 1);
+  const run = await api.infinity(users.one);
+  const target = pack.anime.find((anime) => anime.id === run.session.games.anidle.questions[0]);
+  const answer = await api.infinity(users.one, {
+    category: 'anidle', index: 0, action: 'answer', value: target.title,
+    seed: run.session.seed, revision: run.revision,
+  });
+  assert.deepEqual(answer.unlocked, ['anidle-first']);
 });

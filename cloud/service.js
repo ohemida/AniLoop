@@ -15,6 +15,7 @@ import {
   dailyAction,
 } from './engine.js';
 import {transaction} from './store.js';
+import {answerAchievement, grantAchievements, isPerfect, partyWinner, sameQuestions} from './achievements.js';
 import {CATEGORIES, createSession, totalScore, ARCHIVE_START} from '../core.js';
 
 const validId = (value) => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
@@ -188,8 +189,10 @@ export class CloudService {
           409,
         );
         dailyAction(record.session, payload?.category, payload || {}, this.pack);
+        const metrics = answerAchievement(record.session, payload);
         let account = null,
-          earned = 0;
+          earned = 0,
+          daily = 0;
         if (!record.scored && CATEGORIES.every((c) => record.session.games[c.id].done)) {
           record.scored = true;
           const score = totalScore(record.session);
@@ -197,6 +200,9 @@ export class CloudService {
             CATEGORIES.map((c) => [c.id, record.session.games[c.id].scores.reduce((a, b) => a + b, 0)]),
           );
           if (!skipScore) tx.score = {mode: 'daily', seed: day, score, breakdown};
+          const streak = await this.repo.dailyStreak(actor, day);
+          daily = Math.max(streak.best, streak.completedToday ? streak.current : streak.current + 1);
+          if (score === 100000) metrics.perfect = 1;
           account = (await tx.get('account:' + actor)) || newAccount();
           if (!account.claims.some((c) => c.day === day)) {
             const streak = rewards(account).streak;
@@ -206,8 +212,9 @@ export class CloudService {
             await tx.put('account:' + actor, account, actor);
           }
         }
+        const unlocked = await grantAchievements(tx, actor, {add: metrics, max: daily ? {daily} : {}}, account);
         await tx.put(key, record, actor);
-        return this.dailyView(record, account, earned);
+        return {...this.dailyView(record, account, earned), unlocked};
       });
     } catch (error) {
       // A daily score submitted by an older client today already occupies the
@@ -229,6 +236,7 @@ export class CloudService {
         record.current = 0;
         record.revision++;
       }
+      let unlocked = [];
       if (data) {
         check(
           saved && data.seed === record.session.seed && data.revision === record.revision,
@@ -252,12 +260,17 @@ export class CloudService {
             record.current = correct ? record.current + 1 : 0;
             record.best = Math.max(record.best, record.current);
           }
+          const add = answerAchievement(record.session, data);
+          if (isPerfect(record.session)) add.perfect = 1;
+          unlocked = await grantAchievements(tx, actor, {
+            add, max: record.current >= 10 ? {infinity: record.best} : {},
+          });
         }
         record.revision++;
       }
       if (!saved || data || saved.session?.seed !== record.session.seed) await tx.put(key, record, actor);
       const {session, revision, current, best} = record;
-      return {session, revision, streak: {current, best}};
+      return {session, revision, streak: {current, best}, unlocked};
     });
   }
   // Public look of other players: equipped frame, and the picture only if approved.
@@ -725,7 +738,12 @@ export class CloudService {
     return transaction(this.repo, actor, async (tx) => {
       const room = await tx.get('room:' + code);
       check(room && room.updated + 86400 > timestamp(), 'Room not found or expired.', 404);
+      const playing = room.state.phase === 'playing';
       roomAction(room, actor, data, this.pack);
+      if (room.mode === 'party' && playing && room.state.phase === 'complete') {
+        const winner = partyWinner(roomView(room, actor).players);
+        if (winner) await grantAchievements(tx, winner, {add: {partyWin: 1}});
+      }
       if (!room.members.some((m) => m.id === actor)) await tx.remove('membership:' + actor);
       else await tx.put('membership:' + actor, {code}, actor);
       if (!room.members.length) await tx.remove('room:' + code);
@@ -912,6 +930,18 @@ export class CloudService {
         this.repo.getRuntime('infinity:' + actor),
       ]);
       return {daily, infinity: {current: infinity?.value?.current || 0, best: infinity?.value?.best || 0}};
+    }
+    if (route === '/api/achievements') {
+      const account = await this.ensureAccount(actor);
+      return {unlocked: account.achievements?.unlocked || {}};
+    }
+    if (route === '/api/achievements/archive') {
+      const {day, round} = payload;
+      const expected = await this.dailyArchive(day);
+      check(sameQuestions(round, expected.session), 'This result does not match that Archive quiz.');
+      recalculate({...round, mode: 'infinity'}, this.pack);
+      const unlocked = await transaction(this.repo, actor, (tx) => grantAchievements(tx, actor, {archiveDay: day}));
+      return {unlocked};
     }
     if (route === '/api/infinity') return this.infinity(actor);
     if (route === '/api/infinity/action') return this.infinity(actor, payload);

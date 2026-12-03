@@ -75,7 +75,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if picture is None:raise APIError('No profile picture.',404)
                 self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Content-Length',str(len(picture)));self.end_headers();return BytesIO(picture)
             except APIError as error:self.json_error(error.status,error.message);return None
-        if route in {'/api/admin','/api/account','/api/account/export','/api/leaderboard','/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/daily/archive','/api/streaks','/api/infinity'}:
+        if route in {'/api/admin','/api/account','/api/account/export','/api/leaderboard','/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/daily/archive','/api/streaks','/api/infinity','/api/achievements'}:
             try:
                 if route=='/api/admin':result=self.server.community.admin_summary(self.authenticated_user())
                 elif route=='/api/account':
@@ -87,12 +87,15 @@ class Handler(SimpleHTTPRequestHandler):
                     result=self.server.supabase.export(user,self.session_token()) if user.get('provider')=='supabase' else self.server.community.export(user)
                 elif route == '/api/daily/archive':
                     result = self.server.daily.archive(parse_qs(urlsplit(self.path).query).get('day', [None])[0])
-                elif route in {'/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/streaks','/api/infinity'}:
+                elif route in {'/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/streaks','/api/infinity','/api/achievements'}:
                     user=self.authenticated_user()
                     if not user:raise APIError('Sign in to continue.',401)
                     if route=='/api/friends':result=self.server.friends.view(user,parse_qs(urlsplit(self.path).query).get('day',[None])[0])
                     elif route=='/api/daily':result=self.server.daily.quiz(user)
                     elif route=='/api/infinity':result=self.server.infinity.play(user)
+                    elif route=='/api/achievements':
+                        with self.server.community.db() as db:
+                            result={'unlocked':self.server.community.achievements.load(db,user['id'])['unlocked']}
                     elif route=='/api/streaks':result={**self.server.daily.status(user),'infinity':self.server.infinity.status(user)}
                     elif route=='/api/rewards':result={'rewards':self.server.rewards.get(user)}
                     elif route.endswith('/current'):result=self.server.rooms.current(user)
@@ -188,6 +191,7 @@ class Handler(SimpleHTTPRequestHandler):
                     result=self.server.friends.change(user,self.path.rsplit('/',1)[1],payload)
                 elif self.path=='/api/daily/action':result=self.server.daily.action(user,payload)
                 elif self.path=='/api/infinity/action':result=self.server.infinity.play(user,payload)
+                elif self.path=='/api/achievements/archive':result=self.server.daily.archive_result(user,payload)
                 elif self.path=='/api/scores':
                     run=payload.get('round')
                     if isinstance(run,dict) and run.get('mode')=='daily':
@@ -219,7 +223,7 @@ class Handler(SimpleHTTPRequestHandler):
         data=json.dumps({'error':message}).encode()
         self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
     def do_POST(self):
-        if self.path in {'/api/admin/action','/api/account/picture','/api/bugs','/api/register','/api/login','/api/logout','/api/account/delete','/api/scores','/api/daily/action','/api/infinity/action','/api/rooms/create','/api/rooms/join','/api/rooms/action','/api/rewards/claim','/api/rewards/buy','/api/rewards/equip','/api/friends/request','/api/friends/accept','/api/friends/decline','/api/friends/cancel','/api/friends/remove'}:
+        if self.path in {'/api/admin/action','/api/account/picture','/api/bugs','/api/register','/api/login','/api/logout','/api/account/delete','/api/scores','/api/daily/action','/api/infinity/action','/api/achievements/archive','/api/rooms/create','/api/rooms/join','/api/rooms/action','/api/rewards/claim','/api/rewards/buy','/api/rewards/equip','/api/friends/request','/api/friends/accept','/api/friends/decline','/api/friends/cancel','/api/friends/remove'}:
             self.community_post();return
         if self.path != '/api/hints':
             self.send_error(404);return

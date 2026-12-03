@@ -104,6 +104,7 @@ export function createCloudDaily(ctx, mode = 'daily') {
       if (next.rewards) ctx.setRewards?.(next.rewards);
       if (next.finished) await ctx.refreshStreaks?.();
       if (next.earned) ctx.toast(`Daily complete! +${next.earned} Loop Shards.`);
+      ctx.onUnlock?.(next.unlocked);
       return next;
     } catch (cause) {
       if (/another tab|new daily|already finished/i.test(cause.message || '')) await load();

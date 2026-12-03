@@ -5,13 +5,14 @@ from collections import defaultdict,deque
 from contextlib import contextmanager
 
 from cosmetics import COSMETICS, DEFAULT_LOOK
+from achievements import Achievements
 
 class APIError(Exception):
     def __init__(self,message,status=400):self.message=message;self.status=status
 
 class Community:
     def __init__(self,root,database=None):
-        self.root=Path(root);self.path=Path(database) if database else self.root/'.runtime/community.sqlite3'
+        self.root=Path(root);self.achievements=Achievements();self.path=Path(database) if database else self.root/'.runtime/community.sqlite3'
         self.path.parent.mkdir(parents=True,exist_ok=True)
         self.guard=threading.Lock();self.attempts=defaultdict(deque);self.hash_slots=threading.Semaphore(2)
         self.catalog={a['id']:a for a in json.loads((self.root/'data/pool.json').read_text(encoding='utf-8'))['anime']}
@@ -25,6 +26,7 @@ class Community:
             CREATE TABLE IF NOT EXISTS account_roles(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,role TEXT NOT NULL CHECK(role='admin'));
             CREATE TABLE IF NOT EXISTS wallets(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,shards INTEGER NOT NULL DEFAULT 0 CHECK(shards>=0),equipped TEXT NOT NULL DEFAULT 'classic');
             CREATE TABLE IF NOT EXISTS equipped_cosmetics(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,slot TEXT NOT NULL,item TEXT NOT NULL,PRIMARY KEY(user_id,slot));
+            CREATE TABLE IF NOT EXISTS achievements(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,state TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS profile_pictures(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,image BLOB NOT NULL);
             ''')
     @staticmethod
@@ -164,7 +166,7 @@ class Community:
                 import base64
                 result['profilePicture']='data:image/png;base64,'+base64.b64encode(picture['image']).decode()
             tables={row['name'] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            for table,key in [('scores','scores'),('daily_claims','dailyClaims'),('wallets','wallet'),('cosmetics','cosmetics'),('equipped_cosmetics','equippedCosmetics'),('daily_attempts','dailyAttempts'),('infinity_runs','infinityRuns')]:
+            for table,key in [('scores','scores'),('daily_claims','dailyClaims'),('wallets','wallet'),('cosmetics','cosmetics'),('equipped_cosmetics','equippedCosmetics'),('daily_attempts','dailyAttempts'),('infinity_runs','infinityRuns'),('achievements','achievements')]:
                 if table in tables:result[key]=[dict(row) for row in db.execute(f'SELECT * FROM {table} WHERE user_id=?',(user['id'],))]
             if 'friendships' in tables:result['friendships']=[dict(row) for row in db.execute('SELECT * FROM friendships WHERE user_low=? OR user_high=?',(user['id'],user['id']))]
             if 'rooms' in tables and 'room_members' in tables:

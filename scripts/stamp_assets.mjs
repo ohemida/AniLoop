@@ -21,7 +21,7 @@ async function assetHashes() {
   const assets = (await readdir(path.join(root, 'assets')))
     .filter((f) => /\.(js|css)$/.test(f))
     .map((f) => 'assets/' + f);
-  const files = [...ROOT_MODULES, ...assets, 'styles.css', 'assets/fonts/fonts.css'];
+  const files = [...ROOT_MODULES, ...assets, 'assets/achievement-catalogue.json', 'styles.css', 'assets/fonts/fonts.css'];
   const out = {};
   for (const file of files) out[file] = hash(await readFile(path.join(root, file), 'utf8'));
   return out;
@@ -29,7 +29,7 @@ async function assetHashes() {
 
 export function stampPage(html, hashes) {
   const modules = Object.keys(hashes)
-    .filter((f) => f.endsWith('.js'))
+    .filter((f) => f.endsWith('.js') || f.endsWith('.json'))
     .sort();
   const map = JSON.stringify({imports: Object.fromEntries(modules.map((f) => ['./' + f, `./${f}?v=${hashes[f]}`]))});
   const tag = `<script type="importmap">${map}</script>`;

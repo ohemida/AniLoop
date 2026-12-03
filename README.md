@@ -13,6 +13,7 @@ and find the target in **Anidle** by comparing year, studio, source, rating, gen
 - **Archive:** replay earlier daily quizzes (from 1 December 2026) with the questions everyone got that day.
   Practice only: no leaderboard, shards or streak.
 - **Party rooms / Co-op Infinity:** play together; in Co-op the team shares answers live.
+- **Achievements:** sign in to unlock milestones from verified results. Selected milestones pay a one-time Loop Shard bonus.
 - **Shop:** frames, titles, name colours, banners, effects and themes bought with Loop Shards from daily play.
 
 ## Categories and scoring

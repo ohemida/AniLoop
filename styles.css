@@ -10759,6 +10759,41 @@ dialog.scene-dialog .dialog-head {
   margin: 0;
 }
 
+.achievements {
+  margin-block: 20px;
+}
+.achievements ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin-block: 16px 0;
+}
+.achievements li {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.achievements li.unlocked {
+  border-color: var(--accent);
+}
+.achievements li > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.achievements li p,
+.achievements li span,
+.achievements li small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.achievements li.unlocked span {
+  color: var(--accent-soft);
+}
 .infinity-streak {
   color: var(--accent-soft);
   margin-inline-start: 10px;

@@ -4,6 +4,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from community import APIError
+from achievements import answer_achievement
 from rooms import CATEGORIES
 
 
@@ -36,18 +37,32 @@ class Daily:
                     session TEXT NOT NULL
                 );
             ''')
+            if not any(row['name'] == 'original' for row in db.execute('PRAGMA table_info(daily_sets)')):
+                db.execute('ALTER TABLE daily_sets ADD COLUMN original INTEGER NOT NULL DEFAULT 1')
 
     @staticmethod
     def today():
         return datetime.now(timezone.utc).date()
 
     def status(self, user):
-        today = self.today()
         with self.community.db() as db:
-            rows = db.execute("SELECT seed FROM scores WHERE user_id=? AND mode='daily' AND seed<=?",
-                              (user['id'], today.isoformat()))
-            days = [datetime.fromisoformat(row['seed']).date() for row in rows]
-        return {'daily': streak(days, today)}
+            return {'daily': self.completed_streak(db, user['id'], self.today())}
+
+    @staticmethod
+    def completed_streak(db, uid, today):
+        rows = db.execute("SELECT seed FROM scores WHERE user_id=? AND mode='daily' AND seed<=?",
+                          (uid, today.isoformat()))
+        days = [datetime.fromisoformat(row['seed']).date() for row in rows]
+        return streak(days, today)
+
+    def daily_set(self, db, day, original):
+        row = db.execute('SELECT session,original FROM daily_sets WHERE day=?', (day,)).fetchone()
+        if row:
+            return json.loads(row['session']), bool(row['original'])
+        session = self.rooms.fresh_session(number=day)
+        session.update(mode='daily', seed=day)
+        db.execute('INSERT INTO daily_sets(day,session,original) VALUES(?,?,?)', (day, json.dumps(session), original))
+        return session, original
 
     def quiz(self, user):
         day = self.today().isoformat()
@@ -56,13 +71,7 @@ class Daily:
             row = db.execute('SELECT day,session FROM daily_attempts WHERE user_id=?', (user['id'],)).fetchone()
             if row and row['day'] == day:
                 return self.view(json.loads(row['session']))
-            template = db.execute('SELECT session FROM daily_sets WHERE day=?', (day,)).fetchone()
-            if template:
-                session = json.loads(template['session'])
-            else:
-                session = self.rooms.fresh_session(number=day)
-                session.update(mode='daily', seed=day)
-                db.execute('INSERT INTO daily_sets VALUES(?,?)', (day, json.dumps(session)))
+            session, _ = self.daily_set(db, day, True)
             db.execute('INSERT INTO daily_attempts VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET day=excluded.day,session=excluded.session',
                        (user['id'], day, json.dumps(session)))
             return self.view(session)
@@ -75,11 +84,30 @@ class Daily:
         if date.isoformat() != day or not '2026-12-01' <= day < self.today().isoformat():
             raise APIError('Choose a day between the first daily and yesterday.')
         with self.community.db() as db:
-            row = db.execute('SELECT session FROM daily_sets WHERE day=?', (day,)).fetchone()
-        return {'day': day, 'original': bool(row), 'session': json.loads(row['session']) if row else None}
+            db.execute('BEGIN IMMEDIATE')
+            session, original = self.daily_set(db, day, False)
+            return {'day': day, 'original': original, 'session': session}
+
+    def archive_result(self, user, data):
+        expected = self.archive(data.get('day'))['session']
+        round_data = data.get('round')
+        if not isinstance(round_data, dict) or not isinstance(round_data.get('games'), dict):
+            raise APIError('Complete the Archive quiz first.')
+        for category in CATEGORIES:
+            game = round_data['games'].get(category)
+            if not isinstance(game, dict) or any(
+                game.get(field) != expected['games'][category][field] for field in ('questions', 'characterRefs')
+            ):
+                raise APIError('This result does not match that Archive quiz.')
+        self.community.recalculate({**round_data, 'mode': 'infinity'})
+        with self.community.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            unlocked = self.community.achievements.grant(db, user['id'], archive_day=expected['seed'])
+            return {'unlocked': unlocked}
 
     def action(self, user, data):
-        day = self.today().isoformat()
+        today = self.today()
+        day = today.isoformat()
         uid = user['id']
         with self.community.db() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -90,10 +118,17 @@ class Daily:
             self.apply(session, data)
             db.execute('UPDATE daily_attempts SET session=? WHERE user_id=?', (json.dumps(session), uid))
             result = self.view(session)
+            metrics = answer_achievement(session, data)
+            highest = {}
             if result['finished']:
                 breakdown = {category: sum(game['scores']) for category, game in session['games'].items()}
                 db.execute("INSERT INTO scores(user_id,mode,seed,score,breakdown,created) VALUES(?,'daily',?,?,?,?) ON CONFLICT(user_id,mode,seed) DO NOTHING",
                            (uid, day, result['score'], json.dumps(breakdown), int(time.time())))
+                highest['daily'] = self.completed_streak(db, uid, today)['best']
+                if result['score'] == 100000:
+                    metrics['perfect'] = 1
+            result['unlocked'] = self.community.achievements.grant(db, uid, add=metrics, highest=highest)
+            if result['finished']:
                 result.update(self.rewards.record_daily(db, user, day, day, result['score']))
             return result
 

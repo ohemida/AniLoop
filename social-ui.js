@@ -208,6 +208,7 @@ export function createSocial(ctx) {
     if (!sameStep) local = {frame: 0, music: 'audio'};
     applyLocal(data);
     room = data;
+    if (old?.phase !== 'complete' && data?.phase === 'complete' && data.mode === 'party') ctx.checkAchievements();
     if (ctx.getView() === 'room' && data?.category) ctx.select(data.category);
     if (ctx.getView() === 'room') {
       if (!data) {

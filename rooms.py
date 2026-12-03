@@ -2,6 +2,7 @@
 import copy,json,random,re,secrets,time
 from community import APIError
 from cosmetics import DEFAULT_LOOK
+from achievements import party_winner
 CATEGORIES=['screenshot','character','opening','ending','anidle']
 LEVELS=['Easy','Medium','Hard']
 STEPS=[(category,index) for category in CATEGORIES for index in range(1 if category=='anidle' else 3)]
@@ -148,7 +149,11 @@ class Rooms:
             elif action=='next':
                 snapshot=self.public(room,members,user)
                 if state['phase']!='playing' or not snapshot['allReady']:raise APIError('Wait until everyone has finished this question.',409)
-                if state['step']>=len(STEPS)-1:state['phase']='complete'
+                if state['step']>=len(STEPS)-1:
+                    state['phase']='complete'
+                    winner = party_winner(snapshot['players']) if room['mode'] == 'party' else None
+                    if winner:
+                        self.community.achievements.grant(db, winner, add={'partyWin': 1})
                 else:
                     state['step']+=1;category,index=STEPS[state['step']]
                     for session in [state['team'],*state['players'].values()]:

@@ -2,6 +2,7 @@
 import json
 
 from community import APIError
+from achievements import answer_achievement
 
 
 def update_streak(current, category, action, game):
@@ -45,6 +46,7 @@ class Infinity:
                 current = 0
             elif row and data is None:
                 return self.view(session, revision, current, best)
+            unlocked = []
             if data is not None:
                 if not row or data.get('seed') != session['seed'] or data.get('revision') != revision:
                     raise APIError('Infinity changed in another tab. Reload and try again.', 409)
@@ -61,11 +63,18 @@ class Infinity:
                     category = data['category']
                     current = update_streak(current, category, action, session['games'][category])
                     best = max(best, current)
+                    metrics = answer_achievement(session, data)
+                    games = session['games'].values()
+                    if all(game['done'] for game in games) and sum(sum(game['scores']) for game in games) == 100000:
+                        metrics['perfect'] = 1
+                    unlocked = self.community.achievements.grant(
+                        db, uid, add=metrics, highest={'infinity': best} if current >= 10 else {},
+                    )
                 revision += 1
             db.execute('''INSERT INTO infinity_runs VALUES(?,?,?,?,?)
                 ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision,current=excluded.current,
                     best=excluded.best,session=excluded.session''', (uid, revision, current, best, json.dumps(session)))
-            return self.view(session, revision, current, best)
+            return {**self.view(session, revision, current, best), 'unlocked': unlocked}
 
     @staticmethod
     def view(session, revision, current, best):

@@ -40,7 +40,7 @@ class InfinityTests(unittest.TestCase):
             self.correct(snapshot, 'screenshot')
         second = self.correct(first, 'opening')
         self.assertEqual(second['streak'], {'current': 2, 'best': 2})
-        self.assertEqual(self.infinity.play(self.user), second)
+        self.assertEqual(self.infinity.play(self.user)['streak'], second['streak'])
         gave_up = self.act(second, 'ending', 'giveup')
         self.assertEqual(gave_up['streak'], {'current': 0, 'best': 2})
         restarted = self.act(gave_up, None, 'restart')

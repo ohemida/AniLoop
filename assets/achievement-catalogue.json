@@ -1,0 +1,98 @@
+[
+  {
+    "id": "anidle-first",
+    "name": "First-guess Anidle",
+    "description": "Solve Anidle on your first guess.",
+    "metric": "firstGuess",
+    "target": 1,
+    "shards": 0
+  },
+  {
+    "id": "daily-7",
+    "name": "Seven Dailies",
+    "description": "Complete seven Daily quizzes in a row.",
+    "metric": "daily",
+    "target": 7,
+    "shards": 100
+  },
+  {
+    "id": "daily-30",
+    "name": "Thirty Dailies",
+    "description": "Complete 30 Daily quizzes in a row.",
+    "metric": "daily",
+    "target": 30,
+    "shards": 250
+  },
+  {
+    "id": "daily-100",
+    "name": "One Hundred Dailies",
+    "description": "Complete 100 Daily quizzes in a row.",
+    "metric": "daily",
+    "target": 100,
+    "shards": 500
+  },
+  {
+    "id": "infinity-10",
+    "name": "Infinity 10",
+    "description": "Answer 10 Infinity questions in a row correctly.",
+    "metric": "infinity",
+    "target": 10,
+    "shards": 0
+  },
+  {
+    "id": "infinity-25",
+    "name": "Infinity 25",
+    "description": "Answer 25 Infinity questions in a row correctly.",
+    "metric": "infinity",
+    "target": 25,
+    "shards": 100
+  },
+  {
+    "id": "infinity-50",
+    "name": "Infinity 50",
+    "description": "Answer 50 Infinity questions in a row correctly.",
+    "metric": "infinity",
+    "target": 50,
+    "shards": 250
+  },
+  {
+    "id": "hard-screenshots",
+    "name": "Hard to Fool",
+    "description": "Solve three Hard screenshots without clues.",
+    "metric": "hardScreenshots",
+    "target": 3,
+    "shards": 0
+  },
+  {
+    "id": "character-set",
+    "name": "Name the Whole Cast",
+    "description": "Name all four characters in one set.",
+    "metric": "characterSet",
+    "target": 1,
+    "shards": 0
+  },
+  {
+    "id": "perfect-round",
+    "name": "Perfect 100,000",
+    "description": "Finish a round with 100,000 points.",
+    "metric": "perfect",
+    "target": 1,
+    "shards": 500
+  },
+  {
+    "id": "archive-10",
+    "name": "Archive Regular",
+    "description": "Finish 10 different Archive dailies.",
+    "metric": "archive",
+    "target": 10,
+    "shards": 0
+  },
+  {
+    "id": "party-win",
+    "name": "Party Winner",
+    "description": "Finish first in a Party room with at least two players.",
+    "metric": "partyWin",
+    "target": 1,
+    "shards": 0
+  }
+]
