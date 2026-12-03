@@ -6,6 +6,7 @@ const VIEWS = new Set([
   'friends',
   'rooms',
   'room',
+  'duel',
   'rewards',
   'appearance',
   'archive',

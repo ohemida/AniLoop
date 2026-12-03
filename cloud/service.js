@@ -15,6 +15,7 @@ import {
   dailyAction,
 } from './engine.js';
 import {transaction} from './store.js';
+import {Duels} from './duels.js';
 import {fetchAniList, matchAniListIds} from './my-list.js';
 import {answerAchievement, grantAchievements, isPerfect, partyWinner, sameQuestions} from './achievements.js';
 import {CATEGORIES, createSession, totalScore, ARCHIVE_START} from '../core.js';
@@ -82,6 +83,7 @@ export class CloudService {
   constructor(repository, pack, options = {}) {
     this.repo = repository;
     this.pack = pack;
+    this.duels = new Duels(repository, pack, options.duelClock);
     this.dailySecret = options.dailySecret || '';
     this.moderateImage = options.moderateImage || null;
     this.aniListFetch = options.aniListFetch || fetch;
@@ -473,7 +475,29 @@ export class CloudService {
       return {background: backgroundView(value)};
     });
   }
+  async duelLeaderboard(actor) {
+    const rows = await this.repo.request('/rest/v1/rpc/aniloop_duel_leaderboard', {});
+    const looks = await this.looksFor(rows.map(({userId}) => userId));
+    return {scope: 'global', entries: rows.map((row, i) => ({
+      ...row, rank: i + 1, isSelf: row.userId === actor, ...DEFAULT_LOOK, ...looks.get(row.userId),
+    }))};
+  }
+  async duel(actor, data = {}) {
+    let opponent = null;
+    if (data.action === 'invite') {
+      check(typeof data.username === 'string' && data.username.trim().length <= 24, 'Enter a friend’s username.');
+      opponent = await this.repo.findProfile(data.username.trim());
+      const accepted = await this.acceptedFriends(actor);
+      check(opponent && opponent.id !== actor && accepted.includes(opponent.id), 'You can invite your accepted friends.', 404);
+    }
+    const result = await this.duels.play(actor, data, opponent);
+    if (!result.match) return result;
+    const looks = await this.looksFor(result.match.players.map(({id}) => id));
+    result.match.players = result.match.players.map((p) => ({...p, ...DEFAULT_LOOK, ...looks.get(p.id)}));
+    return result;
+  }
   async leaderboard(q, actor = null) {
+    if (q.get('mode') === 'duel') return this.duelLeaderboard(actor);
     const mode = q.get('mode') || 'infinity',
       period = q.get('period') || 'all',
       scope = q.get('scope') || 'global';
@@ -954,6 +978,8 @@ export class CloudService {
       ]);
       return {daily, infinity: {current: infinity?.value?.current || 0, best: infinity?.value?.best || 0}};
     }
+    if (route === '/api/duel') return this.duel(actor);
+    if (route === '/api/duel/action') return this.duel(actor, payload);
     if (route === '/api/my-list') return this.myList(actor, method, payload);
     if (route === '/api/achievements') {
       const account = await this.ensureAccount(actor);

@@ -8,6 +8,8 @@ The user has already applied the base `setup.sql` and `account_actions.sql` to t
 
 After those files, run `daily_streak.sql` to derive account streaks from completed Daily leaderboard results. The streak RPC is available only to the backend service role.
 
+Run `duels.sql` to install the public Duel leaderboard query and account-deletion cleanup before deploying ranked Duels.
+
 The Edge Function relies on these tables and backend RPCs. Anonymous access to private state is denied. The browser never receives a service key. Admin access is not granted by username: after an account is created and verified, an operator must deliberately insert that user's UUID into `aniloop_admins` in the SQL Editor.
 
 ## Deploy the Edge Function

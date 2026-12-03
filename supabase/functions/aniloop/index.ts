@@ -176,6 +176,7 @@ Deno.serve(async (request) => {
       '/api/daily/archive',
       '/api/streaks',
       '/api/infinity',
+      '/api/duel',
       '/api/achievements',
     ]);
     if (

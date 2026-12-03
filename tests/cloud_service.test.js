@@ -449,3 +449,27 @@ test('achievement grants are idempotent and only qualifying results pay shards',
   });
   assert.deepEqual(answer.unlocked, ['anidle-first']);
 });
+
+
+test('ranked Duel has identical questions, server timing, scoped invites, and one rating change', async () => {
+  const repo = new FakeRepo();
+  let time = 100000;
+  const api = new CloudService(repo, pack, {duelClock: () => time});
+  await assert.rejects(api.duel(users.one, {action: 'invite', username: 'Kitsune'}), /accepted friends/);
+  assert.equal((await api.duel(users.one, {action: 'quick'})).queued, true);
+  const two = (await api.duel(users.two, {action: 'quick'})).match;
+  const one = (await api.duel(users.one)).match;
+  assert.deepEqual(one.game.questions, two.game.questions);
+  assert.equal(one.deadline, time + 30000);
+  const title = pack.anime.find((entry) => entry.id === one.game.questions[0]).title;
+  const action = {action: 'answer', id: one.id, step: 0, attempt: 1, value: title, score: 100000};
+  await api.duel(users.one, action);
+  time += 30000;
+  assert.equal((await api.duel(users.two, action)).match.step, 1);
+  time += 120000;
+  const finished = (await api.duel(users.one)).match;
+  assert.equal(finished.winner, users.one);
+  assert.deepEqual(finished.ratings[users.one], {rating: 1016, delta: 16});
+  assert.deepEqual((await api.duel(users.two)).match.ratings, finished.ratings);
+  assert.equal(repo.docs.get('duel-rating:' + users.one).value.played, 1);
+});
