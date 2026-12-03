@@ -1,4 +1,3 @@
-import webpush from 'npm:web-push@4.0.0';
 import pool from '../../../data/pool.json' with {type: 'json'};
 import {CloudRepository} from '../../../cloud/store.js';
 import {CloudService} from '../../../cloud/service.js';
@@ -24,7 +23,11 @@ const vapid = {
   privateKey: Deno.env.get('ANILOOP_VAPID_PRIVATE_KEY') || '',
   subject: 'mailto:dailyaniloop@gmail.com',
 };
-async function sendReminder(subscription: Parameters<typeof webpush.generateRequestDetails>[0], body: string) {
+// web-push is loaded lazily: a failure in that package must never stop the whole API from booting.
+let webpushModule: Promise<any> | null = null;
+async function sendReminder(subscription: Record<string, unknown>, body: string) {
+  webpushModule ||= import('npm:web-push@3.6.7').then((m) => m.default || m);
+  const webpush = await webpushModule;
   const request = webpush.generateRequestDetails(subscription, JSON.stringify({body}), {vapidDetails: vapid, TTL: 3600});
   const response = await fetch(request.endpoint, {
     method: request.method,
