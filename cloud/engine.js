@@ -314,7 +314,7 @@ export function dailyAction(session, category, data, pack) {
     action = data?.action;
   check(
     Number.isInteger(data?.index) && data.index === g.index,
-    'The daily quiz changed in another tab. Reload and try again.',
+    'The quiz changed in another tab. Reload and try again.',
     409,
   );
   if (action === 'continue') {

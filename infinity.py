@@ -1,0 +1,73 @@
+"""Server-scored Infinity play and answer streaks for SQLite accounts."""
+import json
+
+from community import APIError
+
+
+def update_streak(current, category, action, game):
+    if action not in {'answer', 'skip', 'giveup'}:
+        return current
+    if action != 'answer' or len(game['answers']) <= game['index']:
+        return 0
+    answer = game['answers'][-1]
+    if category == 'character':
+        correct = all(entry.get('character') for entry in answer['entries'])
+    else:
+        correct = answer.get('correct', False)
+    return current + 1 if correct else 0
+
+
+class Infinity:
+    def __init__(self, daily):
+        self.daily = daily
+        self.community = daily.community
+        with self.community.db() as db:
+            db.execute('''CREATE TABLE IF NOT EXISTS infinity_runs(
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                revision INTEGER NOT NULL, current INTEGER NOT NULL, best INTEGER NOT NULL, session TEXT NOT NULL
+            )''')
+
+    def status(self, user):
+        with self.community.db() as db:
+            row = db.execute('SELECT current,best FROM infinity_runs WHERE user_id=?', (user['id'],)).fetchone()
+        return dict(row) if row else {'current': 0, 'best': 0}
+
+    def play(self, user, data=None):
+        uid = user['id']
+        with self.community.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT revision,current,best,session FROM infinity_runs WHERE user_id=?', (uid,)).fetchone()
+            revision, current, best = (row['revision'], row['current'], row['best']) if row else (0, 0, 0)
+            session = json.loads(row['session']) if row else self.daily.rooms.fresh_session()
+            if session['packKey'] != self.community.pack_key:
+                session = self.daily.rooms.fresh_session(number=session['number'])
+                revision += 1
+                current = 0
+            elif row and data is None:
+                return self.view(session, revision, current, best)
+            if data is not None:
+                if not row or data.get('seed') != session['seed'] or data.get('revision') != revision:
+                    raise APIError('Infinity changed in another tab. Reload and try again.', 409)
+                action = data.get('action')
+                if action in {'restart', 'next-round'}:
+                    complete = all(game['done'] for game in session['games'].values())
+                    if complete != (action == 'next-round'):
+                        raise APIError('Infinity changed in another tab. Reload and try again.', 409)
+                    session = self.daily.rooms.fresh_session(session['number'] + int(complete), session)
+                    if not complete:
+                        current = 0
+                else:
+                    self.daily.apply(session, data)
+                    category = data['category']
+                    current = update_streak(current, category, action, session['games'][category])
+                    best = max(best, current)
+                revision += 1
+            db.execute('''INSERT INTO infinity_runs VALUES(?,?,?,?,?)
+                ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision,current=excluded.current,
+                    best=excluded.best,session=excluded.session''', (uid, revision, current, best, json.dumps(session)))
+            return self.view(session, revision, current, best)
+
+    @staticmethod
+    def view(session, revision, current, best):
+        return {'session': session, 'revision': revision, 'streak': {'current': current, 'best': best}}
+

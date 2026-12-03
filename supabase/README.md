@@ -26,7 +26,7 @@ For a different frontend host, configure the exact origin in Supabase Edge Funct
 
 ## Daily quiz and profile picture safety filter
 
-The daily quiz is account-only. Its questions come from an HMAC of the date with a server secret, every answer is graded by the Edge Function, and each account has exactly one attempt per day (stored as `daily:<user id>` in `aniloop_runtime`). Guests and private tabs cannot compute or replay it. Infinity and Category loops stay client-side and free for everyone.
+The daily quiz is account-only. Its questions come from an HMAC of the date with a server secret, every answer is graded by the Edge Function, and each account has exactly one attempt per day (stored as `daily:<user id>` in `aniloop_runtime`). Guests and private tabs cannot compute or replay it. Category loops and guest Infinity stay client-side and free for everyone. Signed-in Infinity with the default pool uses the same server-side answer checks as Daily, with its own saved run and streak.
 
 Optional Edge Function secrets (Dashboard → Edge Functions → Secrets, or `supabase secrets set`):
 

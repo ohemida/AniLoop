@@ -367,7 +367,7 @@ function rememberAccount() {
 function accountView() {
   if (!currentUser)
     return `<section class="community-intro"><img class="community-logo" src="assets/mark.svg" alt="AniLoop original logo"><h1>A name for your score.</h1><p>Play as a guest, or create an account to submit completed rounds and join the community leaderboard.</p><div class="hero-actions">${button('register', 'Create account')}${button('login', 'Sign in', 'btn ghost')}</div></section>`;
-  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p></section><div class="account-customize">${appearance.accountSections()}</div><section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
+  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p><p class="profile-infinity-streak">Best Infinity streak <strong>${fmt(infinityBest())}</strong></p></section><div class="account-customize">${appearance.accountSections()}</div><section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
 }
 function scoreButton() {
   if (isLoop() || isArchive()) return '';
@@ -505,6 +505,7 @@ async function submitCommunity(form) {
       social.clear();
       friends.clear();
       cloudDaily.clear();
+      cloudInfinity.clear();
       go('account');
       toast('Account and leaderboard entries deleted.');
       return;
@@ -533,6 +534,7 @@ async function submitCommunity(form) {
     }
     const previousUser = currentUser;
     currentUser = result.user;
+    cloudInfinity.clear();
     if (cloudMode) await switchStateForUser(currentUser, previousUser);
     else if (remoteDaily()) await cloudDaily.load();
     await Promise.all([social.refresh(), refreshStreaks()]);
@@ -574,9 +576,27 @@ let starter,
   toastTimer;
 const packKey = () => pack.key || 'custom';
 const remoteDaily = () => (cloudMode || !!currentUser) && !social.active && state.mode === 'daily';
+const localInfinityStarted = () => Object.values(state.infinity?.games || {}).some(
+  (game) => game.scores?.length || game.guesses?.length || game.hints?.length,
+);
+const remoteInfinity = () =>
+  !!currentUser && accountChecked && !social.active && state.mode === 'infinity' && pack === starter && !localInfinityStarted();
+const infinityBest = () => currentUser
+  ? Math.max(streaks?.owner === currentUser.id ? streaks?.infinity?.best || 0 : 0, cloudInfinity.streak?.best || 0)
+  : state.infinityStreak?.best || 0;
+const infinityCurrent = () => remoteInfinity()
+  ? cloudInfinity.streak?.current || 0
+  : (currentUser ? state.practiceInfinityStreak : state.infinityStreak)?.current || 0;
+function recordInfinityAnswer(correct) {
+  if (state.mode !== 'infinity' || social.active || remoteInfinity()) return;
+  const key = currentUser ? 'practiceInfinityStreak' : 'infinityStreak';
+  const record = (state[key] ??= {current: 0, best: 0});
+  record.current = correct ? record.current + 1 : 0;
+  record.best = Math.max(record.best, record.current);
+}
 const isArchive = () => !social.active && state.mode === 'archive' && !!state.pastDay?.session;
 // Archive (past daily quizzes): on the live site the server picks them from the default pool.
-const ids = () => (social.active || remoteDaily() || (isArchive() && state.pastDay.session.packKey === starter.key) ? starter.anime : pack.anime);
+const ids = () => (social.active || remoteDaily() || remoteInfinity() || (isArchive() && state.pastDay.session.packKey === starter.key) ? starter.anime : pack.anime);
 const anime = (id) => catalogIndex(ids()).byId.get(id);
 const cat = (id) => CATEGORIES.find((c) => c.id === id);
 const isLoop = () => !social.active && state.mode === 'loop';
@@ -619,7 +639,7 @@ const session = () =>
         ? loopSession()
         : isArchive()
           ? state.pastDay.session
-          : state.infinity;
+          : remoteInfinity() ? cloudInfinity.session || cloudInfinity.placeholder : state.infinity;
 function toast(message) {
   const el = document.querySelector('#toast');
   el.textContent = message;
@@ -986,6 +1006,11 @@ function loopDashboard() {
     },
   ).join('')}</div></section>`;
 }
+function infinityGate() {
+  if (!cloudInfinity.loading && !cloudInfinity.error)
+    queueMicrotask(() => cloudInfinity.load().then(() => { if (remoteInfinity()) render(); }).catch(onError));
+  return `${modeToolbar()}<section class="hero hub-hero"><div class="hero-copy"><h1>${cloudInfinity.error ? 'Infinity is unavailable.' : 'Loading Infinity…'}</h1>${cloudInfinity.error ? `<p>${esc(cloudInfinity.error)}</p>${button('infinity-retry', 'Try again')}` : ''}</div></section>`;
+}
 function dailyGate() {
   if (currentUser && accountChecked && !cloudDaily.loading && !cloudDaily.error)
     queueMicrotask(() =>
@@ -1122,7 +1147,7 @@ function gameView() {
   else if (freshFinish !== key) freshFinish = null;
   lastGame = {key, done: g.done};
   const overview = g.done && freshFinish !== key;
-  return `${modeToolbar()}<div class="game-heading" data-category="${c.id}"><div><span class="mode-label">${catIcon(c.id)} ${c.name}</span><h1>${overview ? 'Your result' : c.verb}</h1><p class="subtle round-meta">${c.id === 'anidle' ? `Guess ${g.attempt} / 22` : `Question ${g.index + 1} / 3`} <span class="difficulty ${level.toLowerCase()}">${level}</span></p></div><div class="game-heading-actions">${isLoop() && !g.done ? button('loop-restart', '↻ New loop', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${state.mode === 'infinity' && !social.active && !canAdvance(session()) && hasProgress(session()) ? button('infinity-restart', '↻ Fresh round', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${button('help', '?', 'btn ghost small', 'aria-label="Show rules"')}</div></div><div class="game-layout"><section class="game-panel" data-category="${c.id}" aria-label="${esc(c.name)}">${overview ? categorySummary(g) : `${selected === 'screenshot' ? screenshotView(g) : selected === 'character' ? characterView(g) : selected === 'anidle' ? anidleView(g) : musicView(g)}${g.scores.length > g.index ? resultView(g) : ''}`}</section></div>`;
+  return `${modeToolbar()}<div class="game-heading" data-category="${c.id}"><div><span class="mode-label">${catIcon(c.id)} ${c.name}</span><h1>${overview ? 'Your result' : c.verb}</h1><p class="subtle round-meta">${c.id === 'anidle' ? `Guess ${g.attempt} / 22` : `Question ${g.index + 1} / 3`} <span class="difficulty ${level.toLowerCase()}">${level}</span>${state.mode === 'infinity' ? `<span class="infinity-streak" aria-live="polite">${currentUser && !remoteInfinity() ? 'Practice' : 'Infinity'} streak <strong>${fmt(infinityCurrent())}</strong></span>` : ''}</p></div><div class="game-heading-actions">${isLoop() && !g.done ? button('loop-restart', '↻ New loop', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${state.mode === 'infinity' && !social.active && !canAdvance(session()) && hasProgress(session()) ? button('infinity-restart', '↻ Fresh round', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${button('help', '?', 'btn ghost small', 'aria-label="Show rules"')}</div></div><div class="game-layout"><section class="game-panel" data-category="${c.id}" aria-label="${esc(c.name)}">${overview ? categorySummary(g) : `${selected === 'screenshot' ? screenshotView(g) : selected === 'character' ? characterView(g) : selected === 'anidle' ? anidleView(g) : musicView(g)}${g.scores.length > g.index ? resultView(g) : ''}`}</section></div>`;
 }
 const LOCK_ICON =
   '<svg class="hint-lock" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M5 7V5a3 3 0 0 1 6 0v2h.5A1.5 1.5 0 0 1 13 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13.5v-5A1.5 1.5 0 0 1 4.5 7H5Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"/></svg>';
@@ -1391,7 +1416,9 @@ function render() {
   app.innerHTML = shell(
     remoteDaily() && !cloudDaily.session && ['home', 'game'].includes(view)
       ? dailyGate()
-      : view === 'home'
+      : remoteInfinity() && !cloudInfinity.session && ['home', 'game'].includes(view)
+        ? infinityGate()
+        : view === 'home'
         ? dashboard()
         : view === 'game'
           ? gameView()
@@ -1611,6 +1638,7 @@ function finish(score, answer) {
     g = s.games[selected];
   answer = {...answer, hints: [...g.hints], attempt: g.attempt};
   commitRound(s, selected, score, answer);
+  recordInfinityAnswer(selected === 'character' ? answer.entries?.every((entry) => entry.character) : answer.correct);
   recordActivity(state, s);
   if (isLoop()) {
     if (g.done) {
@@ -1702,6 +1730,7 @@ async function handleAction(action) {
     social.clear();
     friends.clear();
     cloudDaily.clear();
+    cloudInfinity.clear();
     render();
     toast('Signed out.');
     return;
@@ -1813,6 +1842,11 @@ async function handleAction(action) {
     }
     return;
   }
+  if (action === 'infinity-retry') {
+    await cloudInfinity.load();
+    render();
+    return;
+  }
   if (action === 'daily-retry') {
     await setMode('daily');
     return;
@@ -1829,7 +1863,8 @@ async function handleAction(action) {
     await playArchiveDay(action.slice(13), {replay: true});
     return;
   }
-  if (remoteDaily() && cloudDaily.session && view === 'game' && cat(selected) && (await dailyAction(action))) return;
+  const serverQuiz = remoteDaily() ? cloudDaily : remoteInfinity() ? cloudInfinity : null;
+  if (serverQuiz?.session && view === 'game' && cat(selected) && (await quizAction(action, serverQuiz))) return;
   if (action.startsWith('play:')) {
     const id = action.slice(5);
     if (!cat(id)) return;
@@ -1871,8 +1906,13 @@ async function handleAction(action) {
       return;
     const key = s.key || `infinity:${s.seed}`;
     if (state.statistics?.rounds) state.statistics.rounds = state.statistics.rounds.filter((r) => r.key !== key);
-    const next = createSession('infinity', s.number, uid(), ids(), s.packKey, s);
-    state.infinity = next;
+    if (remoteInfinity()) {
+      if (!(await cloudInfinity.act(null, 'restart'))) return;
+    }
+    else {
+      recordInfinityAnswer(false);
+      state.infinity = createSession('infinity', s.number, uid(), ids(), s.packKey, s);
+    }
     persist();
     go('home');
     toast('Fresh Infinity round ready. The old one was discarded.');
@@ -1894,7 +1934,9 @@ async function handleAction(action) {
       return;
     }
     archive(session());
-    state.infinity = nextInfinity(session(), ids(), uid());
+    if (remoteInfinity()) {
+      if (!(await cloudInfinity.act(null, 'next-round'))) return;
+    } else state.infinity = nextInfinity(session(), ids(), uid());
     persist();
     go('home');
     toast(`Infinity-Round ${session().number} is ready.`);
@@ -1940,6 +1982,7 @@ async function handleAction(action) {
   }
   if (action === 'skip-anidle') {
     if (skipAnidle(session())) {
+      recordInfinityAnswer(false);
       persist();
       render();
     }
@@ -2131,8 +2174,8 @@ async function submit(form) {
     await social.answer(form);
     return;
   }
-  if (remoteDaily() && ['anime', 'characters', 'anidle'].includes(type)) {
-    await dailyAnswer(type, data);
+  if ((remoteDaily() || remoteInfinity()) && ['anime', 'characters', 'anidle'].includes(type)) {
+    await quizAnswer(type, data, remoteDaily() ? cloudDaily : cloudInfinity);
     return;
   }
   if (type === 'editor') {
@@ -2200,7 +2243,7 @@ async function submit(form) {
     recordActivity(state, s);
     g.guesses.push({id: guess.id, attempt: g.attempt});
     if (sameSeries(guess, anime(g.questions[0]))) {
-      finish(roundScore('anidle', {correct: true, attempt: g.attempt}), {value: guess.title});
+      finish(roundScore('anidle', {correct: true, attempt: g.attempt}), {value: guess.title, correct: true});
       return;
     }
     if (g.attempt >= 22) {
@@ -2208,6 +2251,7 @@ async function submit(form) {
       return;
     }
     g.attempt++;
+    recordInfinityAnswer(false);
     persist();
     render();
     document.querySelector('#answer')?.focus();
@@ -2225,18 +2269,18 @@ async function setMode(mode) {
   }
   go('home');
 }
-function afterDailyStep() {
+function afterQuizStep() {
   const s = session();
   recordActivity(state, s);
   if (s.games[selected]?.done) captureRound(state, s, pack.name);
   persist();
   render();
 }
-async function dailyAction(action) {
+async function quizAction(action, quiz) {
   if (action.startsWith('hint:')) {
     const n = Number(action.split(':')[1]),
       answer = app.querySelector('#answer')?.value || '';
-    if (!(await cloudDaily.act(selected, 'hint', {number: n}))) return true;
+    if (!(await quiz.act(selected, 'hint', {number: n}))) return true;
     const g = session().games[selected];
     if (selected === 'screenshot' && n < 3) g.activeFrame = n;
     if (selected === 'opening' || selected === 'ending') g.musicMode = 'video';
@@ -2249,30 +2293,30 @@ async function dailyAction(action) {
     return true;
   }
   if (action === 'giveup') {
-    if (await cloudDaily.act(selected, 'giveup')) afterDailyStep();
+    if (await quiz.act(selected, 'giveup')) afterQuizStep();
     return true;
   }
   if (action === 'skip-anidle') {
-    if (await cloudDaily.act(selected, 'skip')) render();
+    if (await quiz.act(selected, 'skip')) render();
     return true;
   }
   if (action === 'continue') {
-    if (await cloudDaily.act(selected, 'continue')) render();
+    if (await quiz.act(selected, 'continue')) render();
     return true;
   }
   return false;
 }
-async function dailyAnswer(type, data) {
+async function quizAnswer(type, data, quiz) {
   if (type === 'characters') {
     if (
-      await cloudDaily.act(selected, 'answer', {
+      await quiz.act(selected, 'answer', {
         entries: Array.from({length: 4}, (_, i) => ({
           characterValue: String(data.get('character-' + i) || '').trim(),
           animeValue: String(data.get('anime-' + i) || '').trim(),
         })),
       })
     )
-      afterDailyStep();
+      afterQuizStep();
     return;
   }
   const value = String(data.get('answer') || '').trim();
@@ -2282,7 +2326,7 @@ async function dailyAnswer(type, data) {
     );
     return;
   }
-  if (await cloudDaily.act(selected, 'answer', {value})) afterDailyStep();
+  if (await quiz.act(selected, 'answer', {value})) afterQuizStep();
   if (type === 'anidle') document.querySelector('#answer')?.focus();
 }
 // A deploy or a short outage must not sign anyone out: keep the stored session and retry.
@@ -2735,6 +2779,7 @@ const statistics = createStatistics({
   state: () => state,
   session: () => session(),
   dailyStreak,
+  infinityBest,
   render,
   play: (mode) => {
     setMode(mode).catch(onError);
@@ -2798,6 +2843,11 @@ const cloudDaily = createCloudDaily({
     social.setRewards(value);
   },
 });
+const cloudInfinity = createCloudDaily({
+  api: communityAPI,
+  user: () => currentUser,
+  playable: (s) => sessionAnimeKnown(s, starter.anime),
+}, 'infinity');
 init();
 if (recoveryReturn) authDialog('reset');
 else if (recoveryError) {

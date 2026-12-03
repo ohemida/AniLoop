@@ -397,3 +397,26 @@ test('streak status uses the authenticated account and server day', async () => 
   assert.equal(response.daily.atRisk, true);
   await assert.rejects(api.handle(null, {}, 'GET', '/api/streaks', null, ''), /Sign in/);
 });
+
+
+test('server-scored Infinity streak survives reload and resets on a wrong answer', async () => {
+  const repo = new FakeRepo();
+  const api = new CloudService(repo, pack);
+  const act = (snapshot, category, action, extra = {}) => api.infinity(users.one, {
+    seed: snapshot.session.seed, revision: snapshot.revision, category,
+    index: snapshot.session.games[category]?.index, action, ...extra,
+  });
+  const first = await api.infinity(users.one);
+  const hit = async (snapshot, category) => {
+    const target = pack.anime.find((entry) => entry.id === snapshot.session.games[category].questions[0]);
+    return act(snapshot, category, 'answer', {value: target.title});
+  };
+  const answered = await hit(first, 'screenshot');
+  await assert.rejects(hit(first, 'screenshot'), /another tab/);
+  const full = await hit(answered, 'opening');
+  assert.deepEqual(full.streak, {current: 2, best: 2});
+  assert.deepEqual((await api.infinity(users.one)).streak, full.streak);
+  assert.deepEqual((await api.infinity(users.two)).streak, {current: 0, best: 0});
+  assert.deepEqual((await act(full, 'ending', 'giveup')).streak, {current: 0, best: 2});
+  assert.equal(repo.scores.length, 0, 'a streak alone does not publish an Infinity score');
+});

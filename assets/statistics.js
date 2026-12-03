@@ -228,6 +228,7 @@ export function createStatistics(ctx) {
         note: stats.currentStreak ? 'Keep it going with a round today' : 'Play today to start a streak',
       },
       {label: 'Best solo play streak', value: fmt(stats.bestStreak), note: 'Consecutive recorded play days'},
+      {label: 'Best Infinity streak', value: fmt(ctx.infinityBest()), note: 'Correct Infinity answers in a row'},
       ...(daily ? [
         {
           label: 'Current Daily streak',

@@ -217,6 +217,49 @@ export class CloudService {
       throw error;
     }
   }
+  async infinity(actor, data = null) {
+    return transaction(this.repo, actor, async (tx) => {
+      const key = 'infinity:' + actor;
+      const saved = await tx.get(key);
+      const record = saved ? {...saved} : {current: 0, best: 0, revision: 0};
+      const makeSession = (number, old) =>
+        createSession('infinity', number, crypto.randomUUID(), this.pack.anime, this.pack.key, old);
+      if (!this.playableSession(record.session) || record.session.packKey !== this.pack.key) {
+        record.session = makeSession(record.session?.number || 1);
+        record.current = 0;
+        record.revision++;
+      }
+      if (data) {
+        check(
+          saved && data.seed === record.session.seed && data.revision === record.revision,
+          'Infinity changed in another tab. Reload and try again.',
+          409,
+        );
+        const {action, category} = data;
+        if (['next-round', 'restart'].includes(action)) {
+          const finished = CATEGORIES.every(({id}) => record.session.games[id].done);
+          check(finished === (action === 'next-round'), 'Infinity changed in another tab. Reload and try again.', 409);
+          record.session = makeSession(record.session.number + Number(finished), record.session);
+          if (!finished) record.current = 0;
+        } else {
+          dailyAction(record.session, category, data, this.pack);
+          if (['answer', 'skip', 'giveup'].includes(action)) {
+            const game = record.session.games[category];
+            const answer = game.answers[game.index];
+            const correct = action === 'answer' && (category === 'character'
+              ? answer?.entries.every((entry) => entry.character)
+              : answer?.correct);
+            record.current = correct ? record.current + 1 : 0;
+            record.best = Math.max(record.best, record.current);
+          }
+        }
+        record.revision++;
+      }
+      if (!saved || data || saved.session?.seed !== record.session.seed) await tx.put(key, record, actor);
+      const {session, revision, current, best} = record;
+      return {session, revision, streak: {current, best}};
+    });
+  }
   // Public look of other players: equipped frame, and the picture only if approved.
   async looksFor(ids) {
     if (typeof this.repo.looks === 'function') {
@@ -863,7 +906,15 @@ export class CloudService {
       const a = await this.ensureAccount(actor);
       return {pictureUrl: pictureUrl(a), pictureStatus: pictureStatus(a)};
     }
-    if (route === '/api/streaks') return {daily: await this.repo.dailyStreak(actor, today())};
+    if (route === '/api/streaks') {
+      const [daily, infinity] = await Promise.all([
+        this.repo.dailyStreak(actor, today()),
+        this.repo.getRuntime('infinity:' + actor),
+      ]);
+      return {daily, infinity: {current: infinity?.value?.current || 0, best: infinity?.value?.best || 0}};
+    }
+    if (route === '/api/infinity') return this.infinity(actor);
+    if (route === '/api/infinity/action') return this.infinity(actor, payload);
     if (route === '/api/daily') return this.daily(actor);
     if (route === '/api/daily/action') return this.dailyAct(actor, payload);
     if (route === '/api/scores') return this.submit(actor, payload.round);

@@ -10759,6 +10759,13 @@ dialog.scene-dialog .dialog-head {
   margin: 0;
 }
 
+.infinity-streak {
+  color: var(--accent-soft);
+  margin-inline-start: 10px;
+}
+.profile-infinity-streak {
+  margin-block-start: 12px;
+}
 .header-daily-streak {
   display: inline-flex;
   align-items: center;

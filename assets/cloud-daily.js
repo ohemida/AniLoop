@@ -4,10 +4,10 @@
 // neither preview the daily nor restart it after seeing the answers.
 import {CATEGORIES} from '../core.js';
 
-function emptySession() {
+function emptySession(mode) {
   return {
     version: 2,
-    mode: 'daily',
+    mode,
     number: '',
     seed: '',
     packKey: '',
@@ -32,15 +32,16 @@ function emptySession() {
   };
 }
 
-export function createCloudDaily(ctx) {
+export function createCloudDaily(ctx, mode = 'daily') {
   let data = null,
     loading = null,
     error = '',
     busy = false;
-  const placeholder = emptySession();
+  const endpoint = '/api/' + mode,
+    placeholder = emptySession(mode);
   // Keep purely visual choices (selected screenshot, audio/video tab) across server refreshes.
   function merge(next) {
-    if (data?.session && next?.session && data.day === next.day)
+    if (data?.session && next?.session && data.session.seed === next.session.seed)
       for (const c of CATEGORIES) {
         const before = data.session.games[c.id],
           after = next.session.games[c.id];
@@ -61,19 +62,21 @@ export function createCloudDaily(ctx) {
     const owner = ctx.user().id;
     loading = (async () => {
       try {
-        const next = await ctx.api('/api/daily');
+        const next = await ctx.api(endpoint);
         // A server still on an older anime library would send anime this page doesn't know; never render that.
         if (next?.session && ctx.playable && !ctx.playable(next.session))
           throw new Error(
-            'Today’s daily quiz is being updated to the new anime library. Please try again in a few minutes.',
+            'The quiz is being updated to the new anime library. Please try again in a few minutes.',
           );
         if (ctx.user()?.id === owner) {
           merge(next);
           error = '';
         }
       } catch (cause) {
-        data = null;
-        error = cause.message || 'The daily quiz could not be loaded.';
+        if (ctx.user()?.id === owner) {
+          data = null;
+          error = cause.message || 'The quiz could not be loaded.';
+        }
       } finally {
         loading = null;
       }
@@ -85,9 +88,17 @@ export function createCloudDaily(ctx) {
     if (busy || !data?.session) return null;
     busy = true;
     try {
-      const g = data.session.games[category];
+      const index = data.session.games[category]?.index;
       const owner = ctx.user()?.id;
-      const next = await ctx.api('/api/daily/action', {day: data.day, category, index: g.index, action, ...extra});
+      const next = await ctx.api(endpoint + '/action', {
+        day: data.day,
+        seed: data.session.seed,
+        revision: data.revision,
+        category,
+        index,
+        action,
+        ...extra,
+      });
       if (ctx.user()?.id !== owner) return null;
       merge(next);
       if (next.rewards) ctx.setRewards?.(next.rewards);
@@ -114,6 +125,9 @@ export function createCloudDaily(ctx) {
     },
     get day() {
       return data?.day || null;
+    },
+    get streak() {
+      return data?.streak || null;
     },
     get finished() {
       return !!data?.finished;

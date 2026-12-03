@@ -175,6 +175,7 @@ Deno.serve(async (request) => {
       '/api/daily',
       '/api/daily/archive',
       '/api/streaks',
+      '/api/infinity',
     ]);
     if (
       route === '/api/account/save' || route === '/api/account/picture' || route === '/api/appearance/background'

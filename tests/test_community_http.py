@@ -21,6 +21,8 @@ class AccountHTTPTests(unittest.TestCase):
         from rewards import Rewards
         from daily import Daily
         cls.server.daily=Daily(cls.server.community,Rooms(cls.server.community),Rewards(cls.server.community))
+        from infinity import Infinity
+        cls.server.infinity=Infinity(cls.server.daily)
         cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start();cls.url=f'http://127.0.0.1:{cls.server.server_port}'
     @classmethod
     def tearDownClass(cls):cls.server.shutdown();cls.server.server_close();cls.thread.join();cls.temp.cleanup()
