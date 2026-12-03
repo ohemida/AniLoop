@@ -20,6 +20,15 @@ class CommunityTests(unittest.TestCase):
     def tearDown(self):self.temp.cleanup()
     def register(self,name='Player_One'):
         return self.service.auth({'username':name,'password':'correct horse battery staple'},True,'test')
+    def test_title_matching_accepts_english_romaji_and_native_titles(self):
+        anime = {
+            'title': 'Ōkami to Kōshinryō', 'englishTitle': 'Spice and Wolf',
+            'romajiTitle': 'Ookami to Koushinryou', 'japaneseTitle': '狼と香辛料', 'aliases': [],
+        }
+        for key in ('englishTitle', 'romajiTitle', 'japaneseTitle'):
+            with self.subTest(key=key):
+                self.assertTrue(self.service.title_match(anime[key], anime))
+        self.assertFalse(self.service.title_match('Wolf', anime))
     def test_passwords_hashed_and_sessions_revoked(self):
         user,token=self.register()
         with self.service.db() as db:

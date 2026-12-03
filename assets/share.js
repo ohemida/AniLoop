@@ -1,4 +1,5 @@
 import {ARCHIVE_START, CATEGORIES, totalScore} from '../core.js';
+import {localize, t} from './i18n.js';
 import {FRAMES} from './avatar.js';
 import {titleText} from './cosmetics.js';
 
@@ -37,25 +38,25 @@ function numberOfDay(day) {
 export function shareResult(session, {day, streak, practice = false, number = (value) => String(value)} = {}) {
   const dailyNumber = numberOfDay(day);
   const title = session.mode === 'daily'
-    ? 'AniLoop Daily' + (practice ? ' practice' : '') + (dailyNumber ? ' #' + dailyNumber : '')
-    : session.mode === 'archive' ? 'AniLoop Archive · ' + (day || session.number)
-      : session.mode === 'loop' ? 'AniLoop Category loop · Round ' + session.number
-        : 'AniLoop Infinity · Round ' + session.number;
+    ? (dailyNumber && !practice ? t('share.daily', {day: number(dailyNumber)}) : 'AniLoop · ' + t(practice ? 'daily.practice' : 'daily'))
+    : session.mode === 'archive' ? t('share.archive', {day: day || number(session.number)})
+      : session.mode === 'loop' ? 'AniLoop · ' + t('loop') + ' #' + number(session.number)
+        : t('share.infinity', {round: number(session.number)});
   const categories = session.mode === 'loop' ? CATEGORIES.filter(({id}) => id === session.category) : CATEGORIES;
   const rows = categories.flatMap(({id, name}) => {
     const game = session.games[id];
     if (!game?.scores.length) return [];
-    return [{name, blocks: game.scores.map((value, i) => block(id, game, value, i)),
+    return [{name: localize(name), blocks: game.scores.map((value, i) => block(id, game, value, i)),
       guesses: id === 'anidle' ? game.guesses?.length || 0 : null}];
   });
   const points = number(session.mode === 'loop'
     ? session.games[session.category].scores.reduce((sum, score) => sum + score, 0)
     : totalScore(session));
   const maximum = number(categories.reduce((sum, {max}) => sum + max, 0));
-  const notes = [points + '/' + maximum + ' points'];
-  if (session.mode === 'daily' && !practice && Number.isSafeInteger(streak)) notes.push('🔥 Daily streak ' + streak);
+  const notes = [t('share.points', {count: points + '/' + maximum})];
+  if (session.mode === 'daily' && !practice && Number.isSafeInteger(streak)) notes.push(t('share.streak', {count: number(streak)}));
   const text = [title, ...rows.map(({name, blocks, guesses}) =>
-    name + ' ' + blocks.map((value) => GLYPHS[value]).join('') + (guesses === null ? '' : ' ' + guesses + '/22 guesses')),
+    name + ' ' + blocks.map((value) => GLYPHS[value]).join('') + (guesses === null ? '' : ' ' + t('share.guesses', {count: number(guesses)}))),
     notes.join(' · ')].join('\n');
   return {title, rows, points: notes[0], streak: notes[1], text, url: URL, copy: text + '\n' + URL};
 }
@@ -134,7 +135,7 @@ export async function renderShareImage(result, look = {}, username = 'AniLoop gu
     if (row.guesses !== null) {
       ctx.fillStyle = '#c9bad2';
       ctx.font = '19px sans-serif';
-      ctx.fillText(row.guesses + '/22 guesses', 454, y + 25);
+      ctx.fillText(t('share.guesses', {count: row.guesses}), 454, y + 25);
     }
   }
   ctx.fillStyle = '#f5f0f8';

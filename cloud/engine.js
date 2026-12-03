@@ -1,5 +1,5 @@
 // Trusted game rules shared by the Edge Function and isolated Node tests.
-import {CATEGORIES, createSession, totalScore, roundScore, sameSeries} from '../core.js';
+import {CATEGORIES, createSession, totalScore, roundScore, sameSeries, animeTitles} from '../core.js';
 export class GameError extends Error {
   constructor(message, status = 400) {
     super(message);
@@ -19,7 +19,7 @@ export const normalize = (v) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '');
 export const matches = (value, options) => !!normalize(value) && options.some((v) => normalize(v) === normalize(value));
-export const titleMatches = (value, a) => matches(value, [a.title, ...(a.aliases || [])]);
+export const titleMatches = (value, a) => matches(value, animeTitles(a));
 // Cosmetic catalogue (ids and prices are authoritative here; the client mirrors
 // names in assets/appearance.js and assets/cosmetics.js). Cosmetics never affect scoring.
 const item =

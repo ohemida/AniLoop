@@ -1,3 +1,4 @@
+import {t, localize} from './i18n.js';
 let installation = null;
 export function installServiceWorker() {
   if (!('serviceWorker' in navigator) || !window.isSecureContext) return Promise.resolve(null);
@@ -99,10 +100,10 @@ export function createReminderSettings(ctx) {
     const supported = browserSupported();
     const status = message || (!supported ? 'This browser does not support background reminders.' :
       !publicKey ? 'Reminders are unavailable on this server.' : '');
-    return `<section class="panel account-settings"><h2>Daily reminder</h2><p class="subtle">Get one notification per Daily on this device, even when AniLoop is closed.</p>${ctx.button(
+    return `<section class="panel account-settings"><h2>${t('reminder')}</h2><p class="subtle">${t('reminder.description')}</p>${ctx.button(
       'daily-reminder', enabled ? 'Daily reminder on' : 'Daily reminder off', 'btn secondary small',
       'role="switch" aria-label="Daily reminder" aria-checked="' + enabled + '"' + (!supported || !publicKey || busy ? ' disabled' : ''),
-    )}<p class="subtle" role="status">${ctx.esc(status)}</p></section>`;
+    )}<p class="subtle" role="status">${ctx.esc(localize(status))}</p></section>`;
   }
   return {refresh, clear, toggle, view};
 }

@@ -1,3 +1,4 @@
+import {t, localize} from './i18n.js';
 import {avatarMarkup} from './avatar.js';
 import {bannerClass, nameMarkup} from './cosmetics.js';
 
@@ -102,17 +103,17 @@ export function createDuelUI(ctx) {
   function view() {
     const status = error ? `<p class="media-error" role="alert">${esc(error)}</p>` : '';
     if (!ctx.user())
-      return `<section class="community-intro"><h1>Ranked Duels</h1><p>Sign in to challenge a friend or find a match.</p>${button('login', 'Sign in')}</section>`;
+      return `<section class="community-intro"><h1>${t('duels.ranked')}</h1><p>${t('duels.signin')}</p>${button('login', 'Sign in')}</section>`;
     if (!match) {
-      return `<section class="community-intro"><h1>Ranked Duels</h1><p>Two players, five shared questions, 30 seconds per question. Highest score wins and both players’ ratings update.</p>${button('duel:leaderboard', 'Duel leaderboard', 'btn ghost small')}</section>${status}<div class="room-create-grid"><article class="room-mode-card"><h2>Challenge a friend</h2><form data-duel-form><div class="field"><label for="duel-friend">Friend’s AniLoop username</label><input id="duel-friend" name="username" required maxlength="24" autocomplete="off"></div><button class="btn" type="submit"${queued ? ' disabled' : ''}>Send invitation</button></form></article><article class="room-mode-card"><h2>Quick match</h2>${queued ? '<p role="status">Waiting for another player…</p>' + button('duel:leave-queue', 'Leave queue', 'btn secondary') : button('duel:quick', 'Find a match')}</article></div>`;
+      return `<section class="community-intro"><h1>${t('duels.ranked')}</h1><p>${t('duels.intro')}</p>${button('duel:leaderboard', 'Duel leaderboard', 'btn ghost small')}</section>${status}<div class="room-create-grid"><article class="room-mode-card"><h2>${t('duels.invite')}</h2><form data-duel-form><div class="field"><label for="duel-friend">${t('duels.username')}</label><input id="duel-friend" name="username" required maxlength="24" autocomplete="off"></div><button class="btn" type="submit"${queued ? ' disabled' : ''}>${t('duels.send')}</button></form></article><article class="room-mode-card"><h2>${t('duels.quick')}</h2>${queued ? `<p role="status">${t('duels.wait')}</p>` + button('duel:leave-queue', 'Leave queue', 'btn secondary') : button('duel:quick', 'Find a match')}</article></div>`;
     }
     const opponent = match.players.find(({id}) => id !== ctx.user().id);
     if (match.phase === 'invite')
-      return `<section class="community-intro"><h1>${match.invited ? 'Duel invitation' : 'Invitation sent'}</h1><p>${match.invited ? `${esc(opponent.username)} challenged you to a ranked Duel.` : `Waiting for ${esc(opponent.username)} to accept.`}</p><div class="hero-actions">${match.invited ? button('duel:accept', 'Accept Duel') : ''}${button('duel:cancel', match.invited ? 'Decline' : 'Cancel invitation', 'btn secondary')}</div></section>${status}`;
+      return `<section class="community-intro"><h1>${match.invited ? t('duels.invitation') : t('duels.invite.sent')}</h1><p>${match.invited ? t('duels.invitee', {username: esc(opponent.username)}) : t('duels.inviter', {username: esc(opponent.username)})}</p><div class="hero-actions">${match.invited ? button('duel:accept', 'Accept Duel') : ''}${button('duel:cancel', match.invited ? 'Decline' : 'Cancel invitation', 'btn secondary')}</div></section>${status}`;
     if (match.phase === 'complete')
-      return `<section class="community-intro"><h1>${match.winner === null ? 'Draw' : match.winner === ctx.user().id ? 'You won the Duel' : esc(opponent.username) + ' won the Duel'}</h1><div class="hero-actions">${button('duel:close', 'Back to Duels')}${button('duel:leaderboard', 'Duel leaderboard', 'btn ghost')}</div></section>${status}${roster()}`;
+      return `<section class="community-intro"><h1>${match.winner === null ? t('duels.draw') : match.winner === ctx.user().id ? t('duels.win') : t('duels.other.win', {username: esc(opponent.username)})}</h1><div class="hero-actions">${button('duel:close', 'Back to Duels')}${button('duel:leaderboard', 'Duel leaderboard', 'btn ghost')}</div></section>${status}${roster()}`;
     const playable = ctx.playable(match.game, match.category);
-    return `<div class="game-heading"><div><span class="mode-label">Question ${match.step + 1} / 5</span><h1>${ctx.category(match.category).name}</h1></div><span id="duel-timer" role="timer" class="duel-timer" aria-label="Time remaining">${displayClock()} s</span></div>${status}${roster()}<section class="game-panel" aria-label="Duel question">${playable ? ctx.question(match.game, match.category) : '<p class="media-error">This question needs the latest anime library.</p>'}${match.game.done ? '<p class="subtle" role="status">Answer recorded. Waiting for the next question.</p>' : ''}</section>`;
+    return `<div class="game-heading"><div><span class="mode-label">${t('game.question', {current: match.step + 1, total: 5})}</span><h1>${localize(ctx.category(match.category).name)}</h1></div><span id="duel-timer" role="timer" class="duel-timer" aria-label="${t('game.time.left')}">${displayClock()} s</span></div>${status}${roster()}<section class="game-panel" aria-label="Duel question">${playable ? ctx.question(match.game, match.category) : `<p class="media-error">${t('game.needs.library')}</p>`}${match.game.done ? `<p class="subtle" role="status">${t('stage.wait')}</p>` : ''}</section>`;
   }
 
   async function action(name) {

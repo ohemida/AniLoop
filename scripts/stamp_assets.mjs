@@ -15,7 +15,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PAGES = ['index.html', 'admin.html'];
 const ROOT_MODULES = ['app.js', 'core.js', 'catalog.js', 'storage.js', 'social-ui.js'];
 
-const hash = (text) => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex').slice(0, 10);
+const normalizeNewlines = (text) => text.replace(/\r\n/g, '\n');
+const hash = (text) => createHash('sha256').update(normalizeNewlines(text)).digest('hex').slice(0, 10);
 
 async function assetHashes(directory = root) {
   const assets = (await readdir(path.join(directory, 'assets')))
@@ -65,10 +66,12 @@ export async function shellManifest(directory = root, hashes = null) {
     .filter((file) => file.endsWith('.woff2')).sort().map((file) => 'assets/fonts/' + file);
   const fixed = [...offlineFiles, ...fonts];
   const html = (await stampedPages(directory, hashes))['index.html'].stamped;
-  const digest = createHash('sha256').update(html).update(JSON.stringify(hashes));
-  for (const file of fixed)
-    if (file !== 'index.html') digest.update(await readFile(path.join(directory, file)));
-  digest.update(await readFile(path.join(directory, 'sw.js')));
+  const digest = createHash('sha256').update(normalizeNewlines(html)).update(JSON.stringify(hashes));
+  for (const file of [...fixed.filter((name) => name !== 'index.html'), 'sw.js']) {
+    const text = /\.(webmanifest|svg|json|js)$/.test(file);
+    const data = await readFile(path.join(directory, file), text ? 'utf8' : undefined);
+    digest.update(text ? normalizeNewlines(data) : data);
+  }
   return {
     version: digest.digest('hex').slice(0, 16),
     files: [...fixed, ...Object.entries(hashes)

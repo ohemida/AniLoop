@@ -263,7 +263,7 @@ function assemble(media, themeMap, stillMap) {
     .map((c) => c.id);
   const charIndex = new Map(characterRank.map((id, i) => [id, i]));
   const anime = media.map((m, rank) => {
-    const titles = [m.title.romaji, m.title.english, ...(m.synonyms || [])].filter(Boolean);
+    const titles = [m.title.romaji, m.title.english, m.title.native, ...(m.synonyms || [])].filter(Boolean);
     const tags = (m.tags || []).filter((t) => !t.isMediaSpoiler && !t.isGeneralSpoiler && t.rank >= 50);
     const characters = (m.characters?.edges || [])
       .filter(

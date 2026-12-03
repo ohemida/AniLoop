@@ -1,3 +1,4 @@
+import {t} from './i18n.js';
 // AniLoop only uses strictly necessary browser storage (game saves, settings,
 // sign-in). Under §165(3) TKG 2021 / Art. 5(3) ePrivacy Directive that storage
 // needs no consent, so this is an informational, non-blocking notice instead of
@@ -44,7 +45,7 @@ export function privacyGate({force = false} = {}) {
   root.className = 'privacy-notice';
   root.setAttribute('role', 'region');
   root.setAttribute('aria-label', 'Privacy notice');
-  root.innerHTML = `<p><strong>No tracking, no ads.</strong> Only essential storage (saves, settings, sign-in). Media hosts see your IP address. Some anime content is mature.</p><div class="privacy-notice-actions"><a href="#privacy" data-notice-link>Privacy</a><a href="#cookies" data-notice-link>Storage</a><button type="button" class="btn small" data-notice-ok>Got it</button></div>`;
+  root.innerHTML = `<p><strong>${t('privacy.banner.heading')}</strong> ${t('privacy.banner.body')}</p><div class="privacy-notice-actions"><a href="#privacy" data-notice-link>${t('privacy.link')}</a><a href="#cookies" data-notice-link>${t('storage.link')}</a><button type="button" class="btn small" data-notice-ok>${t('privacy.got')}</button></div>`;
   root.addEventListener('click', (event) => {
     if (event.target.closest('[data-notice-ok]')) dismiss(root);
   });

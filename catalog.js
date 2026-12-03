@@ -1,4 +1,4 @@
-import {poolCounts, eligible} from './core.js';
+import {poolCounts, eligible, animeTitles} from './core.js';
 const indexes = new WeakMap();
 const lower = (value) => String(value ?? '').toLocaleLowerCase('en');
 export function catalogIndex(entries) {
@@ -13,7 +13,7 @@ export function catalogIndex(entries) {
           : [
               {
                 title: a.englishTitle || a.alternativeTitle || a.title,
-                aliases: [a.title, ...(a.aliases || [])],
+                aliases: animeTitles(a),
                 subtitle: a.japaneseTitle || a.title,
               },
             ],

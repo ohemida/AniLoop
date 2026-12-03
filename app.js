@@ -5,6 +5,8 @@ import {createChallengeUI} from './assets/challenge-ui.js';
 import {challengeMode, packs} from './assets/themed-packs.js';
 import {createReminderSettings, installServiceWorker} from './assets/reminders.js';
 import {renderShareImage, shareResult} from './assets/share.js';
+import {getLanguage, initLanguage, languageOptions, localize, saveLanguage, t} from './assets/i18n.js';
+import {attachShortcuts} from './assets/shortcuts.js';
 import achievementCatalogue from './assets/achievement-catalogue.json' with {type: 'json'};
 import {createCloudRuntime} from './assets/cloud-runtime.js';
 import {readRoute, routeHash} from './assets/navigation.js';
@@ -33,6 +35,7 @@ import {
   continueCategory,
   roundScore,
   matches,
+  animeTitles,
   compareAnime,
   skipAnidle,
   clueTarget,
@@ -48,6 +51,7 @@ import {
 import {readState, writeState, setStateScope, loadPack, savePack, validatePack} from './storage.js';
 const authReturn = cleanAuthReturn(location.href);
 if (authReturn.changed) history.replaceState(history.state, '', authReturn.url);
+initLanguage();
 await privacyGate();
 const cloudMode = runtimeConfig.mode === 'supabase';
 const cloud = cloudMode ? createCloudRuntime(runtimeConfig) : null;
@@ -80,9 +84,9 @@ const CATEGORY_ICONS = {
 /** Inline SVG icon for a category, coloured by the surrounding element. */
 const catIcon = (id) =>
   `<svg class="cat-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CATEGORY_ICONS[id] || ''}</svg>`;
-const fmt = (n) => Number(n).toLocaleString('en-US');
+const fmt = (n) => Number(n).toLocaleString(getLanguage());
 const button = (action, label, cls = 'btn', extra = '') =>
-  `<button type="button" class="${cls}" data-action="${action}" ${extra}>${label}</button>`;
+  `<button type="button" class="${cls}" data-action="${action}" ${extra.replace(/(aria-label|title)="([^"]+)"/g, (_, attr, value) => attr + '="' + localize(value) + '"')}>${localize(label)}</button>`;
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 let hintJobs = [];
 function hintResource(source, kind, window) {
@@ -311,8 +315,8 @@ async function refreshAchievements(notify = false) {
 }
 function achievementsView() {
   const unlocked = achievementAccount === currentUser?.id ? unlockedAchievements : {};
-  return `<section class="panel achievements" aria-label="Achievements"><h2>Achievements</h2>${currentUser ? '' : '<p class="subtle">Sign in to unlock achievements.</p>'}<ul>${achievementCatalogue
-    .map((item) => `<li class="${unlocked[item.id] ? 'unlocked' : 'locked'}"><div><strong>${esc(item.name)}</strong><span>${unlocked[item.id] ? 'Unlocked' : 'Locked'}</span></div><p>${esc(item.description)}</p>${item.shards ? `<small>◇ ${fmt(item.shards)} Loop Shards</small>` : ''}</li>`)
+  return `<section class="panel achievements" aria-label="Achievements"><h2>${t("achievements")}</h2>${currentUser ? '' : `<p class="subtle">${t('achievements.signin')}</p>`}<ul>${achievementCatalogue
+    .map((item) => `<li class="${unlocked[item.id] ? 'unlocked' : 'locked'}"><div><strong>${esc(item.name)}</strong><span>${t(unlocked[item.id] ? 'achievements.unlocked' : 'achievements.locked')}</span></div><p>${esc(item.description)}</p>${item.shards ? `<small>◇ ${fmt(item.shards)} Loop Shards</small>` : ''}</li>`)
     .join('')}</ul></section>`;
 }
 const MIN_MY_LIST = 20;
@@ -344,21 +348,21 @@ function canUseMyList(mode) {
 function myListSettings() {
   const count = myList.owner === currentUser?.id ? myList.entries.length : 0;
   const message = myListNote || (count ? `${count} matched anime.${count < MIN_MY_LIST ? ' You need at least ' + MIN_MY_LIST + ' to play.' : ''}` : '');
-  return `<section class="panel account-settings" id="my-list-settings"><h2>My List</h2><p class="subtle">Import the anime you’re watching or have completed from a public AniList account. At least ${MIN_MY_LIST} matches are required for practice.</p><form class="account-form" data-my-list-form><div class="field"><label for="anilist-username">Public AniList username</label><input id="anilist-username" name="username" required maxlength="50" autocomplete="off"></div><div class="hero-actions"><button type="submit" class="btn secondary small"${changingMyList ? ' disabled' : ''}>Import list</button>${count ? button('my-list-clear', 'Remove list', 'btn ghost small', changingMyList ? 'disabled' : '') : ''}</div></form>${myListError ? `<p class="account-error" role="alert">${esc(myListError)}</p>` : ''}<p class="subtle" role="status">${esc(message)}</p></section>`;
+  return `<section class="panel account-settings" id="my-list-settings"><h2>${t("mylist")}</h2><p class="subtle">${t("mylist.description", {count: MIN_MY_LIST})}</p><form class="account-form" data-my-list-form><div class="field"><label for="anilist-username">${t("mylist.username")}</label><input id="anilist-username" name="username" required maxlength="50" autocomplete="off"></div><div class="hero-actions"><button type="submit" class="btn secondary small"${changingMyList ? ' disabled' : ''}>${t("mylist.import")}</button>${count ? button('my-list-clear', 'Remove list', 'btn ghost small', changingMyList ? 'disabled' : '') : ''}</div></form>${myListError ? `<p class="account-error" role="alert">${esc(myListError)}</p>` : ''}<p class="subtle" role="status">${esc(message)}</p></section>`;
 }
 async function changeMyList(action, username) {
   const owner = currentUser?.id;
   if (!owner || changingMyList) return;
   changingMyList = true;
   myListError = '';
-  myListNote = action === 'clear' ? 'Removing your list…' : 'Importing your AniList…';
+  myListNote = action === 'clear' ? 'Removing your list…' : t('mylist.importing');
   render();
   try {
     const {ids} = await communityAPI('/api/my-list', {action, username});
     if (currentUser?.id !== owner) return;
     setMyList(owner, ids);
     if (!ids.length) state.useMyList = false;
-    myListNote = action === 'clear' ? 'List removed.' :
+    myListNote = action === 'clear' ? t('mylist.removed') :
       `${myList.entries.length} matched anime.${myList.entries.length < MIN_MY_LIST ? ' You need at least ' + MIN_MY_LIST + ' to play.' : ''}`;
     persist();
   } catch (error) {
@@ -375,7 +379,7 @@ function headerStreak() {
   if (!currentUser) return '';
   const streak = dailyStreak();
   const days = streak?.current ?? 0;
-  const label = `Daily streak: ${days} ${days === 1 ? 'day' : 'days'}${streak?.atRisk ? ' · at risk' : ''}`;
+  const label = t('daily.streak', {days: fmt(days), unit: t(days === 1 ? 'day.one' : 'day.many'), status: streak?.atRisk ? t('risk') : ''});
   return `<span class="header-daily-streak${streak?.atRisk ? ' at-risk' : ''}" role="img" aria-label="${label}" title="${label}"><span aria-hidden="true">🔥</span><strong aria-hidden="true">${fmt(days)}</strong></span>`;
 }
 let accountChecked = false,
@@ -400,14 +404,14 @@ async function communityAPI(path, data) {
 function authDialog(mode = 'login') {
   if (mode === 'forgot' || mode === 'reset') {
     const reset = mode === 'reset';
-    dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${reset ? 'Choose a new password' : 'Reset your password'}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><p class="subtle">${reset ? 'Enter your new password.' : 'Enter your account email. Open the reset link in this same browser.'}</p><form data-community-form="${mode}" class="account-form">${reset ? '<div class="field"><label for="reset-password">New password</label><input id="reset-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div><div class="field"><label for="reset-confirm">Confirm password</label><input id="reset-confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>' : '<div class="field"><label for="reset-email">Email</label><input id="reset-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>'}<p class="account-error" role="alert" hidden></p><p class="account-message" role="status" hidden></p><button class="btn full" type="submit">${reset ? 'Update password' : 'Send reset link'}</button></form><div class="account-switch">${button('login', 'Back to sign in', 'text-button')}</div>`;
+    dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${reset ? t('auth.choose') : t('auth.reset')}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><p class="subtle">${reset ? t('auth.enter') : 'Enter your account email. Open the reset link in this same browser.'}</p><form data-community-form="${mode}" class="account-form">${reset ? `<div class="field"><label for="reset-password">${t('auth.new')}</label><input id="reset-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div><div class="field"><label for="reset-confirm">${t('confirm.password')}</label><input id="reset-confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>` : `<div class="field"><label for="reset-email">${t('email')}</label><input id="reset-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>`}<p class="account-error" role="alert" hidden></p><p class="account-message" role="status" hidden></p><button class="btn full" type="submit">${reset ? t('auth.update') : t('auth.send')}</button></form><div class="account-switch">${button('login', 'Back to sign in', 'text-button')}</div>`;
     if (!dialog.open) dialog.showModal();
     dialog.querySelector('input')?.focus();
     return;
   }
   const register = mode === 'register',
     cloud = authProvider === 'supabase';
-  dialog.innerHTML = `<div class="dialog-head"><div><span class="mode-label">${cloud ? 'Supabase account' : 'Local account'}</span><h2 id="dialog-title">${register ? 'Create your account' : 'Welcome back'}</h2></div>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div>${supabaseEnabled && !cloudMode ? `<div class="segmented account-providers" role="group" aria-label="Account provider">${button('auth-provider:supabase', 'Supabase account', cloud ? 'selected' : '')}${button('auth-provider:local', 'Existing local account', !cloud ? 'selected' : '')}</div>` : ''}<p class="subtle">${register ? 'Accounts are for adults aged 18 or over. Choose a public username. Your submitted scores will appear on the community leaderboard.' : 'Sign in to submit scores and play with friends.'}</p><form data-community-form="${mode}" class="account-form">${!cloud || register ? '<div class="field"><label for="account-username">Username</label><input id="account-username" name="username" autocomplete="username" minlength="3" maxlength="24" required placeholder="Your anime alias"></div>' : ''}${cloud ? '<div class="field"><label for="account-email">Email</label><input id="account-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></div>' : ''}<div class="field"><label for="account-password">Password</label><input id="account-password" name="password" type="password" autocomplete="${register ? 'new-password' : 'current-password'}" minlength="12" maxlength="128" required placeholder="At least 12 characters"></div>${register ? '<div class="field"><label for="account-confirm">Confirm password</label><input id="account-confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="adult" required> I am 18 years or older.</label><label class="delete-confirm"><input type="checkbox" name="privacy" required> I have read the <a href="#privacy" data-action="privacy">privacy policy</a> and accept the <a href="#terms" data-action="terms">terms of use</a>.</label>' : ''}<p class="account-error" role="alert" hidden></p><p class="account-message" role="status" hidden></p><button class="btn full" type="submit">${register ? 'Create account' : 'Sign in'}</button></form><div class="account-switch">${register ? 'Already have an account?' : 'New to AniLoop?'} ${button(register ? 'login' : 'register', register ? 'Sign in' : 'Create account', 'text-button')}</div><p class="subtle account-note">${cloudMode ? 'Your quiz progress and custom media stay in this browser. Your account, submitted scores, friends, rewards and rooms use Supabase.' : 'Solo progress stays on this browser.'} ${cloud ? 'Supabase stores your email and handles password authentication and email confirmation. Existing local accounts remain separate; they are not automatically migrated.' : 'No email is collected for local accounts; password recovery is not available.'} Read our <a href="#privacy" data-action="privacy">Privacy policy</a>, <a href="#cookies" data-action="cookies">Cookies & storage</a>, and <a href="#terms" data-action="terms">Terms of use</a> before creating an account. Contact <a href="mailto:dailyaniloop@gmail.com">dailyaniloop@gmail.com</a>.</p>`;
+  dialog.innerHTML = `<div class="dialog-head"><div><span class="mode-label">${cloud ? 'Supabase account' : 'Local account'}</span><h2 id="dialog-title">${register ? t('account.create.title') : t('account.welcome')}</h2></div>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div>${supabaseEnabled && !cloudMode ? `<div class="segmented account-providers" role="group" aria-label="Account provider">${button('auth-provider:supabase', 'Supabase account', cloud ? 'selected' : '')}${button('auth-provider:local', 'Existing local account', !cloud ? 'selected' : '')}</div>` : ''}<p class="subtle">${register ? 'Accounts are for adults aged 18 or over. Choose a public username. Your submitted scores will appear on the community leaderboard.' : t('auth.signin')}</p><form data-community-form="${mode}" class="account-form">${!cloud || register ? `<div class="field"><label for="account-username">${t('name')}</label><input id="account-username" name="username" autocomplete="username" minlength="3" maxlength="24" required placeholder="Your anime alias"></div>` : ''}${cloud ? `<div class="field"><label for="account-email">${t('email')}</label><input id="account-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></div>` : ''}<div class="field"><label for="account-password">${t("password")}</label><input id="account-password" name="password" type="password" autocomplete="${register ? 'new-password' : 'current-password'}" minlength="12" maxlength="128" required placeholder="At least 12 characters"></div>${register ? '<div class="field"><label for="account-confirm">Confirm password</label><input id="account-confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="adult" required> I am 18 years or older.</label><label class="delete-confirm"><input type="checkbox" name="privacy" required> I have read the <a href="#privacy" data-action="privacy">privacy policy</a> and accept the <a href="#terms" data-action="terms">terms of use</a>.</label>' : ''}<p class="account-error" role="alert" hidden></p><p class="account-message" role="status" hidden></p><button class="btn full" type="submit">${register ? 'Create account' : 'Sign in'}</button></form><div class="account-switch">${register ? 'Already have an account?' : 'New to AniLoop?'} ${button(register ? 'login' : 'register', register ? 'Sign in' : 'Create account', 'text-button')}</div><p class="subtle account-note">${cloudMode ? 'Your quiz progress and custom media stay in this browser. Your account, submitted scores, friends, rewards and rooms use Supabase.' : 'Solo progress stays on this browser.'} ${cloud ? 'Supabase stores your email and handles password authentication and email confirmation. Existing local accounts remain separate; they are not automatically migrated.' : 'No email is collected for local accounts; password recovery is not available.'} Read our <a href="#privacy" data-action="privacy">Privacy policy</a>, <a href="#cookies" data-action="cookies">Cookies & storage</a>, and <a href="#terms" data-action="terms">Terms of use</a> before creating an account. Contact <a href="mailto:dailyaniloop@gmail.com">dailyaniloop@gmail.com</a>.</p>`;
   if (cloudMode && !register)
     dialog
       .querySelector('.account-switch')
@@ -463,10 +467,22 @@ function rememberAccount() {
     accountCache = JSON.parse(text);
   } catch {}
 }
+function languageSettings() {
+  const options = languageOptions.map(([code, label]) => `<option value="${code}" lang="${code}"${getLanguage() === code ? ' selected' : ''}>${label}</option>`).join('');
+  return `<section class="panel account-settings"><h2>${t('language')}</h2><div class="field"><label for="display-language">${t('language.note')}</label><select id="display-language">${options}</select></div></section>`;
+}
+function shortcutHelp() {
+  const keys = [
+    [t('keys.enter'), t('keys.submit')], ['1 / 2 / 3', t('keys.hint')], ['→ / N', t('keys.next')],
+    [t('keys.escape'), t('keys.close')], ['?', t('keys.show')],
+  ];
+  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${t('shortcuts')}</h2>${button('close-dialog', '×', '', 'aria-label="' + t('close') + '"')}</div><dl class="shortcut-list">${keys.map(([key, description]) => `<dt><kbd>${key}</kbd></dt><dd>${description}</dd>`).join('')}</dl>`;
+  if (!dialog.open) dialog.showModal();
+}
 function accountView() {
   if (!currentUser)
-    return `<section class="community-intro"><img class="community-logo" src="assets/mark.svg" alt="AniLoop original logo"><h1>A name for your score.</h1><p>Play as a guest, or create an account to submit completed rounds and join the community leaderboard.</p><div class="hero-actions">${button('register', 'Create account')}${button('login', 'Sign in', 'btn ghost')}</div></section>`;
-  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p><p class="profile-infinity-streak">Best Infinity streak <strong>${fmt(infinityBest())}</strong></p></section><div class="account-customize">${appearance.accountSections()}</div>${myListSettings()}${reminders.view()}${achievementsView()}<section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
+    return `<section class="community-intro"><img class="community-logo" src="assets/mark.svg" alt="AniLoop original logo"><h1>${t("hub.start.account")}</h1><p>${t("hub.account.copy")}</p><div class="hero-actions">${button('register', 'Create account')}${button('login', 'Sign in', 'btn ghost')}</div></section>${languageSettings()}`;
+  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">${t("account.yours")}</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p><p class="profile-infinity-streak">${t("infinity.best")} <strong>${fmt(infinityBest())}</strong></p></section><div class="account-customize">${appearance.accountSections()}</div>${languageSettings()}${myListSettings()}${reminders.view()}${achievementsView()}<section class="panel account-settings"><h2>${t("account")}</h2><p class="subtle">${t("account.public")} Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>${t("account.delete")}</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">${t("account.current.password")}</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
 }
 function currentShare() {
   const s = session();
@@ -513,9 +529,9 @@ function leaderboardView() {
     `<article class="podium-card place-${place} ${you(e) ? 'is-you' : ''}${bannerClass(e)}"><span class="podium-medal" aria-label="Rank ${place}">${place}</span>${avatarMarkup(e.username, pic(e), esc, e.frame)}<h3 class="player-name-wrap">${nameMarkup(e.username, e, esc)}${you(e) ? '<span class="you-label">You</span>' : ''}</h3><strong>${fmt(e.score)}</strong><small>${fmt(e.rounds)} ${duel ? (e.rounds === 1 ? 'duel' : 'duels') : (e.rounds === 1 ? 'round' : 'rounds')}</small></article>`;
   const row = (e) =>
     `<tr class="${you(e) ? 'your-rank' : ''}${bannerClass(e)}"><td><span class="rank-number">${e.rank ?? '—'}</span></td><td><span class="leaderboard-player">${avatarMarkup(e.username, pic(e), esc, e.frame)}<strong class="player-name-wrap">${nameMarkup(e.username, e, esc)}</strong>${you(e) ? '<span class="you-label">You</span>' : ''}</span></td><td class="ranking-score">${e.score === null || e.score === undefined ? '<span class="subtle">No round yet</span>' : `${fmt(e.score)}${duel ? '' : rankedChallenge ? '<small> / 40,000</small>' : '<small> / 100,000</small>'}`}</td><td>${fmt(e.rounds || 0)}</td></tr>`;
-  const empty = duel ? `<div class="leaderboard-empty"><h2>No rated Duels yet</h2>${button('duel', 'Play a Duel', 'btn secondary small')}</div>` : friendsScope
+  const empty = duel ? `<div class="leaderboard-empty"><h2>${t('board.no.duels')}</h2>${button('duel', 'Play a Duel', 'btn secondary small')}</div>` : friendsScope
     ? `<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>${entries.length > 1 ? 'Nobody has a result here yet.' : 'Add friends to start a rivalry.'}</h2><p>${entries.length > 1 ? 'Finish a round in this mode to take the first spot.' : 'Add friends by username on the Friends page. Their best rounds appear here next to yours.'}</p>${button('friends', 'Open Friends', 'btn secondary small')}</div>`
-    : '<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>The first spot is open.</h2><p>No rounds have been submitted for this filter. Finish all five categories to take it.</p></div>';
+    : `<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>${t('board.open')}</h2><p>No rounds have been submitted for this filter. Finish all five categories to take it.</p></div>`;
   return `<section class="community-intro leaderboard-intro"><span class="mode-label">${friendsScope ? 'Friends leaderboard' : 'Community leaderboards'}</span><h1>${duel ? 'Duel rankings' : rankedChallenge ? rankedChallenge.name + ' rankings' : friendsScope ? 'You and your friends.' : 'Make your loop count.'}</h1><p>${duel ? 'Ranked by Elo rating, then by wins.' : rankedChallenge ? 'Your best completed challenge.' : friendsScope ? 'Best round per player among you and your accepted friends.' : 'Best completed round per player. Ties use completed-round count, then earliest first result. Top 100 players are shown.'}</p></section><div class="leaderboard-toolbar">${independent ? '' : seg(
     'board-scope:',
     [
@@ -535,7 +551,7 @@ function leaderboardView() {
     ],
     board.mode,
     'Leaderboard mode',
-  )}${independent ? '' : `<div class="field"><label for="board-period">Time period</label><select id="board-period"><option value="all" ${board.period === 'all' ? 'selected' : ''}>All time</option><option value="week" ${board.period === 'week' ? 'selected' : ''}>Past 7 days</option><option value="today" ${board.period === 'today' ? 'selected' : ''}>Today (UTC)</option></select></div>`}${button('board-refresh', 'Refresh', 'btn ghost small')}</div><section class="leaderboard-panel" aria-label="Player rankings" aria-busy="${board.loading}">${scopeLocked ? `<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>Sign in to see your friends.</h2><p>The friends leaderboard compares your best rounds with the players you added.</p>${button('login', 'Sign in', 'btn secondary small')}</div>` : board.loading ? '<p class="empty" role="status">Loading player rankings…</p>' : board.error ? `<div class="media-error" role="alert">${esc(board.error)} ${button('board-refresh', 'Retry', 'btn ghost small')}</div>` : ranked.length ? `<div class="podium">${[podium[1], podium[0], podium[2]].map((e, i) => (e ? podiumCard(e, [2, 1, 3][i]) : '<div class="podium-spot" aria-hidden="true"></div>')).join('')}</div>${rest.length ? `<div class="leaderboard-table-wrap"><table class="leaderboard-table"><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">${duel ? 'Elo rating' : 'Best round'}</th><th scope="col">${duel ? 'Duels' : 'Rounds'}</th></tr></thead><tbody>${rest.map(row).join('')}</tbody></table></div>` : ''}` : empty}</section>${independent || friendsScope ? '' : `<div class="leaderboard-join"><div><h2>${currentUser ? 'Your next round could be here.' : 'Give your score a name.'}</h2><p class="subtle">${currentUser ? 'Only completed rounds from the default media pool are eligible. Daily results are saved automatically.' : 'Create an account to submit results. You can keep playing as a guest.'}</p></div><div class="hero-actions">${currentUser ? scoreButton() || button('home', 'Play a round') : button('register', 'Create account')}</div></div>`}<p class="subtle leaderboard-note">${duel ? 'The server grades answers and updates ratings at the end of each Duel.' : 'The server recalculates every score from the answers, and daily results are graded on the server. Custom packs are excluded.'}</p>`;
+  )}${independent ? '' : `<div class="field"><label for="board-period">${t('leaderboard.period')}</label><select id="board-period"><option value="all" ${board.period === 'all' ? 'selected' : ''}>${t('leaderboard.all')}</option><option value="week" ${board.period === 'week' ? 'selected' : ''}>${t('leaderboard.week')}</option><option value="today" ${board.period === 'today' ? 'selected' : ''}>${t('leaderboard.today')}</option></select></div>`}${button('board-refresh', 'Refresh', 'btn ghost small')}</div><section class="leaderboard-panel" aria-label="Player rankings" aria-busy="${board.loading}">${scopeLocked ? `<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>${t('board.friend.signin')}</h2><p>The friends leaderboard compares your best rounds with the players you added.</p>${button('login', 'Sign in', 'btn secondary small')}</div>` : board.loading ? `<p class="empty" role="status">${t('board.loading')}</p>` : board.error ? `<div class="media-error" role="alert">${esc(board.error)} ${button('board-refresh', 'Retry', 'btn ghost small')}</div>` : ranked.length ? `<div class="podium">${[podium[1], podium[0], podium[2]].map((e, i) => (e ? podiumCard(e, [2, 1, 3][i]) : '<div class="podium-spot" aria-hidden="true"></div>')).join('')}</div>${rest.length ? `<div class="leaderboard-table-wrap"><table class="leaderboard-table"><thead><tr><th scope="col">${t('leaderboard.rank')}</th><th scope="col">${t('leaderboard.player')}</th><th scope="col">${duel ? 'Elo rating' : 'Best round'}</th><th scope="col">${duel ? 'Duels' : 'Rounds'}</th></tr></thead><tbody>${rest.map(row).join('')}</tbody></table></div>` : ''}` : empty}</section>${independent || friendsScope ? '' : `<div class="leaderboard-join"><div><h2>${currentUser ? 'Your next round could be here.' : 'Give your score a name.'}</h2><p class="subtle">${currentUser ? 'Only completed rounds from the default media pool are eligible. Daily results are saved automatically.' : 'Create an account to submit results. You can keep playing as a guest.'}</p></div><div class="hero-actions">${currentUser ? scoreButton() || button('home', 'Play a round') : button('register', 'Create account')}</div></div>`}<p class="subtle leaderboard-note">${duel ? 'The server grades answers and updates ratings at the end of each Duel.' : 'The server recalculates every score from the answers, and daily results are graded on the server. Custom packs are excluded.'}</p>`;
 }
 async function loadLeaderboard() {
   const request = ++boardRequest;
@@ -908,7 +924,7 @@ function categorySummary(g) {
       const a = selected === 'character' ? null : anime(q),
         m = a?.[selected],
         level = g.levels?.[r] || 'Mix';
-      return `<article class="round-result"><div class="round-result-top"><h3>Question ${r + 1} <span class="difficulty ${level.toLowerCase()}">${level}</span></h3><strong>${fmt(g.scores[r])} points</strong></div>${
+      return `<article class="round-result"><div class="round-result-top"><h3>Question ${r + 1} <span class="difficulty ${level.toLowerCase()}">${localize(level)}</span></h3><strong>${fmt(g.scores[r])} points</strong></div>${
         selected === 'character'
           ? `<div class="result-characters">${q
               .map((_, i) => {
@@ -951,7 +967,7 @@ function maskTitle(value) {
 }
 function anidleClues(g, target) {
   const cover = `<div class="clue-cover"><img id="${hintResource(target.cover, 'cover')}" alt="Blurred anime cover"></div>`;
-  return `<section class="anidle-clue-panel" aria-label="Anidle clues"><h2>Clues</h2><div class="clue-panel-content">${cover}<div class="clue-panel-text"><h3>Synopsis</h3><p class="synopsis-clue ${g.attempt < 18 ? 'locked' : ''}" data-synopsis-id="${esc(target.id)}">${g.attempt >= 18 ? esc(synopsisText(target)) : `Unlocks in ${18 - g.attempt} guesses`}</p><h3>Most popular character</h3><p class="popular-character-clue ${g.attempt < 22 ? 'locked' : ''}">${g.attempt >= 22 ? esc(target.popularCharacter) : `Unlocks in ${22 - g.attempt} guesses`}</p></div></div></section>`;
+  return `<section class="anidle-clue-panel" aria-label="Anidle clues"><h2>${t('clues')}</h2><div class="clue-panel-content">${cover}<div class="clue-panel-text"><h3>${t('anidle.synopsis')}</h3><p class="synopsis-clue ${g.attempt < 18 ? 'locked' : ''}" data-synopsis-id="${esc(target.id)}">${g.attempt >= 18 ? esc(synopsisText(target)) : `Unlocks in ${18 - g.attempt} guesses`}</p><h3>${t('anidle.popular')}</h3><p class="popular-character-clue ${g.attempt < 22 ? 'locked' : ''}">${g.attempt >= 22 ? esc(target.popularCharacter) : `Unlocks in ${22 - g.attempt} guesses`}</p></div></div></section>`;
 }
 function anidleSummaryView(g, target) {
   const data = summarizeAnidle(g.guesses, ids(), target);
@@ -967,7 +983,7 @@ function anidleSummaryView(g, target) {
             : ['?', 'unknown'];
   const one = (list) => (list.length ? [list.map(esc).join(' / '), 'hit'] : ['?', 'unknown']);
   const cell = ([value, stateName]) => `<td>${anidlePill(value, stateName)}</td>`;
-  return `<tbody id="anidle-summary" class="anidle-known-row" ${state.showSummary === false ? 'hidden' : ''}><tr><th scope="row"><span class="known-label">What you know</span></th>${cell(range(data.year))}${cell(one(data.studios))}${cell(one(data.sources))}${cell(range(data.score))}<td>${anidleChipList(data.genres.map((t) => [t, 'hit']))}</td><td>${anidleChipList(data.tags.map((t) => [t.value, t.match === 'primary' ? 'hit' : 'near']))}</td></tr></tbody>`;
+  return `<tbody id="anidle-summary" class="anidle-known-row" ${state.showSummary === false ? 'hidden' : ''}><tr><th scope="row"><span class="known-label">${t('anidle.known')}</span></th>${cell(range(data.year))}${cell(one(data.studios))}${cell(one(data.sources))}${cell(range(data.score))}<td>${anidleChipList(data.genres.map((t) => [t, 'hit']))}</td><td>${anidleChipList(data.tags.map((t) => [t.value, t.match === 'primary' ? 'hit' : 'near']))}</td></tr></tbody>`;
 }
 /** Paints the played / chosen part of a range slider (read by CSS as --fill). */
 function fillRange(input) {
@@ -1073,7 +1089,7 @@ function shell(content) {
               : 'Ready to play';
       return button(
         `play:${c.id}`,
-        `<span class="nav-icon">${catIcon(c.id)}</span><span>${c.name}<small>${status}</small></span><span class="nav-check">${loop ? (g ? '⟳' : '') : g.done ? '✓' : ''}</span>`,
+        `<span class="nav-icon">${catIcon(c.id)}</span><span>${localize(c.name)}<small>${status}</small></span><span class="nav-check">${loop ? (g ? '⟳' : '') : g.done ? '✓' : ''}</span>`,
         view === 'game' && selected === c.id ? 'active' : '',
       );
     },
@@ -1089,7 +1105,7 @@ function shell(content) {
     .map(([id, label]) => button(id, label, view === id ? 'active' : ''))
     .join(
       '',
-    )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end">${headerStreak()}<button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? 'Account settings for ' + esc(shownUser().username) : 'Sign in or create an account'}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}">${avatarMarkup(shownUser()?.username, ownProfileUrl(), esc, ownLook().frame, {variant: 'avatar', initials: shownUser() ? undefined : 'You'})}${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : '<span class="account-signin">Sign in</span>'}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${duelUI.active() ? 'Duel progress saved on the server' : social.active ? 'Room progress saved on the server' : remoteDaily() ? 'Daily progress saved on your account' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span></footer>`;
+    )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end">${headerStreak()}<button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? esc(t('account.settings', {username: shownUser().username})) : t('sign.in.create')}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}">${avatarMarkup(shownUser()?.username, ownProfileUrl(), esc, ownLook().frame, {variant: 'avatar', initials: shownUser() ? undefined : 'You'})}${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : `<span class="account-signin">${t('sign.in')}</span>`}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${duelUI.active() ? 'Duel progress saved on the server' : social.active ? 'Room progress saved on the server' : remoteDaily() ? 'Daily progress saved on your account' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span></footer>`;
 }
 function sidebarProgress(s, count) {
   if (isLoop()) {
@@ -1098,7 +1114,7 @@ function sidebarProgress(s, count) {
       g = s.games[id],
       points = g.scores.reduce((a, b) => a + b, 0),
       stats = loopStats(id);
-    return `<div class="sidebar-progress"><div><span>⟳ ${esc(c.name)} loop</span><strong>${fmt(points)}</strong></div><div class="progress-track"><i style="width:${Math.round((g.scores.length / c.rounds) * 100)}%"></i></div><p>Round ${s.number} · ${g.scores.length} of ${c.rounds} ${c.rounds === 1 ? 'game' : 'questions'}${stats.rounds ? ` · best ${fmt(stats.best)}` : ''}</p>${nextButton('btn full small')}</div>`;
+    return `<div class="sidebar-progress"><div><span>⟳ ${esc(localize(c.name))} loop</span><strong>${fmt(points)}</strong></div><div class="progress-track"><i style="width:${Math.round((g.scores.length / c.rounds) * 100)}%"></i></div><p>Round ${s.number} · ${g.scores.length} of ${c.rounds} ${c.rounds === 1 ? 'game' : 'questions'}${stats.rounds ? ` · best ${fmt(stats.best)}` : ''}</p>${nextButton('btn full small')}</div>`;
   }
   return `<div class="sidebar-progress"><div><span>${social.active ? (social.room.mode === 'coop' ? '∞ Co-op' : '♧ Party') : state.mode === 'infinity' ? '∞ Infinity' : isArchive() ? 'Archive · ' + esc(prettyDay(state.pastDay.day)) : 'Daily quiz'}</span><strong>${fmt(totalScore(s))}</strong></div><div class="progress-track"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${state.mode === 'infinity' ? nextButton('btn full small') : ''}</div>`;
 }
@@ -1112,7 +1128,7 @@ function modeToolbar() {
   const loopCat = cat(selected || state.loopCategory);
   const listMode = ['infinity', 'loop'].includes(state.mode) && !social.active && view !== 'archive';
   const listToggle = listMode
-    ? button('my-list-toggle', isMyList() ? 'My List · Practice' : 'My List', 'toolbar-archive' + (isMyList() ? ' selected' : ''),
+    ? button('my-list-toggle', t(isMyList() ? 'mylist.practice' : 'mylist'), 'toolbar-archive' + (isMyList() ? ' selected' : ''),
         'aria-pressed="' + isMyList() + '"')
     : '';
   return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label]) => button('mode-' + id, label, state.mode === id && view !== 'archive' ? 'selected' : '', 'aria-pressed="' + (state.mode === id && view !== 'archive') + '"')).join('')}${listToggle}${button('challenge', 'Packs & Hardcore', 'toolbar-archive')}${button('archive', 'Archive', 'toolbar-archive' + (view === 'archive' ? ' selected' : ''), 'title="Play past daily quizzes"')}</div><span class="round-label">${view === 'archive' ? 'Practice · not on the leaderboard' : state.mode === 'infinity' ? `Round <strong>${session().number}</strong> · No time limit` : state.mode === 'loop' ? (view === 'game' ? `${esc(loopCat.name)} loop · Round <strong>${session().number}</strong>` : 'Endless rounds of one category') : isArchive() ? (state.pastDay.original === false ? 'Archive practice · rebuilt questions' : 'Archive practice · not on the leaderboard') : `${(cloudDaily.day || utcDay()) + ' (UTC)'} · <span id="countdown"></span>`}</span></div>`;
@@ -1153,7 +1169,7 @@ function loopDashboard() {
       const loop = (practice ? practiceSaves().loops : state.loops)?.[c.id],
         g = loop?.games[c.id],
         stats = loopStats(c.id);
-      return `<button class="category-card hub-game-card" data-category="${c.id}" data-action="play:${c.id}">${covers[index] ? `<img class="hub-card-art" ${fastSrc(covers[index].cover, 640, esc)} alt="" loading="lazy" decoding="async">` : ''}<div class="card-top"><span class="category-icon">${catIcon(c.id)}</span><span class="badge">${loop ? 'Round ' + loop.number : c.rounds === 1 ? '1 game / round' : '3 questions / round'}</span></div><div class="hub-card-copy"><h3>${c.name} loop</h3><p>${c.description}</p><div class="card-bottom"><span>${stats.rounds ? `Best ${fmt(stats.best)} · ${fmt(stats.rounds)} rounds` : 'Up to ' + fmt(c.max) + ' per round'}</span><strong>${g && (g.scores.length || g.guesses.length) ? 'Continue' : 'Loop'} <span aria-hidden="true">⟳</span></strong></div></div></button>`;
+      return `<button class="category-card hub-game-card" data-category="${c.id}" data-action="play:${c.id}">${covers[index] ? `<img class="hub-card-art" ${fastSrc(covers[index].cover, 640, esc)} alt="" loading="lazy" decoding="async">` : ''}<div class="card-top"><span class="category-icon">${catIcon(c.id)}</span><span class="badge">${loop ? 'Round ' + loop.number : c.rounds === 1 ? '1 game / round' : '3 questions / round'}</span></div><div class="hub-card-copy"><h3>${localize(c.name)} loop</h3><p>${localize(c.description)}</p><div class="card-bottom"><span>${stats.rounds ? `Best ${fmt(stats.best)} · ${fmt(stats.rounds)} rounds` : 'Up to ' + fmt(c.max) + ' per round'}</span><strong>${g && (g.scores.length || g.guesses.length) ? 'Continue' : 'Loop'} <span aria-hidden="true">⟳</span></strong></div></div></button>`;
     },
   ).join('')}</div></section>`;
 }
@@ -1174,7 +1190,7 @@ function dailyGate() {
     );
   const signedIn = !!currentUser,
     waiting = !accountChecked || (signedIn && (cloudDaily.loading || !cloudDaily.error));
-  return `${modeToolbar()}<section class="hero hub-hero daily-gate"><div class="hero-copy"><span class="hub-mode">Daily quiz</span><h1>${waiting ? 'Loading today’s daily…' : signedIn ? 'The daily quiz is unavailable.' : 'One daily. One try.'}</h1><p>${waiting ? 'Fetching today’s questions from the server.' : signedIn ? esc(cloudDaily.error) : 'The daily quiz is the same for every player and counts for the leaderboard, so it needs an account: each account gets exactly one attempt and every answer is checked on the server. Infinity and Category loops stay free for everyone, no account needed.'}</p><div class="hero-actions">${waiting ? '' : signedIn ? button('daily-retry', 'Try again') : button('login', 'Sign in to play') + button('register', 'Create account', 'btn ghost')}${button('mode-infinity', 'Play Infinity', 'btn ghost')}${button('mode-loop', 'Category loop', 'btn ghost')}</div></div></section>`;
+  return `${modeToolbar()}<section class="hero hub-hero daily-gate"><div class="hero-copy"><span class="hub-mode">${t("daily")}</span><h1>${waiting ? t('daily.loading') : signedIn ? t('daily.unavailable') : t('daily.one.try')}</h1><p>${waiting ? t('daily.loading.questions') : signedIn ? esc(cloudDaily.error) : t('daily.gate.note')}</p><div class="hero-actions">${waiting ? '' : signedIn ? button('daily-retry', 'Try again') : button('login', 'Sign in to play') + button('register', 'Create account', 'btn ghost')}${button('mode-infinity', 'Play Infinity', 'btn ghost')}${button('mode-loop', 'Category loop', 'btn ghost')}</div></div></section>`;
 }
 /** True when every anime (and character) a session refers to exists in the given library. */
 function sessionAnimeKnown(s, entries) {
@@ -1199,7 +1215,7 @@ const validPastDay = (p) =>
   sessionAnimeKnown(p.session, cloudMode ? starter.anime : pack.anime);
 function prettyDay(day) {
   const [y, m, d] = String(day).split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
+  return new Date(y, m - 1, d).toLocaleDateString(getLanguage(), {month: 'short', day: 'numeric'});
 }
 const archiveToday = utcDay;
 // Every day from AniLoop's first daily (ARCHIVE_START) up to yesterday, newest first.
@@ -1225,12 +1241,12 @@ function rememberPastDay() {
 function archiveView() {
   rememberPastDay();
   const scores = state.archiveScores || {};
-  return `${modeToolbar()}<section class="archive-heading"><span class="mode-label">Archive</span><h1>Play past daily quizzes.</h1><p>Every daily quiz since ${new Date(ARCHIVE_START + 'T12:00:00').toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric'})}, with the same questions everyone got that day. Archive rounds are practice: they don't count for the leaderboard, Loop Shards or your daily streak.</p></section>${archiveDays().length ? '' : `<p class="archive-empty">No archived days yet. Today's daily quiz joins the archive tomorrow.</p>`}<div class="archive-grid">${archiveDays()
+  return `${modeToolbar()}<section class="archive-heading"><span class="mode-label">${t("archive")}</span><h1>${t("archive.heading")}</h1><p>Every daily quiz since ${new Date(ARCHIVE_START + 'T12:00:00').toLocaleDateString(getLanguage(), {month: 'long', day: 'numeric', year: 'numeric'})}, with the same questions everyone got that day. Archive rounds are practice: they don't count for the leaderboard, Loop Shards or your daily streak.</p></section>${archiveDays().length ? '' : `<p class="archive-empty">No archived days yet. Today's daily quiz joins the archive tomorrow.</p>`}<div class="archive-grid">${archiveDays()
     .map((day) => {
       const r = scores[day],
         current = state.pastDay?.day === day,
         label = r ? (r.done === 5 ? 'Replay' : 'Continue') : 'Play';
-      return `<article class="archive-day ${r?.done === 5 ? 'is-done' : ''} ${current && state.mode === 'archive' ? 'is-current' : ''}"><div><strong>${esc(prettyDay(day))}</strong><small>${new Date(day + 'T12:00:00').toLocaleDateString('en-US', {weekday: 'long'})}</small></div><p>${r ? `${fmt(r.score)} points · ${r.done}/5 categories` : 'Not played yet'}${r?.rebuilt ? '<br><span class="archive-rebuilt">Rebuilt questions</span>' : ''}</p>${button('archive-play:' + day, label, r?.done === 5 ? 'btn ghost small' : 'btn small')}</article>`;
+      return `<article class="archive-day ${r?.done === 5 ? 'is-done' : ''} ${current && state.mode === 'archive' ? 'is-current' : ''}"><div><strong>${esc(prettyDay(day))}</strong><small>${new Date(day + 'T12:00:00').toLocaleDateString(getLanguage(), {weekday: 'long'})}</small></div><p>${r ? `${fmt(r.score)} points · ${r.done}/5 categories` : 'Not played yet'}${r?.rebuilt ? '<br><span class="archive-rebuilt">Rebuilt questions</span>' : ''}</p>${button('archive-play:' + day, label, r?.done === 5 ? 'btn ghost small' : 'btn small')}</article>`;
     })
     .join('')}</div>`;
 }
@@ -1260,11 +1276,11 @@ function dashboard() {
     first = CATEGORIES.find((c) => !s.games[c.id].done),
     infinity = state.mode === 'infinity',
     covers = (isMyList() ? myList.entries : pack.anime).filter((a) => a.cover).slice(0, 8);
-  return `${modeToolbar()}${count === 5 ? `<div class="completion"><div><h2>Round complete!</h2><p>${fmt(totalScore(s))} of 100,000 points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p></div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : shareActions()}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? 'Infinity quiz' : remoteDaily() ? 'Daily quiz' : 'Daily practice'}</span><h1>What are we<br>guessing today?</h1><p>Five ways to know your anime. Pick a challenge and keep your loop going.</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : ''}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / 100,000 points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${infinity ? nextButton('btn secondary small') : `<span class="subtle">Daily quiz resets at midnight UTC</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${CATEGORIES.map(
+  return `${modeToolbar()}${count === 5 ? `<div class="completion"><div><h2>${t("game.finish")}</h2><p>${fmt(totalScore(s))} of 100,000 points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p></div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : shareActions()}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? t('infinity.quiz') : t(remoteDaily() ? 'daily' : 'daily.practice')}</span><h1>${t("hub.head")}</h1><p>${t("hub.copy")}</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : ''}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / 100,000 points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${infinity ? nextButton('btn secondary small') : `<span class="subtle">${t("daily.reset")}</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${CATEGORIES.map(
     (c, index) => {
       const g = s.games[c.id],
         started = g.scores.length || g.guesses.length || g.hints.length;
-      return `<button class="category-card hub-game-card" data-category="${c.id}" data-action="play:${c.id}">${covers[index] ? `<img class="hub-card-art" ${fastSrc(covers[index].cover, 640, esc)} alt="" loading="lazy" decoding="async">` : ''}<div class="card-top"><span class="category-icon">${catIcon(c.id)}</span><span class="badge ${g.done ? 'done' : ''}">${g.done ? '✓ Complete' : started ? 'In progress' : c.id === 'anidle' ? '22 guesses' : '3 questions'}</span></div><div class="hub-card-copy"><h3>${c.name}</h3><p>${c.description}</p><div class="card-bottom"><span>${g.done ? fmt(g.scores.reduce((a, b) => a + b, 0)) : 'Up to ' + fmt(c.max)} points</span><strong>${g.done ? 'View result' : started ? 'Continue' : 'Play'} <span aria-hidden="true">↗</span></strong></div></div></button>`;
+      return `<button class="category-card hub-game-card" data-category="${c.id}" data-action="play:${c.id}">${covers[index] ? `<img class="hub-card-art" ${fastSrc(covers[index].cover, 640, esc)} alt="" loading="lazy" decoding="async">` : ''}<div class="card-top"><span class="category-icon">${catIcon(c.id)}</span><span class="badge ${g.done ? 'done' : ''}">${g.done ? '✓ Complete' : started ? 'In progress' : c.id === 'anidle' ? '22 guesses' : '3 questions'}</span></div><div class="hub-card-copy"><h3>${localize(c.name)}</h3><p>${localize(c.description)}</p><div class="card-bottom"><span>${g.done ? fmt(g.scores.reduce((a, b) => a + b, 0)) : 'Up to ' + fmt(c.max)} points</span><strong>${g.done ? 'View result' : started ? 'Continue' : 'Play'} <span aria-hidden="true">↗</span></strong></div></div></button>`;
     },
   ).join(
     '',
@@ -1277,10 +1293,10 @@ function mediaNotice() {
   return `<aside class="notice"><span>◉</span><span><strong>${entries.length} anime in the pool</strong> · ${counts.screenshot.reduce((a, b) => a + b, 0)} scene sets · ${counts.character.reduce((a, b) => a + b, 0)} characters · ${counts.opening.reduce((a, b) => a + b, 0) + counts.ending.reduce((a, b) => a + b, 0)} music tracks. Easy, Medium, and Hard are reshuffled every round. ${button('library', 'Explore the pool', '')}</span></aside>`;
 }
 function field(name, label, list = 'anime', value = '') {
-  return `<div class="field"><label for="${name}">${label}</label><input id="${name}" name="${name}" value="${esc(value)}" data-suggest="${list}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${name}-suggestions" autocomplete="off" placeholder="${list === 'character' ? 'Character name' : 'Anime title'}"><div class="suggestions" id="${name}-suggestions" role="listbox" hidden></div></div>`;
+  return `<div class="field"><label for="${name}">${localize(label)}</label><input id="${name}" name="${name}" value="${esc(value)}" data-suggest="${list}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${name}-suggestions" autocomplete="off" placeholder="${t(list === 'character' ? 'game.name.placeholder' : 'game.title.placeholder')}"><div class="suggestions" id="${name}-suggestions" role="listbox" hidden></div></div>`;
 }
 function submitControls(extra = '') {
-  return `<div class="form-actions"><span class="subtle">${extra || 'Choose a title from the suggestions.'}</span><div>${button('giveup', 'Give up', 'btn ghost small')} <button class="btn" type="submit">Submit answers</button></div></div>`;
+  return `<div class="form-actions"><span class="subtle">${extra || 'Choose a title from the suggestions.'}</span><div>${button('giveup', 'Give up', 'btn ghost small')} <button class="btn" type="submit">${t("game.answer.submit")}</button></div></div>`;
 }
 // The category the player just finished on this screen: keep showing the last question's result
 // until they open the overview themselves. Anidle is a single game, so it goes straight to its result.
@@ -1299,7 +1315,7 @@ function gameView() {
   else if (freshFinish !== key) freshFinish = null;
   lastGame = {key, done: g.done};
   const overview = g.done && freshFinish !== key;
-  return `${modeToolbar()}<div class="game-heading" data-category="${c.id}"><div><span class="mode-label">${catIcon(c.id)} ${c.name}</span><h1>${overview ? 'Your result' : c.verb}</h1><p class="subtle round-meta">${c.id === 'anidle' ? `Guess ${g.attempt} / 22` : `Question ${g.index + 1} / 3`} <span class="difficulty ${level.toLowerCase()}">${level}</span>${state.mode === 'infinity' ? `<span class="infinity-streak" aria-live="polite">${currentUser && !remoteInfinity() ? 'Practice' : 'Infinity'} streak <strong>${fmt(infinityCurrent())}</strong></span>` : ''}</p></div><div class="game-heading-actions">${isLoop() && !g.done ? button('loop-restart', '↻ New loop', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${state.mode === 'infinity' && !social.active && !canAdvance(session()) && hasProgress(session()) ? button('infinity-restart', '↻ Fresh round', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${button('help', '?', 'btn ghost small', 'aria-label="Show rules"')}</div></div><div class="game-layout"><section class="game-panel" data-category="${c.id}" aria-label="${esc(c.name)}">${overview ? categorySummary(g) : `${selected === 'screenshot' ? screenshotView(g) : selected === 'character' ? characterView(g) : selected === 'anidle' ? anidleView(g) : musicView(g)}${g.scores.length > g.index ? resultView(g) : ''}`}</section></div>`;
+  return `${modeToolbar()}<div class="game-heading" data-category="${c.id}"><div><span class="mode-label">${catIcon(c.id)} ${localize(c.name)}</span><h1>${overview ? t('game.result') : localize(c.verb)}</h1><p class="subtle round-meta">${c.id === 'anidle' ? `Guess ${g.attempt} / 22` : `${t('game.question', {current: g.index + 1, total: 3})}`} <span class="difficulty ${level.toLowerCase()}">${localize(level)}</span>${state.mode === 'infinity' ? `<span class="infinity-streak" aria-live="polite">${t(currentUser && !remoteInfinity() ? 'practice.streak' : 'infinity.streak')} <strong>${fmt(infinityCurrent())}</strong></span>` : ''}</p></div><div class="game-heading-actions">${isLoop() && !g.done ? button('loop-restart', '↻ New loop', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${state.mode === 'infinity' && !social.active && !canAdvance(session()) && hasProgress(session()) ? button('infinity-restart', '↻ Fresh round', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${button('help', '?', 'btn ghost small', 'aria-label="Show rules"')}</div></div><div class="game-layout"><section class="game-panel" data-category="${c.id}" aria-label="${esc(localize(c.name))}">${overview ? categorySummary(g) : `${selected === 'screenshot' ? screenshotView(g) : selected === 'character' ? characterView(g) : selected === 'anidle' ? anidleView(g) : musicView(g)}${g.scores.length > g.index ? resultView(g) : ''}`}</section></div>`;
 }
 const LOCK_ICON =
   '<svg class="hint-lock" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M5 7V5a3 3 0 0 1 6 0v2h.5A1.5 1.5 0 0 1 13 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13.5v-5A1.5 1.5 0 0 1 4.5 7H5Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"/></svg>';
@@ -1338,12 +1354,12 @@ function screenshotView(g) {
     })
     .join(
       '',
-    )}</div>${g.hints.includes(3) ? `<p class="hint-text hint-title">Main title: ${esc(maskTitle(a.englishTitle || a.alternativeTitle || a.title))}<br>Japanese title: ${esc(maskTitle(a.japaneseTitle || a.title))}</p>` : ''}${!submitted ? `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', 'Which anime is this?')}<button class="btn" type="submit">Check answer</button></div><div class="form-actions"><span class="subtle">${fmt(roundScore('screenshot', {correct: true, hints: g.hints.length}))} points available</span>${button('giveup', 'Give up', 'btn ghost small')}</div></form>` : ''}`;
+    )}</div>${g.hints.includes(3) ? `<p class="hint-text hint-title">Main title: ${esc(maskTitle(a.englishTitle || a.alternativeTitle || a.title))}<br>Japanese title: ${esc(maskTitle(a.japaneseTitle || a.title))}</p>` : ''}${!submitted ? `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', 'Which anime is this?')}<button class="btn" type="submit">${t("game.answer.check")}</button></div><div class="form-actions"><span class="subtle">${fmt(roundScore('screenshot', {correct: true, hints: g.hints.length}))} points available</span>${button('giveup', 'Give up', 'btn ghost small')}</div></form>` : ''}`;
 }
 function characterView(g) {
   const submitted = g.scores.length > g.index,
     answers = g.answers[g.index]?.entries || [];
-  return `<form data-form="characters">${submitted ? `<div class="round-score"><span>Your score</span><strong>${fmt(g.scores[g.index])}</strong></div>` : ''}<div class="character-grid">${g.questions[
+  return `<form data-form="characters">${submitted ? `<div class="round-score"><span>${t('game.score')}</span><strong>${fmt(g.scores[g.index])}</strong></div>` : ''}<div class="character-grid">${g.questions[
     g.index
   ]
     .map((id, i) => {
@@ -1356,7 +1372,7 @@ function characterView(g) {
     )}</div>${!submitted ? `<div class="answer-form">${submitControls('2,000 for the name · 500 for the anime')}</div>` : ''}</form>`;
 }
 function mediaElement(m, videoUnlocked, mode = 'audio', cover = null) {
-  if (!m) return '<p class="media-error">No clip is available for this question.</p>';
+  if (!m) return `<p class="media-error">${t('game.track.none')}</p>`;
   if (mode === 'video' && videoUnlocked && m.video)
     return `<div class="video-hint-layout ${selected === 'ending' ? 'with-cover' : ''}">${selected === 'ending' && cover ? `<figure class="ending-cover"><img id="${hintResource(cover, 'cover')}" alt="Blurred cover clue"><figcaption>Cover clue</figcaption></figure>` : ''}<div class="media-player"><div class="video-viewport" data-action="media-toggle" title="Click to play or pause"><video class="quiz-video" preload="metadata" playsinline data-start="zero" id="${hintResource(m.video, selected, selected === 'opening' ? m.videoWindow : undefined)}" aria-label="Blurred video clue"></video></div><p class="hint-processing" role="status">Preparing video… You can keep listening to the full audio.</p><div class="video-controls">${button('media-toggle', '▶', 'media-play', 'aria-label="Play video"')}<input id="video-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Video position"><span id="video-time" class="media-time">0:00</span><label class="volume-label" for="video-volume" aria-label="Video volume">♪</label><input id="video-volume" type="range" min="0" max="1" step="0.01" value="${savedVolume()}" aria-label="Video volume">${button('media-fullscreen', '⛶', 'media-fullscreen', 'aria-label="Fullscreen video"')}</div>${selected === 'opening' ? '<p class="video-window-note" role="status">Loading video window…</p>' : ''}</div></div>`;
   return `<div class="music-stage full-audio" id="music-stage"><audio controls preload="metadata" controlslist="nodownload" src="${esc(m.audio || m.video)}" aria-label="Full music track"></audio></div>`;
@@ -1369,7 +1385,7 @@ function musicView(g) {
     mode = g.musicMode || 'audio',
     protectedHintsAvailable = Boolean(m?.video);
   if (challengeUI.hardcore())
-    return `${mediaElement(m, false)}${!submitted ? `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', 'Which anime is this track from?')}<button class="btn" type="submit">Check answer</button></div><div class="form-actions">${button('giveup', 'Give up', 'btn ghost small')}</div></form>` : ''}`;
+    return `${mediaElement(m, false)}${!submitted ? `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', 'Which anime is this track from?')}<button class="btn" type="submit">${t("game.answer.check")}</button></div><div class="form-actions">${button('giveup', 'Give up', 'btn ghost small')}</div></form>` : ''}`;
   if (!clientHints && m?.video && !submitted && !hasHint && mode === 'audio')
     requestHint({source: m.video, kind: selected, window: m.videoWindow}).catch(() => {});
   const controls = protectedHintsAvailable
@@ -1382,7 +1398,7 @@ function musicView(g) {
         submitted && !hasHint ? 'disabled' : '',
       )
     : button('music-mode:audio', 'No video clue for this track', 'unlocked', 'disabled');
-  return `${mediaElement(m, hasHint && protectedHintsAvailable, mode, a.cover)}<div class="hint-buttons music-mode-buttons">${button('music-mode:audio', hintLabel('Audio only', mode === 'audio' ? 'Playing' : 'Listen'), mode === 'audio' ? 'unlocked' : '')}${controls}</div>${!submitted ? `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', 'Which anime is this track from?')}<button class="btn" type="submit">Check answer</button></div><div class="form-actions"><span class="subtle">${fmt(roundScore(selected, {correct: true, hints: g.hints.length}))} points available · complete audio track</span>${button('giveup', 'Give up', 'btn ghost small')}</div></form>` : ''}`;
+  return `${mediaElement(m, hasHint && protectedHintsAvailable, mode, a.cover)}<div class="hint-buttons music-mode-buttons">${button('music-mode:audio', hintLabel('Audio only', mode === 'audio' ? 'Playing' : 'Listen'), mode === 'audio' ? 'unlocked' : '')}${controls}</div>${!submitted ? `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', 'Which anime is this track from?')}<button class="btn" type="submit">${t("game.answer.check")}</button></div><div class="form-actions"><span class="subtle">${fmt(roundScore(selected, {correct: true, hints: g.hints.length}))} points available · complete audio track</span>${button('giveup', 'Give up', 'btn ghost small')}</div></form>` : ''}`;
 }
 const ANIDLE_MILESTONES = {13: 'Cover', 18: 'Synopsis', 22: 'Character'};
 function anidleTrack(g) {
@@ -1428,13 +1444,13 @@ function anidleView(g) {
     done = g.done;
   const form = done
     ? ''
-    : `<form class="answer-form anidle-form" data-form="anidle"><div class="form-line">${field('answer', 'Which anime is it?')}<button type="submit" class="btn">Guess</button></div><div class="form-actions">${!hardcore && g.attempt > 3 && clueTarget(g.attempt) ? button('skip-anidle', `Skip to ${g.attempt < 13 ? 'first' : g.attempt < 18 ? 'next' : 'last'} clue <small>guess ${clueTarget(g.attempt)}</small>`, 'btn secondary small') : '<span></span>'}${button('giveup', 'Give up', 'btn ghost small')}</div></form>`;
+    : `<form class="answer-form anidle-form" data-form="anidle"><div class="form-line">${field('answer', 'Which anime is it?')}<button type="submit" class="btn">${t("game.guess.button")}</button></div><div class="form-actions">${!hardcore && g.attempt > 3 && clueTarget(g.attempt) ? button('skip-anidle', `Skip to ${g.attempt < 13 ? 'first' : g.attempt < 18 ? 'next' : 'last'} clue <small>guess ${clueTarget(g.attempt)}</small>`, 'btn secondary small') : '<span></span>'}${button('giveup', 'Give up', 'btn ghost small')}</div></form>`;
   if (!g.guesses.length)
-    return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<p class="anidle-empty">Start with any anime you know. Each guess shows how close it is to the answer.</p>`;
+    return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<p class="anidle-empty">${t('anidle.intro')}</p>`;
   const head = ['Anime', 'Year', 'Studio', 'Source', 'Rating', 'Genres', 'Tags']
     .map((t) => `<th scope="col">${t}</th>`)
     .join('');
-  return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<div class="anidle-table-head"><div class="anidle-legend" aria-label="Colour key"><span><i class="is-hit"></i>Match</span><span><i class="is-near"></i>Close tag / narrowed</span><span><i class="is-miss"></i>No match</span><span>▲ later · higher&nbsp;&nbsp;▼ earlier · lower</span></div><div class="summary-toggle"><button type="button" data-action="toggle-summary" role="switch" aria-checked="${state.showSummary !== false}" aria-controls="anidle-summary">What you know <span class="switch ${state.showSummary !== false ? 'on' : ''}"></span></button></div></div><div class="anidle-table-wrap"><table class="anidle-table"><caption class="sr-only">Your guesses compared with the target anime</caption><thead><tr>${head}</tr></thead>${anidleSummaryView(g, target)}<tbody>${[
+  return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<div class="anidle-table-head"><div class="anidle-legend" aria-label="Colour key"><span><i class="is-hit"></i>${t('anidle.match')}</span><span><i class="is-near"></i>${t('anidle.close')}</span><span><i class="is-miss"></i>${t('anidle.no.match')}</span><span>▲ later · higher&nbsp;&nbsp;▼ earlier · lower</span></div><div class="summary-toggle"><button type="button" data-action="toggle-summary" role="switch" aria-checked="${state.showSummary !== false}" aria-controls="anidle-summary">What you know <span class="switch ${state.showSummary !== false ? 'on' : ''}"></span></button></div></div><div class="anidle-table-wrap"><table class="anidle-table"><caption class="sr-only">Your guesses compared with the target anime</caption><thead><tr>${head}</tr></thead>${anidleSummaryView(g, target)}<tbody>${[
     ...g.guesses,
   ]
     .reverse()
@@ -1461,7 +1477,7 @@ function resultView(g) {
   const score = g.scores[g.index],
     a = selected === 'character' ? null : anime(g.questions[g.index]),
     answer = g.answers[g.index];
-  return `<div class="result ${score === 0 ? 'wrong' : ''}" role="status"><strong>${score === 0 ? 'Question complete.' : 'Well spotted!'}</strong><div class="result-score">${fmt(score)} points</div>${a ? `<p>The answer: <strong>${titleMarkup(a)}</strong></p>` : ''}${answer?.value ? `<p class="subtle">Your answer: ${esc(answer.value)}</p>` : ''}${g.done ? `<p style="margin-top:8px">Category complete: ${fmt(g.scores.reduce((a, b) => a + b, 0))} / ${fmt(cat(selected).max)} points.</p><div class="result-actions">${button('show-overview', 'Overview')}${isLoop() ? button('loop-next', '⟳ Next loop round', 'btn ghost') : nextCategoryButton('btn ghost')}</div>` : button('continue', 'Next question')}</div>`;
+  return `<div class="result ${score === 0 ? 'wrong' : ''}" role="status"><strong>${t(score === 0 ? 'game.question.done' : 'game.good')}</strong><div class="result-score">${fmt(score)} points</div>${a ? `<p>The answer: <strong>${titleMarkup(a)}</strong></p>` : ''}${answer?.value ? `<p class="subtle">Your answer: ${esc(answer.value)}</p>` : ''}${g.done ? `<p style="margin-top:8px">Category complete: ${fmt(g.scores.reduce((a, b) => a + b, 0))} / ${fmt(cat(selected).max)} points.</p><div class="result-actions">${button('show-overview', 'Overview')}${isLoop() ? button('loop-next', '⟳ Next loop round', 'btn ghost') : nextCategoryButton('btn ghost')}</div>` : button('continue', 'Next question')}</div>`;
 }
 function statsView() {
   return statistics.view();
@@ -1525,7 +1541,7 @@ function libraryDetailView(a) {
           .slice(0, 12)
           .map(
             (c) =>
-              `<figure>${c.image ? `<img loading="lazy" decoding="async" ${fastSrc(c.image, 160, esc)} alt="">` : '<span class="cover-placeholder">♙</span>'}<figcaption>${esc(c.name)}</figcaption></figure>`,
+              `<figure>${c.image ? `<img loading="lazy" decoding="async" ${fastSrc(c.image, 160, esc)} alt="">` : '<span class="cover-placeholder">♙</span>'}<figcaption>${esc(localize(c.name))}</figcaption></figure>`,
           )
           .join('')}</div>`
       : ''
@@ -1542,11 +1558,11 @@ function libraryView() {
   const pageButtons = [...new Set([1, libraryPage - 1, libraryPage, libraryPage + 1, pages])]
     .filter((n) => n >= 1 && n <= pages)
     .sort((a, b) => a - b);
-  return `<section class="pool-heading"><div><span class="mode-label">Media pool</span><h1>Every anime in the quiz.</h1><p>Browse the scenes, characters and music behind your rounds. Heads-up: this page shows answers.</p></div><div class="pool-totals"><div><strong>${fmt(pack.anime.length)}</strong><span>anime</span></div><div><strong>${fmt(sum(counts.screenshot))}</strong><span>scene sets</span></div><div><strong>${fmt(sum(counts.character))}</strong><span>characters</span></div><div><strong>${fmt(sum(counts.opening) + sum(counts.ending))}</strong><span>tracks</span></div></div></section><div class="pool-toolbar"><div class="pool-search-field"><span aria-hidden="true">⌕</span><input id="library-search" type="search" value="${esc(libraryQuery)}" placeholder="Search a title, alias or character" autocomplete="off" aria-label="Search anime or characters"></div><label class="pool-select"><span>Genre</span><select id="library-genre"><option value="all">All genres</option>${libraryGenres()
+  return `<section class="pool-heading"><div><span class="mode-label">Media pool</span><h1>${t('library.title')}</h1><p>Browse the scenes, characters and music behind your rounds. Heads-up: this page shows answers.</p></div><div class="pool-totals"><div><strong>${fmt(pack.anime.length)}</strong><span>anime</span></div><div><strong>${fmt(sum(counts.screenshot))}</strong><span>scene sets</span></div><div><strong>${fmt(sum(counts.character))}</strong><span>characters</span></div><div><strong>${fmt(sum(counts.opening) + sum(counts.ending))}</strong><span>tracks</span></div></div></section><div class="pool-toolbar"><div class="pool-search-field"><span aria-hidden="true">⌕</span><input id="library-search" type="search" value="${esc(libraryQuery)}" placeholder="Search a title, alias or character" autocomplete="off" aria-label="Search anime or characters"></div><label class="pool-select"><span>${t('pool.genre')}</span><select id="library-genre"><option value="all">${t('pool.genre.all')}</option>${libraryGenres()
     .map((g) => `<option value="${esc(g)}" ${libraryGenre === g ? 'selected' : ''}>${esc(g)}</option>`)
     .join(
       '',
-    )}</select></label><label class="pool-select"><span>Sort</span><select id="library-sort">${LIBRARY_SORTS.map(([id, label]) => `<option value="${id}" ${librarySort === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div class="pool-chips" role="group" aria-label="Category">${[['all', 'All', ''], ...CATEGORIES.map((c) => [c.id, c.name, catIcon(c.id)])].map(([id, label, icon]) => button('library-cat:' + id, `${icon ? `<span aria-hidden="true">${icon}</span> ` : ''}${label}`, 'pool-chip' + (libraryCategory === id ? ' selected' : ''), `aria-pressed="${libraryCategory === id}"`)).join('')}</div><p class="pool-results-count" id="pool-results">${fmt(filtered.length)} anime${pages > 1 ? ` · page ${libraryPage} of ${pages}` : ''}${filteredView ? ` · ${button('clear-library', 'Clear filters', 'link-button')}` : ''}</p><div class="pool-grid">${!visible.length ? `<div class="library-empty" role="status"><h3>No anime found</h3><p>Try another title or character name, or loosen the filters.</p>${button('clear-library', 'Clear filters', 'btn ghost small')}</div>` : visible.map(libraryCard).join('')}</div>${pages > 1 ? `<nav class="library-pagination" aria-label="Pages">${button('library-page:' + String(libraryPage - 1), '‹', 'btn ghost small', 'aria-label="Previous page" ' + (libraryPage <= 1 ? 'disabled' : ''))}${pageButtons.map((n, i) => `${i && n - pageButtons[i - 1] > 1 ? '<span class="page-gap">…</span>' : ''}${button('library-page:' + n, String(n), 'btn ghost small page-number' + (n === libraryPage ? ' selected' : ''), n === libraryPage ? 'aria-current="page"' : '')}`).join('')}${button('library-page:' + String(libraryPage + 1), '›', 'btn ghost small', 'aria-label="Next page" ' + (libraryPage >= pages ? 'disabled' : ''))}</nav>` : ''}<details class="pool-manage"><summary>Manage media pack · <strong>${esc(pack.name)}</strong></summary><p class="subtle">Export the pool, import your own pack, or go back to the default collection.</p><div class="library-tools">${button('export-pack', 'Export pack', 'btn secondary small')}${button('import-pack', 'Import pack', 'btn ghost small')}${packKey() !== starter.key ? button('restore-pack', 'Restore default pool', 'btn ghost small') : ''}<input type="file" id="import-file" accept="application/json,.json" hidden></div></details>${libraryDetail ? libraryDetailView(anime(libraryDetail)) : ''}${editing ? editorView(anime(editing)) : ''}`;
+    )}</select></label><label class="pool-select"><span>${t('pool.sort')}</span><select id="library-sort">${LIBRARY_SORTS.map(([id, label]) => `<option value="${id}" ${librarySort === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div class="pool-chips" role="group" aria-label="Category">${[['all', 'All', ''], ...CATEGORIES.map((c) => [c.id, c.name, catIcon(c.id)])].map(([id, label, icon]) => button('library-cat:' + id, `${icon ? `<span aria-hidden="true">${icon}</span> ` : ''}${label}`, 'pool-chip' + (libraryCategory === id ? ' selected' : ''), `aria-pressed="${libraryCategory === id}"`)).join('')}</div><p class="pool-results-count" id="pool-results">${fmt(filtered.length)} anime${pages > 1 ? ` · page ${libraryPage} of ${pages}` : ''}${filteredView ? ` · ${button('clear-library', 'Clear filters', 'link-button')}` : ''}</p><div class="pool-grid">${!visible.length ? `<div class="library-empty" role="status"><h3>${t('pool.no.results')}</h3><p>Try another title or character name, or loosen the filters.</p>${button('clear-library', 'Clear filters', 'btn ghost small')}</div>` : visible.map(libraryCard).join('')}</div>${pages > 1 ? `<nav class="library-pagination" aria-label="Pages">${button('library-page:' + String(libraryPage - 1), '‹', 'btn ghost small', 'aria-label="Previous page" ' + (libraryPage <= 1 ? 'disabled' : ''))}${pageButtons.map((n, i) => `${i && n - pageButtons[i - 1] > 1 ? '<span class="page-gap">…</span>' : ''}${button('library-page:' + n, String(n), 'btn ghost small page-number' + (n === libraryPage ? ' selected' : ''), n === libraryPage ? 'aria-current="page"' : '')}`).join('')}${button('library-page:' + String(libraryPage + 1), '›', 'btn ghost small', 'aria-label="Next page" ' + (libraryPage >= pages ? 'disabled' : ''))}</nav>` : ''}<details class="pool-manage"><summary>Manage media pack · <strong>${esc(pack.name)}</strong></summary><p class="subtle">Export the pool, import your own pack, or go back to the default collection.</p><div class="library-tools">${button('export-pack', 'Export pack', 'btn secondary small')}${button('import-pack', 'Import pack', 'btn ghost small')}${packKey() !== starter.key ? button('restore-pack', 'Restore default pool', 'btn ghost small') : ''}<input type="file" id="import-file" accept="application/json,.json" hidden></div></details>${libraryDetail ? libraryDetailView(anime(libraryDetail)) : ''}${editing ? editorView(anime(editing)) : ''}`;
 }
 function editorView(a) {
   return `<section class="panel editor" id="media-editor"><div class="section-top"><h2>${titleMarkup(a)}</h2>${button('close-editor', 'Close', 'btn ghost small')}</div><form data-form="editor"><div class="editor-body"><div class="field wide"><label for="screenshots">Screenshot URLs (one per line, up to three)</label><textarea name="screenshots" id="screenshots">${esc(
@@ -1798,7 +1814,7 @@ function help() {
   dialog.showModal();
 }
 function resolveTitle(value) {
-  return ids().find((a) => matches(value, [a.title])) || ids().find((a) => matches(value, a.aliases || []));
+  return ids().find((a) => matches(value, [a.title])) || ids().find((a) => matches(value, animeTitles(a)));
 }
 function finish(score, answer) {
   const s = session(),
@@ -2053,6 +2069,10 @@ async function handleAction(action) {
     dialog.showModal();
     return;
   }
+  if (action === 'shortcuts') {
+    shortcutHelp();
+    return;
+  }
   if (action === 'close-dialog') {
     dialog.close();
     stopAudio();
@@ -2262,9 +2282,9 @@ async function handleAction(action) {
     }
     try {
       await navigator.clipboard.writeText(result.copy);
-      toast('Result copied.');
+      toast(t('share.copied'));
     } catch {
-      dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">Share result</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="field"><textarea aria-label="Result to copy" readonly>${esc(result.copy)}</textarea></div><div class="hero-actions">${button('share-image', 'Download image', 'btn secondary small')}</div>`;
+      dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${t("share")}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="field"><textarea aria-label="Result to copy" readonly>${esc(result.copy)}</textarea></div><div class="hero-actions">${button('share-image', 'Download image', 'btn secondary small')}</div>`;
       dialog.showModal();
       dialog.querySelector('textarea').select();
     }
@@ -2440,7 +2460,7 @@ async function submit(form) {
       return;
     }
     const target = anime(g.questions[g.index]);
-    const correct = matches(value, [target.title, ...(target.aliases || [])]);
+    const correct = matches(value, animeTitles(target));
     finish(roundScore(selected, {correct, hints: g.hints.length}), {value: guess.title, correct});
     return;
   }
@@ -2464,7 +2484,7 @@ async function submit(form) {
       if (av && !resolveTitle(av)) invalid = true;
       return {
         character: matches(cv, [a.character, ...(a.characterAliases || [])]),
-        anime: matches(av, [a.title, ...(a.aliases || [])]),
+        anime: matches(av, animeTitles(a)),
         characterValue: cv,
         animeValue: av,
       };
@@ -2680,6 +2700,7 @@ app.addEventListener('keydown', (event) => {
     input.value = options[index].dataset.value;
     social.fieldInput(input);
     closeSuggestions();
+    if (input.id === 'answer') input.form?.requestSubmit();
   }
 });
 // Buttons that lead to a page behave like links: middle-click or Ctrl/⌘-click opens that page in a new tab.
@@ -2814,6 +2835,12 @@ app.addEventListener('input', (e) => {
   if (e.target.id === 'video-volume') video.volume = Number(e.target.value);
 });
 app.addEventListener('change', async (e) => {
+  if (e.target.id === 'display-language') {
+    saveLanguage(e.target.value);
+    render();
+    document.getElementById('display-language')?.focus();
+    return;
+  }
   if (await appearance.change(e.target)) return;
   if (statistics.change(e.target)) return;
   if (e.target.id === 'friends-day') {
@@ -3137,6 +3164,7 @@ const challengeUI = createChallengeUI(onlineQuestion);
 const reminders = createReminderSettings({
   user: () => currentUser, api: communityAPI, button, esc, render, inSettings: () => view === 'account',
 });
+attachShortcuts({app, dialog, handle: (action) => handleAction(action).catch(onError)});
 installServiceWorker();
 init();
 if (recoveryReturn) authDialog('reset');

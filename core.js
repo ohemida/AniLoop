@@ -46,6 +46,10 @@ export const CATEGORIES = [
   },
 ];
 export const MAX_SCORE = 100000;
+export function animeTitles(entry) {
+  return [entry.title, entry.englishTitle, entry.alternativeTitle, entry.japaneseTitle, entry.romajiTitle,
+    ...(entry.aliases || [])].filter(Boolean);
+}
 /** First archived daily (fresh start with the current anime library); the archive offers every day from here up to yesterday. */
 export const ARCHIVE_START = '2026-12-01';
 export function dayKey(date = new Date()) {

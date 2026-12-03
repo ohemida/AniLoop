@@ -1,3 +1,4 @@
+import {t, localize} from './i18n.js';
 import {challengeMode, HARDCORE, packs} from './themed-packs.js';
 
 export function createChallengeUI(ctx) {
@@ -53,16 +54,16 @@ export function createChallengeUI(ctx) {
   function view() {
     const status = error ? `<p class="media-error" role="alert">${esc(error)}</p>` : '';
     if (!ctx.user())
-      return `<section class="community-intro"><h1>Themed packs &amp; Hardcore</h1><p>Sign in to play a challenge.</p>${button('login', 'Sign in')}</section>`;
+      return `<section class="community-intro"><h1>${esc(t('pack.title'))}</h1><p>${t('challenge.signin')}</p>${button('login', 'Sign in')}</section>`;
     if (!run) {
-      return `<section class="community-intro"><h1>Themed packs &amp; Hardcore</h1></section>${status}<div class="room-create-grid">${[HARDCORE, ...packs].map((mode) =>
-        `<article class="room-mode-card"><h2>${esc(mode.name)}</h2><p>${esc(mode.description || 'Five hard questions. Fifteen seconds per question, audio-only themes and no clues.')}</p><div class="hero-actions">${button('challenge:start:' + mode.id, 'Play')}${mode.ranked ? button('challenge:board:' + mode.id, 'Leaderboard', 'btn ghost small') : '<span class="subtle">Practice</span>'}</div></article>`,
+      return `<section class="community-intro"><h1>${esc(t('pack.title'))}</h1></section>${status}<div class="room-create-grid">${[HARDCORE, ...packs].map((mode) =>
+        `<article class="room-mode-card"><h2>${esc(localize(mode.name))}</h2><p>${esc(localize(mode.description || t('challenge.desc')))}</p><div class="hero-actions">${button('challenge:start:' + mode.id, 'Play')}${mode.ranked ? button('challenge:board:' + mode.id, 'Leaderboard', 'btn ghost small') : `<span class="subtle">${t('challenge.practice')}</span>`}</div></article>`,
       ).join('')}</div>`;
     }
     const mode = challengeMode(run.mode);
     if (run.finished)
-      return `<section class="community-intro"><span class="mode-label">${esc(mode.name)}</span><h1>Challenge complete</h1><p>${fmt(run.score)} / 40,000 points</p>${run.badge ? '<span class="reward-claimed">✦ Hardcore finisher</span>' : ''}<div class="hero-actions">${button('challenge:close', 'Back to challenges')}${mode.ranked ? button('challenge:board:' + run.mode, 'Leaderboard', 'btn ghost') : ''}</div></section>${status}`;
-    return `<div class="game-heading"><div><span class="mode-label">${esc(mode.name)} · Question ${run.step + 1} / 5</span><h1>${ctx.category(run.category).name}</h1><p class="subtle">${fmt(run.score)} points</p></div>${hardcore() ? `<span id="challenge-timer" role="timer" class="duel-timer" aria-label="Time remaining">${clock()} s</span>` : ''}</div>${status}<section class="game-panel${hardcore() ? ' hardcore-round' : ''}" aria-label="Challenge question">${ctx.playable(run.game, run.category) ? ctx.question(run.game, run.category) : '<p class="media-error">This question needs the latest anime library.</p>'}</section><div class="hero-actions">${button('challenge:close', 'End challenge', 'btn ghost small')}</div>`;
+      return `<section class="community-intro"><span class="mode-label">${esc(localize(mode.name))}</span><h1>${t('challenge.done')}</h1><p>${fmt(run.score)} / 40,000 points</p>${run.badge ? `<span class="reward-claimed">✦ ${t('challenge.finisher')}</span>` : ''}<div class="hero-actions">${button('challenge:close', 'Back to challenges')}${mode.ranked ? button('challenge:board:' + run.mode, 'Leaderboard', 'btn ghost') : ''}</div></section>${status}`;
+    return `<div class="game-heading"><div><span class="mode-label">${esc(localize(mode.name))} · ${t('game.question', {current: run.step + 1, total: 5})}</span><h1>${localize(ctx.category(run.category).name)}</h1><p class="subtle">${fmt(run.score)} points</p></div>${hardcore() ? `<span id="challenge-timer" role="timer" class="duel-timer" aria-label="${t('game.time.left')}">${clock()} s</span>` : ''}</div>${status}<section class="game-panel${hardcore() ? ' hardcore-round' : ''}" aria-label="Challenge question">${ctx.playable(run.game, run.category) ? ctx.question(run.game, run.category) : `<p class="media-error">${t('game.needs.library')}</p>`}</section><div class="hero-actions">${button('challenge:close', 'End challenge', 'btn ghost small')}</div>`;
   }
 
   async function action(name) {
@@ -70,7 +71,7 @@ export function createChallengeUI(ctx) {
     if (prefix === 'challenge') {
       if (operation === 'board') await ctx.leaderboard(value);
       else if (operation === 'start') await send({action: 'start', mode: value});
-      else if (operation !== 'close' || !active() || confirm('End this challenge?')) await send({action: operation});
+      else if (operation !== 'close' || !active() || confirm(t('challenge.end.prompt'))) await send({action: operation});
       return true;
     }
     if (!active()) return false;

@@ -179,7 +179,9 @@ class Community:
         return ''.join(c for c in unicodedata.normalize('NFKD',str(value or '')).lower() if c.isalnum())
     def match(self,value,options):
         needle=self.normalize(value);return bool(needle) and any(needle==self.normalize(v) for v in options)
-    def title_match(self,value,anime):return self.match(value,[anime['title'],*anime.get('aliases',[])])
+    def title_match(self,value,anime):
+        names = [anime.get(key) for key in ('title','englishTitle','alternativeTitle','japaneseTitle','romajiTitle')]
+        return self.match(value,[name for name in names if name] + anime.get('aliases',[]))
     @staticmethod
     def same_series(a,b):
         # Seasons of one show share a 'series' key in the pool; in Anidle any of them counts (core.js sameSeries).
