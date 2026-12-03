@@ -1,6 +1,6 @@
 import {CATEGORIES, totalScore} from './core.js';
-import {FRAMES} from './assets/appearance.js';
-import {avatarMarkup} from './assets/friends-ui.js';
+import {avatarMarkup} from './assets/avatar.js';
+import {bannerClass, nameMarkup, celebrate} from './assets/cosmetics.js';
 export function createSocial(ctx) {
   const {esc, button: btn, fmt} = ctx;
   let room = null,
@@ -16,10 +16,6 @@ export function createSocial(ctx) {
   const active = () => ctx.getView() === 'room' && room?.session;
   const fire =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2c1 6-5 6-3 11 1-3 3-3 4-5 5 4 6 7 4 11-3 5-11 3-12-2-1-4 1-7 4-9-1 4 0 5 1 5-1-4 3-6 2-11Z" fill="currentColor"/></svg>';
-  const frameClass = () =>
-    rewards?.equipped && rewards.equipped !== 'classic' && FRAMES.some((f) => f.id === rewards.equipped)
-      ? 'frame-' + rewards.equipped
-      : '';
   function streakMarkup() {
     return `<span class="streak-flame">${fire}</span><strong>${rewards?.streak || 0}</strong><span>day streak</span>`;
   }
@@ -65,12 +61,14 @@ export function createSocial(ctx) {
       )
       .join('')}</div></section>${ctx.appearanceTeaser()}`;
   }
-  const playerAvatar = (player) => avatarMarkup(player.username, player.pictureUrl, esc, player.frame);
+  const playerAvatar = (player) =>
+    avatarMarkup(player.username, player.id === ctx.user()?.id ? ctx.avatarUrl() || player.pictureUrl : player.pictureUrl, esc, player.frame);
+  const playerClass = (player) => 'room-player' + (player.id === ctx.user()?.id ? ' self' : '') + bannerClass(player);
   const playerInfo = (player) =>
-    `<span><strong>${esc(player.username)}</strong><small>${player.host ? 'Host' : player.id === ctx.user()?.id ? 'You' : 'Player'}${room.phase === 'playing' ? ' · ' + (player.ready ? 'Finished' : 'Thinking…') : ''}</small></span>${room.mode === 'party' ? `<b>${fmt(player.score)}</b>` : ''}${room.hostId === ctx.user()?.id && player.id !== ctx.user()?.id ? btn('social:kick:' + player.id, '×', 'remove-player', 'aria-label="Remove ' + esc(player.username) + '"') : ''}`;
+    `<span><strong>${nameMarkup(player.username, player, esc)}</strong><small>${player.host ? 'Host' : player.id === ctx.user()?.id ? 'You' : 'Player'}${room.phase === 'playing' ? ' · ' + (player.ready ? 'Finished' : 'Thinking…') : ''}</small></span>${room.mode === 'party' ? `<b>${fmt(player.score)}</b>` : ''}${room.hostId === ctx.user()?.id && player.id !== ctx.user()?.id ? btn('social:kick:' + player.id, '×', 'remove-player', 'aria-label="Remove ' + esc(player.username) + '"') : ''}`;
   function roster() {
     if (!room) return '';
-    return `<div class="room-players">${room.players.map((player) => `<div class="room-player ${player.id === ctx.user()?.id ? 'self' : ''}" data-player="${esc(String(player.id))}" data-avatar="${esc(playerAvatar(player))}">${playerAvatar(player)}<div class="room-player-info">${playerInfo(player)}</div></div>`).join('')}</div>`;
+    return `<div class="room-players">${room.players.map((player) => `<div class="${playerClass(player)}" data-player="${esc(String(player.id))}" data-avatar="${esc(playerAvatar(player))}">${playerAvatar(player)}<div class="room-player-info">${playerInfo(player)}</div></div>`).join('')}</div>`;
   }
   /** Room polls every 1.5 s. Rebuilding the list each time restarted avatar images and animated frames,
    * so only rows whose content changed are touched, and the avatar only when it really changed. */
@@ -90,6 +88,8 @@ export function createSocial(ctx) {
         avatar = playerAvatar(player),
         info = playerInfo(player),
         infoEl = row.querySelector('.room-player-info');
+      const classes = playerClass(player);
+      if (row.className !== classes) row.className = classes;
       if (row.dataset.avatar !== avatar) {
         row.querySelector('.player-avatar')?.remove();
         row.insertAdjacentHTML('afterbegin', avatar);
@@ -287,6 +287,10 @@ export function createSocial(ctx) {
         ...extra,
       });
       setRoom(data.room, true);
+      const game = room?.session?.games[snapshot.category];
+      if (action === 'answer' && !snapshot.ready && room?.ready && game?.scores[snapshot.questionIndex] > 0) {
+        celebrate(rewards?.slots?.effect);
+      }
     } catch (cause) {
       try {
         setRoom((await ctx.api('/api/rooms/view?code=' + snapshot.code)).room);
@@ -541,7 +545,6 @@ export function createSocial(ctx) {
     answer,
     dailyPanel,
     sidebar,
-    frameClass,
     clear,
     boot,
     tick,

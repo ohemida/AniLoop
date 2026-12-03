@@ -4,6 +4,8 @@ from pathlib import Path
 from collections import defaultdict,deque
 from contextlib import contextmanager
 
+from cosmetics import COSMETICS, DEFAULT_LOOK
+
 class APIError(Exception):
     def __init__(self,message,status=400):self.message=message;self.status=status
 
@@ -21,8 +23,26 @@ class Community:
             CREATE TABLE IF NOT EXISTS scores(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,mode TEXT NOT NULL,seed TEXT NOT NULL,score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 100000),breakdown TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(user_id,mode,seed));
             CREATE INDEX IF NOT EXISTS scores_ranking ON scores(mode,created,score);
             CREATE TABLE IF NOT EXISTS account_roles(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,role TEXT NOT NULL CHECK(role='admin'));
+            CREATE TABLE IF NOT EXISTS wallets(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,shards INTEGER NOT NULL DEFAULT 0 CHECK(shards>=0),equipped TEXT NOT NULL DEFAULT 'classic');
+            CREATE TABLE IF NOT EXISTS equipped_cosmetics(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,slot TEXT NOT NULL,item TEXT NOT NULL,PRIMARY KEY(user_id,slot));
             CREATE TABLE IF NOT EXISTS profile_pictures(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,image BLOB NOT NULL);
             ''')
+    @staticmethod
+    def add_public_looks(db, players, id_field='id'):
+        if not players:
+            return
+        by_id = {player[id_field]: player for player in players}
+        marks = ','.join('?' for _ in by_id)
+        for player in players:
+            player.update(DEFAULT_LOOK)
+        for uid, frame in db.execute(f'SELECT user_id,equipped FROM wallets WHERE user_id IN ({marks})', tuple(by_id)):
+            if COSMETICS.get(frame, {}).get('type') == 'frame':
+                by_id[uid]['frame'] = frame
+        fields = {'title': 'title', 'name': 'nameStyle', 'banner': 'banner'}
+        for uid, slot, item in db.execute(f'SELECT user_id,slot,item FROM equipped_cosmetics WHERE user_id IN ({marks})', tuple(by_id)):
+            if slot in fields and COSMETICS.get(item, {}).get('type') == slot:
+                by_id[uid][fields[slot]] = item
+
     def is_admin(self,user):
         if not user:return False
         with self.db() as db:
@@ -34,6 +54,7 @@ class Community:
             if not db.execute("SELECT 1 FROM account_roles WHERE user_id=? AND role='admin'",(user['id'],)).fetchone():raise APIError('Administrator access required.',403)
             tables={r['name'] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             players=[dict(r) for r in db.execute("SELECT u.id,u.username,u.created,COALESCE(w.shards,0) AS shards,COALESCE(r.role,'none') AS role FROM users u LEFT JOIN wallets w ON w.user_id=u.id LEFT JOIN account_roles r ON r.user_id=u.id ORDER BY u.id DESC LIMIT 100")] if 'wallets' in tables else []
+            self.add_public_looks(db, players)
             reports=[dict(r) for r in db.execute('SELECT id,title,category,steps,expected,actual,created FROM bug_reports ORDER BY created DESC LIMIT 100')] if 'bug_reports' in tables else []
             return {'accountCount':db.execute('SELECT COUNT(*) FROM users').fetchone()[0],'players':players,'reports':reports}
     def admin_change(self,user,payload):
@@ -143,7 +164,7 @@ class Community:
                 import base64
                 result['profilePicture']='data:image/png;base64,'+base64.b64encode(picture['image']).decode()
             tables={row['name'] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            for table,key in [('scores','scores'),('daily_claims','dailyClaims'),('wallets','wallet'),('cosmetics','cosmetics')]:
+            for table,key in [('scores','scores'),('daily_claims','dailyClaims'),('wallets','wallet'),('cosmetics','cosmetics'),('equipped_cosmetics','equippedCosmetics')]:
                 if table in tables:result[key]=[dict(row) for row in db.execute(f'SELECT * FROM {table} WHERE user_id=?',(user['id'],))]
             if 'friendships' in tables:result['friendships']=[dict(row) for row in db.execute('SELECT * FROM friendships WHERE user_low=? OR user_high=?',(user['id'],user['id']))]
             if 'rooms' in tables and 'room_members' in tables:
@@ -221,4 +242,6 @@ class Community:
         now=int(time.time());since=0 if period=='all' else now-7*86400 if period=='week' else now-now%86400
         with self.db() as db:
             rows=db.execute('SELECT u.id,u.username,MAX(s.score) AS score,COUNT(*) AS rounds,MIN(s.created) AS first_result FROM scores s JOIN users u ON u.id=s.user_id WHERE s.mode=? AND s.created>=? GROUP BY u.id ORDER BY score DESC,rounds DESC,first_result ASC,u.username COLLATE NOCASE ASC LIMIT 100',(mode,since)).fetchall()
-        return {'mode':mode,'period':period,'entries':[{'rank':i+1,'userId':r['id'],'username':r['username'],'score':r['score'],'rounds':r['rounds']} for i,r in enumerate(rows)]}
+            entries = [{'rank': i+1, 'userId': r['id'], 'username': r['username'], 'score': r['score'], 'rounds': r['rounds']} for i,r in enumerate(rows)]
+            self.add_public_looks(db, entries, 'userId')
+        return {'mode': mode, 'period': period, 'entries': entries}

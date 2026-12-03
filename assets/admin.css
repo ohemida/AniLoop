@@ -218,11 +218,15 @@ button:disabled {
   text-align: center;
   margin: 0;
 }
-.picture img {
-  border-radius: 50%;
-  object-fit: cover;
-  display: block;
-  margin: 0 auto 8px;
+.admin-review-avatar {
+  --avatar-size: 96px;
+  margin: 10px auto 16px;
+}
+.admin-player-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 .picture h3 {
   font-size: 0.95rem;

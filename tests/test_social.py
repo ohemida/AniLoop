@@ -17,6 +17,26 @@ class SocialTests(unittest.TestCase):
     def start(self,mode='coop'):
         room=self.rooms.create(self.host,mode)['room'];self.rooms.join(self.friend,room['code']);room=self.rooms.get(self.host,room['code'])['room'];return self.rooms.action(self.host,room['code'],{'action':'start','revision':room['revision']})['room']
     def act(self,room,action,user=None,**extra):return self.rooms.action(user or self.host,room['code'],{'action':action,'revision':room['revision'],**extra})['room']
+    def test_local_room_and_leaderboard_share_cosmetics_without_private_pictures(self):
+        with self.community.db() as db:
+            db.execute("INSERT INTO wallets VALUES(1,15000,'classic')")
+        for item in ('galaxy', 'title-sleuth', 'name-ice', 'banner-dusk', 'effect-sparkle'):
+            self.rewards.cosmetic(self.host, item)
+        self.community.submit(self.host, complete_round(self.community))
+        room = self.start('party')
+        other_view = self.rooms.get(self.friend, room['code'])['room']
+        board = self.community.leaderboard()
+        for profile in (board['entries'][0], other_view['players'][0]):
+            self.assertEqual(profile['frame'], 'galaxy')
+            self.assertEqual(profile['title'], 'title-sleuth')
+            self.assertEqual(profile['nameStyle'], 'name-ice')
+            self.assertEqual(profile['banner'], 'banner-dusk')
+            self.assertNotIn('pictureUrl', profile)
+        wallet = self.rewards.cosmetic(self.host, 'title-none', True)['rewards']
+        self.assertEqual(wallet['slots']['title'], 'title-rookie')
+        self.assertEqual(wallet['slots']['effect'], 'effect-sparkle')
+        self.assertEqual(wallet['equipped'], 'galaxy')
+
     def test_room_membership_start_and_host_rules(self):
         room=self.rooms.create(self.host,'party')['room']
         with self.assertRaises(APIError):self.act(room,'start')
@@ -94,15 +114,15 @@ class SocialTests(unittest.TestCase):
             db.execute('INSERT INTO wallets VALUES(1,600,\'classic\')')
         run=complete_round(self.community);run.update(mode='daily',seed=today.isoformat()+':'+self.community.pack_key)
         state=self.rewards.claim(self.host,run);self.assertEqual(state['earned'],150);self.assertEqual(state['rewards']['balance'],750);self.assertEqual(state['rewards']['streak'],7);self.assertTrue(state['rewards']['milestones'][1]['unlocked'])
-        wallet=self.rewards.cosmetic(self.host,'orbit')['rewards'];self.assertEqual(wallet['balance'],250);self.assertEqual(wallet['equipped'],'orbit')
+        wallet=self.rewards.cosmetic(self.host,'orbit')['rewards'];self.assertEqual(wallet['balance'],100);self.assertEqual(wallet['equipped'],'orbit')
         with self.assertRaises(APIError):self.rewards.cosmetic(self.host,'orbit')
         with self.assertRaises(APIError):self.rewards.cosmetic(self.host,'starlit')
         self.assertEqual(self.rewards.cosmetic(self.host,'classic',True)['rewards']['equipped'],'classic')
     def test_new_frames_preserve_old_inventory_and_charge_once(self):
         with self.community.db() as db:
-            db.execute("INSERT INTO wallets VALUES(1,3000,'orbit')")
+            db.execute("INSERT INTO wallets VALUES(1,4050,'orbit')")
             db.execute("INSERT INTO cosmetics VALUES(1,'orbit')")
-        for item,price in [('fern',450),('ink',750),('lunar',1250)]:
+        for item,price in [('fern',400),('ink',900),('lunar',2200)]:
             before=self.rewards.get(self.host)['balance']
             wallet=self.rewards.cosmetic(self.host,item)['rewards']
             self.assertEqual(wallet['balance'],before-price);self.assertEqual(wallet['equipped'],item)

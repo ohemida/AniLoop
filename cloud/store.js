@@ -53,7 +53,7 @@ export class CloudRepository {
         new URLSearchParams({
           key: 'in.(' + unique.map((id) => `"account:${id}"`).join(',') + ')',
           select:
-            'owner_id,equipped:value->>equipped,owned:value->owned,pictureStatus:value->>pictureStatus,hasPicture:value->>pictureType',
+            'owner_id,equipped:value->>equipped,owned:value->owned,slots:value->slots,pictureStatus:value->>pictureStatus,hasPicture:value->>pictureType',
         }),
     );
   }

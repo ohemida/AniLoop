@@ -71,6 +71,7 @@ class Friends:
                 profile={'userId':row['id'],'username':row['username']}
                 if row['status']=='accepted':people.append({**profile,'isSelf':False})
                 else:(outgoing if row['requested_by']==user['id'] else incoming).append(profile)
+            self.community.add_public_looks(db, people + incoming + outgoing, 'userId')
             ids=[p['userId'] for p in people];marks=','.join('?' for _ in ids)
             daily=db.execute(f"SELECT user_id,seed,score,breakdown FROM scores WHERE user_id IN ({marks}) AND mode='daily' AND seed>=? AND seed<=?",(*ids,days[0],days[-1])).fetchall()
             infinity=db.execute(f"SELECT user_id,MAX(score) AS best,COUNT(*) AS rounds FROM scores WHERE user_id IN ({marks}) AND mode='infinity' GROUP BY user_id",ids).fetchall()

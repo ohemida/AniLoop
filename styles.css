@@ -103,12 +103,6 @@ nav button.active {
   display: flex;
   align-items: center;
 }
-.avatar {
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-}
 .subtle {
   color: var(--muted);
   font-size: 0.87rem;
@@ -1073,10 +1067,9 @@ nav .active small {
   font-size: 0.75rem;
 }
 .avatar {
+  --avatar-size: 33px;
   background: #333044;
   color: #c9c1e7;
-  width: 33px;
-  height: 33px;
   font-size: 0.8rem;
 }
 .page {
@@ -3878,18 +3871,6 @@ audio {
   height: 88px;
   margin-bottom: 12px;
 }
-.profile-avatar {
-  display: grid;
-  place-items: center;
-  width: 70px;
-  height: 70px;
-  border-radius: 20px;
-  background: #241d29;
-  border: 1px solid #65516f;
-  color: #d1bedb;
-  font-size: 1.4rem;
-  margin-bottom: 20px;
-}
 .account-form {
   display: grid;
   gap: 18px;
@@ -4347,26 +4328,6 @@ audio {
 }
 .cosmetic-card .profile-avatar {
   margin: 8px 0 10px;
-}
-.frame-silver {
-  border: 2px solid #bbb8c5 !important;
-  box-shadow: 0 0 0 3px #28272c !important;
-}
-.frame-orbit {
-  border: 2px solid #b28ac7 !important;
-  outline: 1px solid #755481;
-  outline-offset: 4px;
-  box-shadow: inset 0 0 0 3px #211627 !important;
-}
-.frame-starlit {
-  border: 2px dashed #d4b8df !important;
-  outline: 1px solid #65516f;
-  outline-offset: 4px;
-  box-shadow: inset 0 0 0 3px #211627 !important;
-}
-.avatar.frame-orbit,
-.avatar.frame-starlit {
-  outline-offset: 2px;
 }
 .delete-confirm input {
   flex-shrink: 0;
@@ -6017,26 +5978,16 @@ body::before {
   margin-top: 10px;
 }
 .appearance-avatar {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  min-width: 64px;
-  border-radius: 50%;
+  --avatar-size: 64px;
   font-size: 1.15rem;
   font-weight: 500;
   background: #242329;
   color: #e4dce9;
   border: 1px solid #544b5a;
-  flex-shrink: 0;
-  isolation: isolate;
 }
 .appearance-avatar.large {
-  width: 100px;
-  height: 100px;
+  --avatar-size: 100px;
   font-size: 1.9rem;
-  min-width: 100px;
 }
 .frame-starlit::after {
   content: '✦';
@@ -6075,11 +6026,6 @@ body::before {
   line-height: 1;
   border-radius: 50%;
   padding: 0 3px;
-}
-.avatar.frame-fern,
-.avatar.frame-ink,
-.avatar.frame-lunar {
-  position: relative;
 }
 .appearance-wallet {
   padding: 22px 4px;
@@ -6458,9 +6404,7 @@ body::before {
   padding: 8px;
 }
 .teaser-frames .appearance-avatar {
-  width: 43px;
-  height: 43px;
-  min-width: 43px;
+  --avatar-size: 43px;
   font-size: 0.8rem;
 }
 .appearance-teaser > div:nth-child(2) {
@@ -6568,7 +6512,6 @@ body::before {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .appearance-avatar,
   .profile-showcase::before,
   body::before {
     transition: none !important;
@@ -6949,14 +6892,6 @@ body::before {
     overflow-wrap: anywhere;
   }
 }
-/* Own pictures remain inside existing cosmetic frames; public views use initials. */
-.profile-avatar .own-profile-picture {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: inherit;
-}
 .profile-picture-editor {
   display: flex;
   gap: 24px;
@@ -6964,8 +6899,7 @@ body::before {
   margin: 24px 0;
 }
 .profile-picture-editor > .profile-avatar {
-  width: 112px;
-  height: 112px;
+  --avatar-size: 112px;
   flex-shrink: 0;
 }
 .profile-picture-editor > div {
@@ -7159,15 +7093,33 @@ body::before {
   }
 }
 
-.account-entry .avatar .own-profile-picture {
+/* Avatar decorations live on the frame; the image follows its shape. */
+.aniloop-avatar {
+  --frame-unit: clamp(0.75px, calc(var(--avatar-size) / 44), 2px);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--avatar-size);
+  block-size: var(--avatar-size);
+  flex: none;
+  border-radius: 50%;
+  isolation: isolate;
+}
+.aniloop-avatar .avatar-image {
+  position: absolute;
+  inset: 0;
   display: block;
-  width: 100%;
-  height: 100%;
+  inline-size: 100%;
+  block-size: 100%;
   object-fit: cover;
   border-radius: inherit;
 }
+.aniloop-avatar::before,
+.aniloop-avatar::after {
+  pointer-events: none;
+}
 
-/* Premium frames (also shown around other players' avatars) */
+/* Profile frames */
 .frame-sakura,
 .frame-neon,
 .frame-ember,
@@ -7184,7 +7136,7 @@ body::before {
   box-shadow:
     0 0 0 3px #111,
     0 0 0 5px #f0a6c4,
-    0 0 14px 2px rgba(240, 166, 196, 0.35);
+    0 0 calc(14 * var(--frame-unit)) calc(2 * var(--frame-unit)) rgba(240, 166, 196, 0.35);
 }
 .frame-sakura::after {
   content: '✿';
@@ -7198,13 +7150,14 @@ body::before {
   text-shadow: 0 0 6px rgba(255, 170, 205, 0.7);
 }
 .frame-neon {
+  box-shadow: 0 0 0 calc(3 * var(--frame-unit)) #ff4fd8, 0 0 calc(10 * var(--frame-unit)) #ff4fd870;
   animation: frame-neon 3.2s ease-in-out infinite;
 }
 .frame-ember {
   box-shadow:
     0 0 0 3px #140b06,
     0 0 0 5px #ff7a2f,
-    0 0 16px 3px rgba(255, 98, 30, 0.45);
+    0 0 calc(16 * var(--frame-unit)) calc(3 * var(--frame-unit)) rgba(255, 98, 30, 0.45);
   animation: frame-ember 1.8s ease-in-out infinite alternate;
 }
 .frame-ember::after {
@@ -7219,9 +7172,11 @@ body::before {
   text-shadow: 0 0 6px rgba(255, 150, 40, 0.8);
 }
 .frame-aurora {
+  box-shadow: 0 0 0 calc(3 * var(--frame-unit)) #3ee6b0, 0 0 calc(10 * var(--frame-unit)) #3ee6b070;
   animation: frame-aurora 7s linear infinite;
 }
 .frame-holo {
+  box-shadow: 0 0 0 calc(3 * var(--frame-unit)) #9affe1, 0 0 calc(10 * var(--frame-unit)) #9affe170;
   animation: frame-holo 4s linear infinite;
 }
 .frame-holo::after {
@@ -7239,20 +7194,27 @@ body::before {
     0 0 0 3px #07060f,
     0 0 0 5px #5b4bd6,
     0 0 0 7px #07060f,
-    0 0 18px 6px rgba(107, 84, 255, 0.4);
+    0 0 calc(18 * var(--frame-unit)) calc(6 * var(--frame-unit)) rgba(107, 84, 255, 0.4);
   animation: frame-galaxy 5s ease-in-out infinite;
 }
+.frame-galaxy::before,
 .frame-galaxy::after {
-  content: '✦';
   position: absolute;
-  right: -14%;
-  top: -10%;
+  inset: -18%;
   color: #cfc7ff;
   font-size: 0.9em;
   line-height: 1;
-  animation: frame-orbit 8s linear infinite;
-  transform-origin: -150% 160%;
   text-shadow: 0 0 8px #8f7dff;
+  animation: frame-orbit 8s linear infinite;
+}
+.frame-galaxy::before {
+  content: '✦';
+  text-align: end;
+}
+.frame-galaxy::after {
+  content: '✧';
+  display: grid;
+  align-items: end;
 }
 @keyframes frame-neon {
   0%,
@@ -7260,13 +7222,13 @@ body::before {
     box-shadow:
       0 0 0 2px #0b0b10,
       0 0 0 4px #ff4fd8,
-      0 0 14px 4px rgba(255, 79, 216, 0.55);
+      0 0 calc(14 * var(--frame-unit)) calc(4 * var(--frame-unit)) rgba(255, 79, 216, 0.55);
   }
   50% {
     box-shadow:
       0 0 0 2px #0b0b10,
       0 0 0 4px #4fe3ff,
-      0 0 14px 4px rgba(79, 227, 255, 0.55);
+      0 0 calc(14 * var(--frame-unit)) calc(4 * var(--frame-unit)) rgba(79, 227, 255, 0.55);
   }
 }
 @keyframes frame-ember {
@@ -7274,13 +7236,13 @@ body::before {
     box-shadow:
       0 0 0 3px #140b06,
       0 0 0 5px #ff7a2f,
-      0 0 12px 2px rgba(255, 98, 30, 0.35);
+      0 0 calc(12 * var(--frame-unit)) calc(2 * var(--frame-unit)) rgba(255, 98, 30, 0.35);
   }
   to {
     box-shadow:
       0 0 0 3px #140b06,
       0 0 0 5px #ffb347,
-      0 0 20px 5px rgba(255, 120, 40, 0.55);
+      0 0 calc(20 * var(--frame-unit)) calc(5 * var(--frame-unit)) rgba(255, 120, 40, 0.55);
   }
 }
 @keyframes frame-aurora {
@@ -7288,25 +7250,25 @@ body::before {
     box-shadow:
       0 0 0 3px #071012,
       0 0 0 5px #3ee6b0,
-      0 0 16px 4px rgba(62, 230, 176, 0.4);
+      0 0 calc(16 * var(--frame-unit)) calc(4 * var(--frame-unit)) rgba(62, 230, 176, 0.4);
   }
   33% {
     box-shadow:
       0 0 0 3px #071012,
       0 0 0 5px #6f8bff,
-      0 0 16px 4px rgba(111, 139, 255, 0.4);
+      0 0 calc(16 * var(--frame-unit)) calc(4 * var(--frame-unit)) rgba(111, 139, 255, 0.4);
   }
   66% {
     box-shadow:
       0 0 0 3px #071012,
       0 0 0 5px #c47bff,
-      0 0 16px 4px rgba(196, 123, 255, 0.4);
+      0 0 calc(16 * var(--frame-unit)) calc(4 * var(--frame-unit)) rgba(196, 123, 255, 0.4);
   }
   100% {
     box-shadow:
       0 0 0 3px #071012,
       0 0 0 5px #3ee6b0,
-      0 0 16px 4px rgba(62, 230, 176, 0.4);
+      0 0 calc(16 * var(--frame-unit)) calc(4 * var(--frame-unit)) rgba(62, 230, 176, 0.4);
   }
 }
 @keyframes frame-holo {
@@ -7314,31 +7276,31 @@ body::before {
     box-shadow:
       0 0 0 3px #111,
       0 0 0 5px #ff9ad5,
-      0 0 12px 2px rgba(255, 154, 213, 0.35);
+      0 0 calc(12 * var(--frame-unit)) calc(2 * var(--frame-unit)) rgba(255, 154, 213, 0.35);
   }
   25% {
     box-shadow:
       0 0 0 3px #111,
       0 0 0 5px #9affe1,
-      0 0 12px 2px rgba(154, 255, 225, 0.35);
+      0 0 calc(12 * var(--frame-unit)) calc(2 * var(--frame-unit)) rgba(154, 255, 225, 0.35);
   }
   50% {
     box-shadow:
       0 0 0 3px #111,
       0 0 0 5px #a5b4ff,
-      0 0 12px 2px rgba(165, 180, 255, 0.35);
+      0 0 calc(12 * var(--frame-unit)) calc(2 * var(--frame-unit)) rgba(165, 180, 255, 0.35);
   }
   75% {
     box-shadow:
       0 0 0 3px #111,
       0 0 0 5px #fff59a,
-      0 0 12px 2px rgba(255, 245, 154, 0.35);
+      0 0 calc(12 * var(--frame-unit)) calc(2 * var(--frame-unit)) rgba(255, 245, 154, 0.35);
   }
   100% {
     box-shadow:
       0 0 0 3px #111,
       0 0 0 5px #ff9ad5,
-      0 0 12px 2px rgba(255, 154, 213, 0.35);
+      0 0 calc(12 * var(--frame-unit)) calc(2 * var(--frame-unit)) rgba(255, 154, 213, 0.35);
   }
 }
 @keyframes frame-shine {
@@ -7357,14 +7319,14 @@ body::before {
       0 0 0 3px #07060f,
       0 0 0 5px #5b4bd6,
       0 0 0 7px #07060f,
-      0 0 14px 4px rgba(107, 84, 255, 0.35);
+      0 0 calc(14 * var(--frame-unit)) calc(4 * var(--frame-unit)) rgba(107, 84, 255, 0.35);
   }
   50% {
     box-shadow:
       0 0 0 3px #07060f,
       0 0 0 5px #8e7cff,
       0 0 0 7px #07060f,
-      0 0 22px 8px rgba(143, 124, 255, 0.5);
+      0 0 calc(22 * var(--frame-unit)) calc(8 * var(--frame-unit)) rgba(143, 124, 255, 0.5);
   }
 }
 @keyframes frame-orbit {
@@ -7389,6 +7351,7 @@ body::before {
   .frame-galaxy,
   .frame-sakura::after,
   .frame-holo::after,
+  .frame-galaxy::before,
   .frame-galaxy::after {
     animation: none !important;
   }
@@ -7400,7 +7363,7 @@ body::before {
     0 0 0 2px #111,
     0 0 0 4px #eef0f5,
     0 0 0 6px #7d828d,
-    0 0 12px 2px rgba(225, 230, 240, 0.22);
+    0 0 calc(12 * var(--frame-unit)) calc(2 * var(--frame-unit)) rgba(225, 230, 240, 0.22);
 }
 .frame-orbit {
   position: relative;
@@ -7426,7 +7389,7 @@ body::before {
   box-shadow:
     0 0 0 3px #111,
     0 0 0 5px #b1a3c9,
-    0 0 14px 2px rgba(177, 163, 201, 0.3);
+    0 0 calc(14 * var(--frame-unit)) calc(2 * var(--frame-unit)) rgba(177, 163, 201, 0.3);
 }
 .frame-starlit::after {
   animation: frame-twinkle 2.4s ease-in-out infinite;
@@ -7435,7 +7398,7 @@ body::before {
   box-shadow:
     0 0 0 3px #111,
     0 0 0 5px #7da58d,
-    0 0 12px 2px rgba(125, 165, 141, 0.3);
+    0 0 calc(12 * var(--frame-unit)) calc(2 * var(--frame-unit)) rgba(125, 165, 141, 0.3);
 }
 .frame-ink {
   border-radius: 12px !important;
@@ -7448,7 +7411,7 @@ body::before {
   box-shadow:
     0 0 0 3px #111,
     0 0 0 5px #8e8aa5,
-    0 0 14px 3px rgba(210, 201, 225, 0.25);
+    0 0 calc(14 * var(--frame-unit)) calc(3 * var(--frame-unit)) rgba(210, 201, 225, 0.25);
 }
 .frame-lunar::after {
   animation: frame-twinkle 3.2s ease-in-out infinite;
@@ -8107,13 +8070,7 @@ body {
 
 /* Player avatars (approved profile pictures or an initial) */
 .player-avatar {
-  position: relative;
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  --avatar-size: 34px;
   background: var(--paper, #111217);
   border: 1px solid var(--line, #2a2a2a);
   color: var(--muted, #b9b9b9);
@@ -8121,16 +8078,8 @@ body {
   font-size: 0.85rem;
   line-height: 1;
 }
-.player-avatar img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
-}
 .friend-score-heading .player-avatar {
-  width: 40px;
-  height: 40px;
+  --avatar-size: 40px;
 }
 .friend-request-name,
 .leaderboard-player {
@@ -8143,8 +8092,7 @@ body {
   display: inline;
 }
 .leaderboard-player .player-avatar {
-  width: 28px;
-  height: 28px;
+  --avatar-size: 28px;
   font-size: 0.75rem;
 }
 .picture-status {
@@ -8200,14 +8148,12 @@ body {
   outline-offset: 2px;
 }
 .podium-card .player-avatar {
-  width: 58px;
-  height: 58px;
+  --avatar-size: 58px;
   font-size: 1.2rem;
   margin: 4px 0 6px;
 }
 .podium-card.place-1 .player-avatar {
-  width: 74px;
-  height: 74px;
+  --avatar-size: 74px;
   font-size: 1.45rem;
 }
 .podium-card h3 {
@@ -10811,4 +10757,15 @@ dialog.scene-dialog .dialog-head {
 }
 .result-actions .btn {
   margin: 0;
+}
+
+.account-intro.has-banner {
+  padding-inline: 24px;
+  border-radius: 16px;
+}
+.room-player.has-banner {
+  padding-inline: 12px;
+}
+.room-player small.player-title {
+  color: var(--accent-soft);
 }

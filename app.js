@@ -7,7 +7,8 @@ import {createPolicies, POLICY_PAGES} from './assets/policies.js';
 import {createBugReport} from './assets/bug-report.js';
 import {createAppearance} from './assets/appearance.js';
 import {createStatistics, captureRound, recordActivity, snapshotRound} from './assets/statistics.js';
-import {createFriends, avatarMarkup} from './assets/friends-ui.js';
+import {createFriends} from './assets/friends-ui.js';
+import {avatarMarkup} from './assets/avatar.js';
 import {catalogIndex} from './catalog.js';
 import {createSocial} from './social-ui.js';
 import {blurVideo, blurImage} from './assets/blur-media.js';
@@ -292,11 +293,16 @@ function authDialog(mode = 'login') {
   if (!dialog.open) dialog.showModal();
   dialog.querySelector('input')?.focus();
 }
-function ownProfileImage() {
+function ownProfileUrl() {
   const u = shownUser();
-  return u?.hasPicture
-    ? `<img class="own-profile-picture" src="${cloudMode ? esc(u.pictureUrl || '') : `/api/account/picture?v=${u.pictureVersion || 0}`}" alt="Your profile picture">`
-    : '';
+  if (!u?.hasPicture) return null;
+  return cloudMode ? u.pictureUrl : '/api/account/picture?v=' + (u.pictureVersion || 0);
+}
+function ownLook() {
+  const user = shownUser(),
+    rewards = social.rewards,
+    slots = rewards?.slots || user?.slots;
+  return {frame: rewards?.equipped || user?.frame, nameStyle: slots?.name, title: slots?.title, banner: slots?.banner};
 }
 // The last signed-in account is remembered on this device so a reload shows your name, frame and
 // cosmetics at once instead of a guest flash while the server answers. The server stays authoritative.
@@ -335,7 +341,7 @@ function rememberAccount() {
 function accountView() {
   if (!currentUser)
     return `<section class="community-intro"><img class="community-logo" src="assets/mark.svg" alt="AniLoop original logo"><h1>A name for your score.</h1><p>Play as a guest, or create an account to submit completed rounds and join the community leaderboard.</p><div class="hero-actions">${button('register', 'Create account')}${button('login', 'Sign in', 'btn ghost')}</div></section>`;
-  return `<section class="community-intro"><span class="mode-label">Your account</span><h1>${esc(currentUser.username)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p></section><div class="account-customize">${appearance.accountSections()}</div><section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
+  return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p></section><div class="account-customize">${appearance.accountSections()}</div><section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
 }
 function scoreButton() {
   if (isLoop() || isArchive()) return '';
@@ -361,11 +367,11 @@ function leaderboardView() {
   const seg = (prefix, items, current, label) =>
     `<div class="segmented" role="group" aria-label="${label}">${items.map(([id, text]) => button(prefix + id, text, current === id ? 'selected' : '', 'aria-pressed="' + (current === id) + '"')).join('')}</div>`;
   const you = (e) => e.isSelf || e.userId === currentUser?.id,
-    pic = (e) => (you(e) && currentUser?.hasPicture ? currentUser.pictureUrl : e.pictureUrl);
+    pic = (e) => (cloudMode && you(e) ? ownProfileUrl() || e.pictureUrl : e.pictureUrl);
   const podiumCard = (e, place) =>
     `<article class="podium-card place-${place} ${you(e) ? 'is-you' : ''}${bannerClass(e)}"><span class="podium-medal" aria-label="Rank ${place}">${place}</span>${avatarMarkup(e.username, pic(e), esc, e.frame)}<h3 class="player-name-wrap">${nameMarkup(e.username, e, esc)}${you(e) ? '<span class="you-label">You</span>' : ''}</h3><strong>${fmt(e.score)}</strong><small>${fmt(e.rounds)} ${e.rounds === 1 ? 'round' : 'rounds'}</small></article>`;
   const row = (e) =>
-    `<tr class="${you(e) ? 'your-rank' : ''}"><td><span class="rank-number">${e.rank ?? '—'}</span></td><td><span class="leaderboard-player">${avatarMarkup(e.username, pic(e), esc, e.frame)}<strong class="player-name-wrap">${nameMarkup(e.username, e, esc)}</strong>${you(e) ? '<span class="you-label">You</span>' : ''}</span></td><td class="ranking-score">${e.score === null || e.score === undefined ? '<span class="subtle">No round yet</span>' : `${fmt(e.score)}<small> / 100,000</small>`}</td><td>${fmt(e.rounds || 0)}</td></tr>`;
+    `<tr class="${you(e) ? 'your-rank' : ''}${bannerClass(e)}"><td><span class="rank-number">${e.rank ?? '—'}</span></td><td><span class="leaderboard-player">${avatarMarkup(e.username, pic(e), esc, e.frame)}<strong class="player-name-wrap">${nameMarkup(e.username, e, esc)}</strong>${you(e) ? '<span class="you-label">You</span>' : ''}</span></td><td class="ranking-score">${e.score === null || e.score === undefined ? '<span class="subtle">No round yet</span>' : `${fmt(e.score)}<small> / 100,000</small>`}</td><td>${fmt(e.rounds || 0)}</td></tr>`;
   const empty = friendsScope
     ? `<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>${entries.length > 1 ? 'Nobody has a result here yet.' : 'Add friends to start a rivalry.'}</h2><p>${entries.length > 1 ? 'Finish a round in this mode to take the first spot.' : 'Add friends by username on the Friends page. Their best rounds appear here next to yours.'}</p>${button('friends', 'Open Friends', 'btn secondary small')}</div>`
     : '<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>The first spot is open.</h2><p>No rounds have been submitted for this filter. Finish all five categories to take it.</p></div>';
@@ -891,7 +897,7 @@ function shell(content) {
     .map(([id, label]) => button(id, label, view === id ? 'active' : ''))
     .join(
       '',
-    )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end"><button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? 'Account settings for ' + esc(shownUser().username) : 'Sign in or create an account'}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}"><span class="avatar ${social.frameClass()}">${ownProfileImage() || esc(shownUser() ? shownUser().username.slice(0, 2).toUpperCase() : 'You')}</span>${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : '<span class="account-signin">Sign in</span>'}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${social.active ? 'Room progress saved on the server' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span></footer>`;
+    )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end"><button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? 'Account settings for ' + esc(shownUser().username) : 'Sign in or create an account'}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}">${avatarMarkup(shownUser()?.username, ownProfileUrl(), esc, ownLook().frame, {variant: 'avatar', initials: shownUser() ? undefined : 'You'})}${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : '<span class="account-signin">Sign in</span>'}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${social.active ? 'Room progress saved on the server' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span></footer>`;
 }
 function sidebarProgress(s, count) {
   if (isLoop()) {
@@ -2667,7 +2673,7 @@ const appearance = createAppearance({
   fmt,
   button,
   app,
-  avatarImage: ownProfileImage,
+  avatarUrl: ownProfileUrl,
   setUserPatch: (patch) => {
     if (currentUser) Object.assign(currentUser, patch);
   },
@@ -2695,6 +2701,7 @@ const statistics = createStatistics({
   },
 });
 const friends = createFriends({
+  avatarUrl: () => (cloudMode ? ownProfileUrl() : null),
   esc,
   button,
   fmt,
@@ -2712,6 +2719,7 @@ const friends = createFriends({
 const social = createSocial({
   playable: (s) => sessionAnimeKnown(s, starter.anime),
   appearanceTeaser: () => appearance.rewardsTeaser(),
+  avatarUrl: () => (cloudMode ? ownProfileUrl() : null),
   titleMarkup,
   app,
   dialog,

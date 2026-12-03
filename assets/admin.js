@@ -2,6 +2,14 @@ import {runtimeConfig} from './runtime-config.js';
 import {createCloudRuntime} from './cloud-runtime.js';
 import {privacyGate} from './privacy-choice.js';
 import {applySavedLook} from './appearance.js';
+import {avatarMarkup} from './avatar.js';
+import {bannerClass, nameMarkup} from './cosmetics.js';
+
+function escapeHtml(value) {
+  const text = document.createElement('span');
+  text.textContent = value;
+  return text.innerHTML.replaceAll('"', '&quot;');
+}
 // Same theme and backdrop as the game (this browser's saved look).
 applySavedLook();
 const cloudMode = runtimeConfig.mode === 'supabase';
@@ -89,9 +97,13 @@ function playerCard(player) {
   const card = node('article', null, 'player' + (openPlayer === player.id ? ' open' : '')),
     head = node('button', null, 'player-head');
   head.type = 'button';
+  card.className += bannerClass(player);
+  const identity = node('span', null, 'admin-player-name');
+  identity.innerHTML = avatarMarkup(player.username, null, escapeHtml, player.frame) +
+    '<strong>' + nameMarkup(player.username, player, escapeHtml) + '</strong>';
   head.setAttribute('aria-expanded', String(openPlayer === player.id));
   head.append(
-    node('strong', player.username),
+    identity,
     node('span', player.role === 'admin' ? 'Admin' : '', 'badge' + (player.role === 'admin' ? ' admin' : '')),
     node('span', `◇ ${fmt(player.shards)}`, 'muted'),
     node('span', `∞ ${fmt(player.bestInfinity)} · Daily ${fmt(player.bestDaily)}`, 'muted'),
@@ -283,12 +295,13 @@ function pictures() {
       );
   }
   for (const picture of list) {
-    const article = node('article', null, 'picture'),
-      image = node('img');
-    image.src = picture.pictureUrl;
-    image.alt = `Profile picture of ${picture.username}`;
-    image.width = 96;
-    image.height = 96;
+    const article = node('article', null, 'picture' + bannerClass(picture));
+    article.innerHTML = avatarMarkup(picture.username, picture.pictureUrl, escapeHtml, picture.frame, {
+      variant: 'admin-review-avatar',
+      alt: 'Profile picture of ' + picture.username,
+    });
+    const name = node('h3');
+    name.innerHTML = nameMarkup(picture.username, picture, escapeHtml);
     const feedback = node('p', null, 'picture-feedback');
     feedback.setAttribute('role', 'status');
     feedback.setAttribute('aria-live', 'polite');
@@ -323,8 +336,7 @@ function pictures() {
       }
     };
     article.append(
-      image,
-      node('h3', picture.username),
+      name,
       ...(picture.reviewId ? [node('p', 'Manual review requested', 'muted small')] : []),
       btn('Approve', () => decide(true)),
       btn(

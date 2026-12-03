@@ -1,24 +1,10 @@
 import {CATEGORIES, dayKey} from '../core.js';
 import {runtimeConfig} from './runtime-config.js';
+import {avatarMarkup} from './avatar.js';
 import {nameMarkup, bannerClass} from './cosmetics.js';
 // The hosted daily is account-bound, resets at midnight UTC and saves scores automatically.
 const hosted = runtimeConfig.mode === 'supabase';
 const quizDay = () => (hosted ? new Date().toISOString().slice(0, 10) : dayKey());
-// Approved profile pictures arrive as data URLs from the server; anything else falls back to an initial.
-const FRAME_ID = /^[a-z]{2,16}$/;
-export function avatarMarkup(name, url, esc, frame = 'classic') {
-  const safe = typeof url === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url),
-    ring = FRAME_ID.test(frame || '') && frame !== 'classic' ? ` frame-${frame}` : '';
-  return `<span class="player-avatar${ring}" aria-hidden="true">${
-    safe
-      ? `<img src="${url}" alt="" loading="lazy" decoding="async">`
-      : esc(
-          String(name || '?')
-            .slice(0, 1)
-            .toUpperCase(),
-        )
-  }</span>`;
-}
 export function createFriends(ctx) {
   const {esc, button: btn, fmt} = ctx;
   let data = null,
@@ -74,7 +60,7 @@ export function createFriends(ctx) {
       : `<p class="subtle">${incoming ? 'No incoming requests.' : 'No pending sent requests.'}</p>`;
   }
   function player(p, index) {
-    return `<article class="friend-score-card ${p.isSelf ? 'is-you' : ''}${bannerClass(p)}" data-friend-id="${p.userId}"><div class="friend-score-heading"><span class="friend-rank">${p.dailyScore === null ? '—' : index + 1}</span>${avatarMarkup(p.username, p.isSelf && ctx.user()?.hasPicture ? ctx.user().pictureUrl : p.pictureUrl, esc, p.frame)}<div class="friend-name"><h3 class="player-name-wrap">${nameMarkup(p.username, p, esc)}${p.isSelf ? '<span class="you-label">You</span>' : ''}</h3><p>${p.dailyScore === null ? 'No daily result submitted' : `Daily completed · ${esc(day)}`}</p></div><div class="friend-daily-score"><strong>${score(p.dailyScore)}</strong><span>${p.dailyScore === null ? 'Not submitted' : '/ 100,000'}</span></div></div><div class="friend-infinity"><span>Best Infinity <strong>${score(p.bestInfinity)}</strong></span><span>${fmt(p.infinityRounds)} submitted ${p.infinityRounds === 1 ? 'round' : 'rounds'}</span></div><details class="friend-results"><summary>Recent results & category scores</summary>${p.breakdown ? `<div class="friend-category-scores">${CATEGORIES.map((c) => `<div><span>${esc(c.name)}</span><strong>${fmt(p.breakdown[c.id] || 0)}</strong></div>`).join('')}</div>` : '<p class="subtle">No category breakdown for this quiz date.</p>'}<h4>Seven daily quizzes ending ${esc(day)}</h4><div class="friend-history">${p.history.map((h) => `<div><time datetime="${esc(h.day)}">${esc(h.day.slice(5))}</time><strong>${score(h.score)}</strong><small>${h.score === null ? 'Not submitted' : 'points'}</small></div>`).join('')}</div>${!p.isSelf ? btn('friend:remove:' + p.userId, 'Remove friend', 'btn ghost small', busy ? 'disabled' : '') : ''}</details></article>`;
+    return `<article class="friend-score-card ${p.isSelf ? 'is-you' : ''}${bannerClass(p)}" data-friend-id="${p.userId}"><div class="friend-score-heading"><span class="friend-rank">${p.dailyScore === null ? '—' : index + 1}</span>${avatarMarkup(p.username, p.isSelf ? ctx.avatarUrl() || p.pictureUrl : p.pictureUrl, esc, p.frame)}<div class="friend-name"><h3 class="player-name-wrap">${nameMarkup(p.username, p, esc)}${p.isSelf ? '<span class="you-label">You</span>' : ''}</h3><p>${p.dailyScore === null ? 'No daily result submitted' : `Daily completed · ${esc(day)}`}</p></div><div class="friend-daily-score"><strong>${score(p.dailyScore)}</strong><span>${p.dailyScore === null ? 'Not submitted' : '/ 100,000'}</span></div></div><div class="friend-infinity"><span>Best Infinity <strong>${score(p.bestInfinity)}</strong></span><span>${fmt(p.infinityRounds)} submitted ${p.infinityRounds === 1 ? 'round' : 'rounds'}</span></div><details class="friend-results"><summary>Recent results & category scores</summary>${p.breakdown ? `<div class="friend-category-scores">${CATEGORIES.map((c) => `<div><span>${esc(c.name)}</span><strong>${fmt(p.breakdown[c.id] || 0)}</strong></div>`).join('')}</div>` : '<p class="subtle">No category breakdown for this quiz date.</p>'}<h4>Seven daily quizzes ending ${esc(day)}</h4><div class="friend-history">${p.history.map((h) => `<div><time datetime="${esc(h.day)}">${esc(h.day.slice(5))}</time><strong>${score(h.score)}</strong><small>${h.score === null ? 'Not submitted' : 'points'}</small></div>`).join('')}</div>${!p.isSelf ? btn('friend:remove:' + p.userId, 'Remove friend', 'btn ghost small', busy ? 'disabled' : '') : ''}</details></article>`;
   }
   function view() {
     const signedIn = !!ctx.user(),

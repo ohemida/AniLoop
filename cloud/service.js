@@ -974,7 +974,7 @@ export class CloudService {
           role: admins.some((a) => a.user_id === p.id) ? 'admin' : 'none',
           isSelf: p.id === actor,
           pictureStatus: b.hasPicture ? b.pictureStatus || 'private' : null,
-          frame: b.equipped || 'classic',
+          ...lookOf(b),
           owned: Array.isArray(b.owned) ? b.owned : [],
           bestInfinity: best(p.id, 'infinity'),
           bestDaily: best(p.id, 'daily'),
@@ -989,13 +989,18 @@ export class CloudService {
       typeof this.repo.pendingPictures === 'function' ? this.repo.pendingPictures(50).catch(() => []) : [],
       typeof this.repo.list === 'function' ? this.repo.list('picture-review:', 50).catch(() => []) : [],
     ]);
+    const ids = [...new Set([...rows, ...reviews].map((r) => r.owner_id))];
+    const briefs = typeof this.repo.accountBriefs === 'function' ? await this.repo.accountBriefs(ids).catch(() => []) : [];
+    const looks = new Map(briefs.map((b) => [b.owner_id, lookOf(b)]));
     return [
       ...rows.map((r) => ({
+        ...looks.get(r.owner_id),
         userId: r.owner_id,
         username: names.get(r.owner_id) || 'Player',
         pictureUrl: r.picture ? `data:image/${r.pictureType || 'png'};base64,${r.picture}` : null,
       })),
       ...reviews.map((r) => ({
+        ...looks.get(r.owner_id),
         userId: r.owner_id,
         username: names.get(r.owner_id) || 'Player',
         reviewId: r.value?.id,

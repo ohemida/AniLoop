@@ -1,6 +1,7 @@
 """Server-owned party and co-op rooms, persisted in the community SQLite database."""
 import copy,json,random,re,secrets,time
 from community import APIError
+from cosmetics import DEFAULT_LOOK
 CATEGORIES=['screenshot','character','opening','ending','anidle']
 LEVELS=['Easy','Medium','Hard']
 STEPS=[(category,index) for category in CATEGORIES for index in range(1 if category=='anidle' else 3)]
@@ -35,7 +36,10 @@ class Rooms:
             games[category]={'questions':questions,'characterRefs':refs,'frames':frames,'levels':LEVELS if category!='anidle' else ['Mixed'],'index':0,'scores':[],'answers':[],'hints':[],'guesses':[],'attempt':1,'done':False}
         return {'version':2,'mode':'infinity','number':number,'seed':secrets.token_hex(16),'packKey':self.community.pack_key,'games':games}
     def cleanup(self,db):db.execute('DELETE FROM rooms WHERE updated<?',(int(time.time())-86400,))
-    def members(self,db,code):return [dict(r) for r in db.execute('SELECT u.id,u.username,m.joined FROM room_members m JOIN users u ON u.id=m.user_id WHERE m.code=? ORDER BY m.joined,u.id',(code,)).fetchall()]
+    def members(self, db, code):
+        members = [dict(r) for r in db.execute('SELECT u.id,u.username,m.joined FROM room_members m JOIN users u ON u.id=m.user_id WHERE m.code=? ORDER BY m.joined,u.id',(code,)).fetchall()]
+        self.community.add_public_looks(db, members)
+        return members
     def load(self,db,code,user):
         if not isinstance(code,str) or not re.fullmatch('[A-Z2-9]{6}',code):raise APIError('Enter a valid six-character room code.')
         row=db.execute('SELECT * FROM rooms WHERE code=?',(code,)).fetchone()
@@ -58,7 +62,7 @@ class Rooms:
             game=state.get('players',{}).get(str(member['id'])) if room['mode']=='party' else state.get('team')
             score=sum(sum(g['scores']) for g in game['games'].values()) if game else 0
             done=bool(game and len(game['games'][category]['scores'])>index)
-            players.append({'id':member['id'],'username':member['username'],'score':score,'ready':done,'host':member['id']==room['owner_id']})
+            players.append({'id':member['id'],'username':member['username'],'score':score,'ready':done,'host':member['id']==room['owner_id'], **{key: member[key] for key in DEFAULT_LOOK}})
         all_ready=all(p['ready'] for p in players) if room['mode']=='party' else ready
         turn=f"{state.get('loop',1)}:{step}:{len(session['games'][category]['scores'])}:{session['games'][category]['attempt']}:{','.join(map(str,session['games'][category]['hints']))}" if session else None
         return {'turn':turn,'code':room['code'],'mode':room['mode'],'hostId':room['owner_id'],'revision':room['revision'],'phase':state['phase'],'loop':state.get('loop',1),'step':step,'totalSteps':len(STEPS),'category':category,'questionIndex':index,'session':session,'players':players,'ready':ready,'allReady':all_ready,'hintsRemaining':state.get('hintsRemaining',8),'drafts':(state.get('drafts') or {}).get('entries') if room['mode']=='coop' and (state.get('drafts') or {}).get('key')==f"{state.get('loop',1)}:{step}" else None,'hintBudget':8,'expiresAt':room['updated']+86400}
