@@ -1,6 +1,8 @@
 import {cleanAuthReturn} from './assets/auth-return.js';
 import {runtimeConfig} from './assets/runtime-config.js';
 import {createDuelUI} from './assets/duel-ui.js';
+import {createChallengeUI} from './assets/challenge-ui.js';
+import {challengeMode, packs} from './assets/themed-packs.js';
 import {createReminderSettings, installServiceWorker} from './assets/reminders.js';
 import {renderShareImage, shareResult} from './assets/share.js';
 import achievementCatalogue from './assets/achievement-catalogue.json' with {type: 'json'};
@@ -495,7 +497,9 @@ function scoreButton() {
 }
 function leaderboardView() {
   const duel = board.mode === 'duel',
-    friendsScope = !duel && board.scope === 'friends',
+    rankedChallenge = challengeMode(board.mode),
+    independent = duel || rankedChallenge,
+    friendsScope = !independent && board.scope === 'friends',
     entries = board.entries,
     ranked = entries.filter((e) => e.score !== null && e.score !== undefined),
     podium = ranked.slice(0, 3),
@@ -508,11 +512,11 @@ function leaderboardView() {
   const podiumCard = (e, place) =>
     `<article class="podium-card place-${place} ${you(e) ? 'is-you' : ''}${bannerClass(e)}"><span class="podium-medal" aria-label="Rank ${place}">${place}</span>${avatarMarkup(e.username, pic(e), esc, e.frame)}<h3 class="player-name-wrap">${nameMarkup(e.username, e, esc)}${you(e) ? '<span class="you-label">You</span>' : ''}</h3><strong>${fmt(e.score)}</strong><small>${fmt(e.rounds)} ${duel ? (e.rounds === 1 ? 'duel' : 'duels') : (e.rounds === 1 ? 'round' : 'rounds')}</small></article>`;
   const row = (e) =>
-    `<tr class="${you(e) ? 'your-rank' : ''}${bannerClass(e)}"><td><span class="rank-number">${e.rank ?? '—'}</span></td><td><span class="leaderboard-player">${avatarMarkup(e.username, pic(e), esc, e.frame)}<strong class="player-name-wrap">${nameMarkup(e.username, e, esc)}</strong>${you(e) ? '<span class="you-label">You</span>' : ''}</span></td><td class="ranking-score">${e.score === null || e.score === undefined ? '<span class="subtle">No round yet</span>' : `${fmt(e.score)}${duel ? '' : '<small> / 100,000</small>'}`}</td><td>${fmt(e.rounds || 0)}</td></tr>`;
+    `<tr class="${you(e) ? 'your-rank' : ''}${bannerClass(e)}"><td><span class="rank-number">${e.rank ?? '—'}</span></td><td><span class="leaderboard-player">${avatarMarkup(e.username, pic(e), esc, e.frame)}<strong class="player-name-wrap">${nameMarkup(e.username, e, esc)}</strong>${you(e) ? '<span class="you-label">You</span>' : ''}</span></td><td class="ranking-score">${e.score === null || e.score === undefined ? '<span class="subtle">No round yet</span>' : `${fmt(e.score)}${duel ? '' : rankedChallenge ? '<small> / 40,000</small>' : '<small> / 100,000</small>'}`}</td><td>${fmt(e.rounds || 0)}</td></tr>`;
   const empty = duel ? `<div class="leaderboard-empty"><h2>No rated Duels yet</h2>${button('duel', 'Play a Duel', 'btn secondary small')}</div>` : friendsScope
     ? `<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>${entries.length > 1 ? 'Nobody has a result here yet.' : 'Add friends to start a rivalry.'}</h2><p>${entries.length > 1 ? 'Finish a round in this mode to take the first spot.' : 'Add friends by username on the Friends page. Their best rounds appear here next to yours.'}</p>${button('friends', 'Open Friends', 'btn secondary small')}</div>`
     : '<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>The first spot is open.</h2><p>No rounds have been submitted for this filter. Finish all five categories to take it.</p></div>';
-  return `<section class="community-intro leaderboard-intro"><span class="mode-label">${friendsScope ? 'Friends leaderboard' : 'Community leaderboards'}</span><h1>${duel ? 'Duel rankings' : friendsScope ? 'You and your friends.' : 'Make your loop count.'}</h1><p>${duel ? 'Ranked by Elo rating, then by wins.' : friendsScope ? 'Best round per player among you and your accepted friends.' : 'Best completed round per player. Ties use completed-round count, then earliest first result. Top 100 players are shown.'}</p></section><div class="leaderboard-toolbar">${duel ? '' : seg(
+  return `<section class="community-intro leaderboard-intro"><span class="mode-label">${friendsScope ? 'Friends leaderboard' : 'Community leaderboards'}</span><h1>${duel ? 'Duel rankings' : rankedChallenge ? rankedChallenge.name + ' rankings' : friendsScope ? 'You and your friends.' : 'Make your loop count.'}</h1><p>${duel ? 'Ranked by Elo rating, then by wins.' : rankedChallenge ? 'Your best completed challenge.' : friendsScope ? 'Best round per player among you and your accepted friends.' : 'Best completed round per player. Ties use completed-round count, then earliest first result. Top 100 players are shown.'}</p></section><div class="leaderboard-toolbar">${independent ? '' : seg(
     'board-scope:',
     [
       ['global', 'Everyone'],
@@ -526,10 +530,12 @@ function leaderboardView() {
       ['infinity', '∞ Infinity'],
       ['daily', 'Daily quiz'],
       ['duel', 'Duel'],
+      ['hardcore', 'Hardcore'],
+      ...packs.filter((pack) => pack.ranked).map((pack) => [pack.id, pack.name]),
     ],
     board.mode,
     'Leaderboard mode',
-  )}${duel ? '' : `<div class="field"><label for="board-period">Time period</label><select id="board-period"><option value="all" ${board.period === 'all' ? 'selected' : ''}>All time</option><option value="week" ${board.period === 'week' ? 'selected' : ''}>Past 7 days</option><option value="today" ${board.period === 'today' ? 'selected' : ''}>Today (UTC)</option></select></div>`}${button('board-refresh', 'Refresh', 'btn ghost small')}</div><section class="leaderboard-panel" aria-label="Player rankings" aria-busy="${board.loading}">${scopeLocked ? `<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>Sign in to see your friends.</h2><p>The friends leaderboard compares your best rounds with the players you added.</p>${button('login', 'Sign in', 'btn secondary small')}</div>` : board.loading ? '<p class="empty" role="status">Loading player rankings…</p>' : board.error ? `<div class="media-error" role="alert">${esc(board.error)} ${button('board-refresh', 'Retry', 'btn ghost small')}</div>` : ranked.length ? `<div class="podium">${[podium[1], podium[0], podium[2]].map((e, i) => (e ? podiumCard(e, [2, 1, 3][i]) : '<div class="podium-spot" aria-hidden="true"></div>')).join('')}</div>${rest.length ? `<div class="leaderboard-table-wrap"><table class="leaderboard-table"><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">${duel ? 'Elo rating' : 'Best round'}</th><th scope="col">${duel ? 'Duels' : 'Rounds'}</th></tr></thead><tbody>${rest.map(row).join('')}</tbody></table></div>` : ''}` : empty}</section>${duel || friendsScope ? '' : `<div class="leaderboard-join"><div><h2>${currentUser ? 'Your next round could be here.' : 'Give your score a name.'}</h2><p class="subtle">${currentUser ? 'Only completed rounds from the default media pool are eligible. Daily results are saved automatically.' : 'Create an account to submit results. You can keep playing as a guest.'}</p></div><div class="hero-actions">${currentUser ? scoreButton() || button('home', 'Play a round') : button('register', 'Create account')}</div></div>`}<p class="subtle leaderboard-note">${duel ? 'The server grades answers and updates ratings at the end of each Duel.' : 'The server recalculates every score from the answers, and daily results are graded on the server. Custom packs are excluded.'}</p>`;
+  )}${independent ? '' : `<div class="field"><label for="board-period">Time period</label><select id="board-period"><option value="all" ${board.period === 'all' ? 'selected' : ''}>All time</option><option value="week" ${board.period === 'week' ? 'selected' : ''}>Past 7 days</option><option value="today" ${board.period === 'today' ? 'selected' : ''}>Today (UTC)</option></select></div>`}${button('board-refresh', 'Refresh', 'btn ghost small')}</div><section class="leaderboard-panel" aria-label="Player rankings" aria-busy="${board.loading}">${scopeLocked ? `<div class="leaderboard-empty"><span class="empty-rank">♧</span><h2>Sign in to see your friends.</h2><p>The friends leaderboard compares your best rounds with the players you added.</p>${button('login', 'Sign in', 'btn secondary small')}</div>` : board.loading ? '<p class="empty" role="status">Loading player rankings…</p>' : board.error ? `<div class="media-error" role="alert">${esc(board.error)} ${button('board-refresh', 'Retry', 'btn ghost small')}</div>` : ranked.length ? `<div class="podium">${[podium[1], podium[0], podium[2]].map((e, i) => (e ? podiumCard(e, [2, 1, 3][i]) : '<div class="podium-spot" aria-hidden="true"></div>')).join('')}</div>${rest.length ? `<div class="leaderboard-table-wrap"><table class="leaderboard-table"><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">${duel ? 'Elo rating' : 'Best round'}</th><th scope="col">${duel ? 'Duels' : 'Rounds'}</th></tr></thead><tbody>${rest.map(row).join('')}</tbody></table></div>` : ''}` : empty}</section>${independent || friendsScope ? '' : `<div class="leaderboard-join"><div><h2>${currentUser ? 'Your next round could be here.' : 'Give your score a name.'}</h2><p class="subtle">${currentUser ? 'Only completed rounds from the default media pool are eligible. Daily results are saved automatically.' : 'Create an account to submit results. You can keep playing as a guest.'}</p></div><div class="hero-actions">${currentUser ? scoreButton() || button('home', 'Play a round') : button('register', 'Create account')}</div></div>`}<p class="subtle leaderboard-note">${duel ? 'The server grades answers and updates ratings at the end of each Duel.' : 'The server recalculates every score from the answers, and daily results are graded on the server. Custom packs are excluded.'}</p>`;
 }
 async function loadLeaderboard() {
   const request = ++boardRequest;
@@ -537,7 +543,7 @@ async function loadLeaderboard() {
   board.error = '';
   if (view === 'leaderboard') render();
   try {
-    if (board.mode !== 'duel' && board.scope === 'friends' && !currentUser) {
+    if (board.mode !== 'duel' && !challengeMode(board.mode) && board.scope === 'friends' && !currentUser) {
       board.entries = [];
       return;
     }
@@ -619,6 +625,7 @@ async function submitCommunity(form) {
       cloudDaily.clear();
       cloudInfinity.clear();
       duelUI.clear();
+      challengeUI.clear();
       go('account');
       toast('Account and leaderboard entries deleted.');
       return;
@@ -692,7 +699,7 @@ const remoteDaily = () => (cloudMode || !!currentUser) && !social.active && stat
 const localInfinityStarted = () => Object.values(state.infinity?.games || {}).some(
   (game) => game.scores?.length || game.guesses?.length || game.hints?.length,
 );
-const isMyList = () => !!currentUser && !duelUI.active() && !social.active && ['infinity', 'loop'].includes(state.mode) &&
+const isMyList = () => !!currentUser && !duelUI.active() && !challengeUI.active() && !social.active && ['infinity', 'loop'].includes(state.mode) &&
   !!state.useMyList && canUseMyList(state.mode);
 const remoteInfinity = () =>
   !!currentUser && accountChecked && !social.active && !isMyList() && state.mode === 'infinity' &&
@@ -730,7 +737,7 @@ function recordInfinityAnswer(correct) {
 const isArchive = () => !social.active && state.mode === 'archive' && !!state.pastDay?.session;
 // Archive (past daily quizzes): on the live site the server picks them from the default pool.
 const ids = () => isMyList() ? myList.entries :
-  duelUI.active() || social.active || remoteDaily() || remoteInfinity() || (isArchive() && state.pastDay.session.packKey === starter.key)
+  duelUI.active() || challengeUI.active() || social.active || remoteDaily() || remoteInfinity() || (isArchive() && state.pastDay.session.packKey === starter.key)
     ? starter.anime : pack.anime;
 const anime = (id) => catalogIndex(ids()).byId.get(id);
 const cat = (id) => CATEGORIES.find((c) => c.id === id);
@@ -1108,7 +1115,7 @@ function modeToolbar() {
     ? button('my-list-toggle', isMyList() ? 'My List · Practice' : 'My List', 'toolbar-archive' + (isMyList() ? ' selected' : ''),
         'aria-pressed="' + isMyList() + '"')
     : '';
-  return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label]) => button('mode-' + id, label, state.mode === id && view !== 'archive' ? 'selected' : '', 'aria-pressed="' + (state.mode === id && view !== 'archive') + '"')).join('')}${listToggle}${button('archive', 'Archive', 'toolbar-archive' + (view === 'archive' ? ' selected' : ''), 'title="Play past daily quizzes"')}</div><span class="round-label">${view === 'archive' ? 'Practice · not on the leaderboard' : state.mode === 'infinity' ? `Round <strong>${session().number}</strong> · No time limit` : state.mode === 'loop' ? (view === 'game' ? `${esc(loopCat.name)} loop · Round <strong>${session().number}</strong>` : 'Endless rounds of one category') : isArchive() ? (state.pastDay.original === false ? 'Archive practice · rebuilt questions' : 'Archive practice · not on the leaderboard') : `${(cloudDaily.day || utcDay()) + ' (UTC)'} · <span id="countdown"></span>`}</span></div>`;
+  return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label]) => button('mode-' + id, label, state.mode === id && view !== 'archive' ? 'selected' : '', 'aria-pressed="' + (state.mode === id && view !== 'archive') + '"')).join('')}${listToggle}${button('challenge', 'Packs & Hardcore', 'toolbar-archive')}${button('archive', 'Archive', 'toolbar-archive' + (view === 'archive' ? ' selected' : ''), 'title="Play past daily quizzes"')}</div><span class="round-label">${view === 'archive' ? 'Practice · not on the leaderboard' : state.mode === 'infinity' ? `Round <strong>${session().number}</strong> · No time limit` : state.mode === 'loop' ? (view === 'game' ? `${esc(loopCat.name)} loop · Round <strong>${session().number}</strong>` : 'Endless rounds of one category') : isArchive() ? (state.pastDay.original === false ? 'Archive practice · rebuilt questions' : 'Archive practice · not on the leaderboard') : `${(cloudDaily.day || utcDay()) + ' (UTC)'} · <span id="countdown"></span>`}</span></div>`;
 }
 function hasProgress(s) {
   return Object.values(s?.games || {}).some((g) => g.scores?.length);
@@ -1361,6 +1368,8 @@ function musicView(g) {
     hasHint = g.hints.length > 0,
     mode = g.musicMode || 'audio',
     protectedHintsAvailable = Boolean(m?.video);
+  if (challengeUI.hardcore())
+    return `${mediaElement(m, false)}${!submitted ? `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', 'Which anime is this track from?')}<button class="btn" type="submit">Check answer</button></div><div class="form-actions">${button('giveup', 'Give up', 'btn ghost small')}</div></form>` : ''}`;
   if (!clientHints && m?.video && !submitted && !hasHint && mode === 'audio')
     requestHint({source: m.video, kind: selected, window: m.videoWindow}).catch(() => {});
   const controls = protectedHintsAvailable
@@ -1413,17 +1422,19 @@ function anidleGuessRow(guess, target) {
   return `<tr class="anidle-row ${sameSeries(a, target) ? 'is-correct' : ''}"><th scope="row"><span class="guess-no">#${guess.attempt}</span>${titleMarkup(a)}</th><td>${anidlePill(a.year ?? '—', r.year === 0 ? 'hit' : 'miss', arrow(r.year), dir(r.year, 'later', 'earlier'))}</td><td>${anidlePill(esc(a.studio || '—'), r.studio ? 'hit' : 'miss')}</td><td>${anidlePill(esc(a.source || '—'), r.source ? 'hit' : 'miss')}</td><td>${r.score === null ? anidlePill(a.score ?? '—', 'unknown') : anidlePill(a.score, r.score === 0 ? 'hit' : 'miss', arrow(r.score), dir(r.score, 'higher', 'lower'))}<small class="score-source">${esc(a.scoreSource || 'MyAnimeList')}</small></td><td>${anidleChipList(r.genres.map((t) => [t.value, t.match ? 'hit' : 'miss']))}</td><td>${anidleChipList(r.tags.map((t) => [t.value, t.match === 'primary' ? 'hit' : t.match === 'secondary' ? 'near' : 'miss']))}</td></tr>`;
 }
 function anidleView(g) {
+  const hardcore = challengeUI.hardcore();
+  const track = hardcore ? `<p class="subtle">Guess ${g.attempt} / 22</p>` : anidleTrack(g);
   const target = anime(g.questions[0]),
     done = g.done;
   const form = done
     ? ''
-    : `<form class="answer-form anidle-form" data-form="anidle"><div class="form-line">${field('answer', 'Which anime is it?')}<button type="submit" class="btn">Guess</button></div><div class="form-actions">${g.attempt > 3 && clueTarget(g.attempt) ? button('skip-anidle', `Skip to ${g.attempt < 13 ? 'first' : g.attempt < 18 ? 'next' : 'last'} clue <small>guess ${clueTarget(g.attempt)}</small>`, 'btn secondary small') : '<span></span>'}${button('giveup', 'Give up', 'btn ghost small')}</div></form>`;
+    : `<form class="answer-form anidle-form" data-form="anidle"><div class="form-line">${field('answer', 'Which anime is it?')}<button type="submit" class="btn">Guess</button></div><div class="form-actions">${!hardcore && g.attempt > 3 && clueTarget(g.attempt) ? button('skip-anidle', `Skip to ${g.attempt < 13 ? 'first' : g.attempt < 18 ? 'next' : 'last'} clue <small>guess ${clueTarget(g.attempt)}</small>`, 'btn secondary small') : '<span></span>'}${button('giveup', 'Give up', 'btn ghost small')}</div></form>`;
   if (!g.guesses.length)
-    return `${anidleTrack(g)}${g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<p class="anidle-empty">Start with any anime you know. Each guess shows how close it is to the answer.</p>`;
+    return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<p class="anidle-empty">Start with any anime you know. Each guess shows how close it is to the answer.</p>`;
   const head = ['Anime', 'Year', 'Studio', 'Source', 'Rating', 'Genres', 'Tags']
     .map((t) => `<th scope="col">${t}</th>`)
     .join('');
-  return `${anidleTrack(g)}${g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<div class="anidle-table-head"><div class="anidle-legend" aria-label="Colour key"><span><i class="is-hit"></i>Match</span><span><i class="is-near"></i>Close tag / narrowed</span><span><i class="is-miss"></i>No match</span><span>▲ later · higher&nbsp;&nbsp;▼ earlier · lower</span></div><div class="summary-toggle"><button type="button" data-action="toggle-summary" role="switch" aria-checked="${state.showSummary !== false}" aria-controls="anidle-summary">What you know <span class="switch ${state.showSummary !== false ? 'on' : ''}"></span></button></div></div><div class="anidle-table-wrap"><table class="anidle-table"><caption class="sr-only">Your guesses compared with the target anime</caption><thead><tr>${head}</tr></thead>${anidleSummaryView(g, target)}<tbody>${[
+  return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<div class="anidle-table-head"><div class="anidle-legend" aria-label="Colour key"><span><i class="is-hit"></i>Match</span><span><i class="is-near"></i>Close tag / narrowed</span><span><i class="is-miss"></i>No match</span><span>▲ later · higher&nbsp;&nbsp;▼ earlier · lower</span></div><div class="summary-toggle"><button type="button" data-action="toggle-summary" role="switch" aria-checked="${state.showSummary !== false}" aria-controls="anidle-summary">What you know <span class="switch ${state.showSummary !== false ? 'on' : ''}"></span></button></div></div><div class="anidle-table-wrap"><table class="anidle-table"><caption class="sr-only">Your guesses compared with the target anime</caption><thead><tr>${head}</tr></thead>${anidleSummaryView(g, target)}<tbody>${[
     ...g.guesses,
   ]
     .reverse()
@@ -1582,8 +1593,10 @@ function render() {
                   ? bugReport.view()
                   : POLICY_PAGES.includes(view)
                     ? policies.view(view)
-                    : view === 'duel'
-                      ? duelUI.view()
+                    : view === 'challenge'
+                      ? challengeUI.view()
+                      : view === 'duel'
+                        ? duelUI.view()
                       : social.isView(view)
                         ? social.view(view)
                       : view === 'leaderboard'
@@ -1768,6 +1781,7 @@ async function restoreNavigation() {
   window.scrollTo({top: restoreScroll, behavior: 'instant'});
   if (route.view === 'leaderboard') await loadLeaderboard();
   else if (route.view === 'duel') await duelUI.poll(true);
+  else if (route.view === 'challenge') await challengeUI.load();
   else if (route.view === 'friends') await friends.load();
   else if (['rooms', 'room', 'rewards', 'appearance'].includes(route.view) && currentUser) {
     await social.refresh();
@@ -1877,6 +1891,12 @@ async function handleAction(action) {
     await duelUI.poll(true);
     return;
   }
+  if (action === 'challenge') {
+    go('challenge');
+    await challengeUI.load();
+    return;
+  }
+  if (await challengeUI.action(action)) return;
   if (await duelUI.action(action)) return;
   if (await social.action(action)) return;
   if (action === 'login' || action === 'register' || action === 'forgot') {
@@ -1898,6 +1918,7 @@ async function handleAction(action) {
     cloudDaily.clear();
     cloudInfinity.clear();
     duelUI.clear();
+    challengeUI.clear();
     render();
     toast('Signed out.');
     return;
@@ -1914,7 +1935,7 @@ async function handleAction(action) {
   }
   if (action.startsWith('board-mode:')) {
     const mode = action.split(':')[1];
-    board.mode = ['daily', 'duel'].includes(mode) ? mode : 'infinity';
+    board.mode = ['daily', 'duel'].includes(mode) || challengeMode(mode)?.ranked ? mode : 'infinity';
     await loadLeaderboard();
     return;
   }
@@ -2388,6 +2409,10 @@ async function saveEditor(form) {
 async function submit(form) {
   const type = form.dataset.form,
     data = new FormData(form);
+  if (challengeUI.active() && ['anime', 'characters', 'anidle'].includes(type)) {
+    await challengeUI.submit(form);
+    return;
+  }
   if (duelUI.active() && ['anime', 'characters', 'anidle'].includes(type)) {
     await duelUI.submit(form);
     return;
@@ -2665,6 +2690,7 @@ const PAGE_ACTIONS = new Set([
   'friends',
   'rooms',
   'duel',
+  'challenge',
   'rewards',
   'account',
   'library',
@@ -2930,6 +2956,7 @@ async function init() {
     await Promise.all([social.refresh(), refreshStreaks(), refreshAchievements(), refreshMyList(), reminders.refresh()]);
     if (remoteDaily()) render();
     if (view === 'leaderboard') await loadLeaderboard();
+    else if (view === 'challenge') await challengeUI.load();
     else if (view === 'friends') await friends.load();
     // Redraw every page once the account is known, so the header shows the signed-in player everywhere.
     else render();
@@ -2938,6 +2965,7 @@ async function init() {
       updateCountdown();
       social.tick();
       duelUI.tick();
+      challengeUI.tick();
       if (currentUser && streakCheckedDay !== utcDay()) {
         refreshStreaks().then((updated) => {
           if (!updated) return;
@@ -3086,7 +3114,7 @@ const cloudInfinity = createCloudDaily({
   user: () => currentUser,
   playable: (s) => sessionAnimeKnown(s, starter.anime),
 }, 'infinity');
-const duelUI = createDuelUI({
+const onlineQuestion = {
   api: communityAPI,
   esc, button, fmt, render,
   view: () => view,
@@ -3098,12 +3126,14 @@ const duelUI = createDuelUI({
       catalogIndex(starter.anime).byId.get(game.questions[0][i])?.characters.some((character) => character.id === ref))),
   question: (game, category) => ({screenshot: screenshotView, character: characterView,
     opening: musicView, ending: musicView, anidle: anidleView})[category](game),
-  leaderboard: async () => {
-    board.mode = 'duel';
+  leaderboard: async (mode = 'duel') => {
+    board.mode = mode;
     go('leaderboard');
     await loadLeaderboard();
   },
-});
+};
+const duelUI = createDuelUI(onlineQuestion);
+const challengeUI = createChallengeUI(onlineQuestion);
 const reminders = createReminderSettings({
   user: () => currentUser, api: communityAPI, button, esc, render, inSettings: () => view === 'account',
 });

@@ -10765,6 +10765,9 @@ dialog.scene-dialog .dialog-head {
   font-size: 1.25rem;
   font-weight: 700;
 }
+.hardcore-round .hint-buttons {
+  display: none;
+}
 .duel-players {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));

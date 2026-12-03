@@ -9,6 +9,7 @@ The user has already applied the base `setup.sql` and `account_actions.sql` to t
 After those files, run `daily_streak.sql` to derive account streaks from completed Daily leaderboard results. The streak RPC is available only to the backend service role.
 
 Run `duels.sql` to install the public Duel leaderboard query and account-deletion cleanup before deploying ranked Duels.
+Run `challenges.sql` for the Hardcore and ranked themed-pack leaderboards.
 
 For closed-app Daily reminders, run `reminders.sql`. Set Edge secrets `ANILOOP_VAPID_PUBLIC_KEY`,
 `ANILOOP_VAPID_PRIVATE_KEY` and a long random `ANILOOP_REMINDER_JOB_KEY`. Store the full AniLoop Edge

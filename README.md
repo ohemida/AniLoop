@@ -13,6 +13,7 @@ and find the target in **Anidle** by comparing year, studio, source, rating, gen
 - **Archive:** replay earlier daily quizzes (from 1 December 2026) with the questions everyone got that day.
   Practice only: no leaderboard, shards or streak.
 - **Ranked Duels:** challenge an accepted friend or join quick match. Both players get five identical questions with 30 seconds each. Scores and Elo ratings are calculated on the server.
+- **Themed packs and Hardcore:** play five questions from a curated pack, or try five hard questions with 15 seconds each, no clues and audio-only music. Ranked challenges have their own leaderboards. Earn the Hardcore finisher badge with 30,000 points.
 - **Party rooms / Co-op Infinity:** play together; in Co-op the team shares answers live.
 - **My List:** import a public AniList watch list for Infinity or Category loop practice. At least 20 matching shows are required. Seasons, sequels and films are grouped with their show.
 - **Achievements:** sign in to unlock milestones from verified results. Selected milestones pay a one-time Loop Shard bonus.

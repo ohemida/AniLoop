@@ -12,19 +12,24 @@ class Rooms:
         with community.db() as db:
             db.executescript('''CREATE TABLE IF NOT EXISTS rooms(code TEXT PRIMARY KEY,owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,mode TEXT NOT NULL,state TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS room_members(code TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,joined INTEGER NOT NULL,PRIMARY KEY(code,user_id));''')
-    def fresh_session(self,number=1,previous=None):
-        randomizer=random.SystemRandom();entries=list(self.community.catalog.values());games={}
+    def fresh_session(self,number=1,previous=None,items=None):
+        randomizer=random.SystemRandom();entries=list(self.community.catalog.values()) if items is None else list(items);games={}
         def choose(pool,avoid=()):
+            if not pool:raise APIError('This pack needs more questions in the media pool.')
             fresh=[a for a in pool if a['id'] not in avoid];return randomizer.choice(fresh or pool)
         for category in CATEGORIES:
             old=(previous or {}).get('games',{}).get(category,{});avoid=old.get('questions',[]);questions=[];refs=[];frames=[]
             if category=='character':
                 for level in LEVELS:
-                    pool=[(a,c) for a in entries for c in a.get('characters',[]) if c['difficulty']==level];randomizer.shuffle(pool);selected=[]
+                    candidates=[(a,c) for a in entries for c in a.get('characters',[])]
+                    pool=[(a,c) for a,c in candidates if c['difficulty']==level]
+                    if items is not None and len({a['id'] for a,c in pool})<4:pool=candidates
+                    randomizer.shuffle(pool);selected=[]
                     for anime,character in pool:
                         if any(character['id']==c['id'] or anime['id']==a['id'] for a,c in selected):continue
                         selected.append((anime,character))
                         if len(selected)==4:break
+                    if len(selected)<4:raise APIError('This pack needs more characters.')
                     questions.append([a['id'] for a,c in selected]);refs.append([c['id'] for a,c in selected])
             elif category=='anidle':
                 pool=[a for a in entries if a.get('year') and a.get('score') is not None and all(a.get(k) for k in ['studio','source','genres','cover','synopsis','popularCharacter'])]
@@ -32,6 +37,8 @@ class Rooms:
             else:
                 for level in LEVELS:
                     pool=[a for a in entries if (a.get('screenshots') if category=='screenshot' else a.get(category)) and ((a.get(category) or {}).get('difficulty',(a.get('difficulty') or {}).get(category)) if category!='screenshot' else (a.get('difficulty') or {}).get(category))==level]
+                    if items is not None and not pool:
+                        pool=[a for a in entries if a['id'] not in questions and (a.get('screenshots') if category=='screenshot' else a.get(category))]
                     anime=choose(pool,avoid);questions.append(anime['id'])
                     if category=='screenshot':frames.append(randomizer.sample(range(len(anime['screenshots'])),min(3,len(anime['screenshots']))))
             games[category]={'questions':questions,'characterRefs':refs,'frames':frames,'levels':LEVELS if category!='anidle' else ['Mixed'],'index':0,'scores':[],'answers':[],'hints':[],'guesses':[],'attempt':1,'done':False}

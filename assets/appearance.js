@@ -630,7 +630,7 @@ export function createAppearance(ctx) {
     })());
   }
   function updateContext() {
-    document.documentElement.dataset.quizActive = String(['game', 'room', 'duel'].includes(ctx.getView()));
+    document.documentElement.dataset.quizActive = String(['game', 'room', 'duel', 'challenge'].includes(ctx.getView()));
     if (restorePromise) restorePromise.then(syncBackground);
   }
   const wallet = () => (ctx.user() ? ctx.rewards() : null);

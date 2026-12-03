@@ -1,0 +1,104 @@
+import {challengeMode, HARDCORE, packs} from './themed-packs.js';
+
+export function createChallengeUI(ctx) {
+  const {esc, button, fmt} = ctx;
+  let run = null;
+  let receivedAt = 0;
+  let serverNow = 0;
+  let busy = false;
+  let error = '';
+  const shown = () => ctx.view() === 'challenge';
+  const active = () => shown() && !!run && !run.finished;
+  const hardcore = () => active() && run.mode === 'hardcore';
+  const clock = () => Math.max(0, Math.ceil((run.deadline - serverNow - performance.now() + receivedAt) / 1000));
+
+  async function send(data) {
+    if (!ctx.user() || busy) return;
+    const owner = ctx.user().id;
+    const previous = run;
+    busy = true;
+    try {
+      const result = await ctx.api(data ? '/api/challenge/action' : '/api/challenge', data && {
+        seed: run?.seed, step: run?.step, attempt: run?.game?.attempt, ...data,
+      });
+      if (ctx.user()?.id !== owner) return;
+      run = result.run;
+      serverNow = result.now;
+      receivedAt = performance.now();
+      if (run?.game && previous?.seed === run.seed && previous.step === run.step) {
+        run.game.activeFrame = previous.game?.activeFrame;
+        run.game.musicMode = previous.game?.musicMode;
+      }
+      if (shown() && run?.category) ctx.select(run.category);
+      const changed = error || JSON.stringify(previous) !== JSON.stringify(run);
+      error = '';
+      if (shown() && changed) ctx.render();
+    } catch (issue) {
+      if (ctx.user()?.id === owner && shown()) {
+        error = issue.message;
+        ctx.render();
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
+  function tick() {
+    if (!hardcore()) return;
+    const timer = document.getElementById('challenge-timer');
+    if (timer) timer.textContent = clock() + ' s';
+    if (!clock()) send();
+  }
+
+  function view() {
+    const status = error ? `<p class="media-error" role="alert">${esc(error)}</p>` : '';
+    if (!ctx.user())
+      return `<section class="community-intro"><h1>Themed packs &amp; Hardcore</h1><p>Sign in to play a challenge.</p>${button('login', 'Sign in')}</section>`;
+    if (!run) {
+      return `<section class="community-intro"><h1>Themed packs &amp; Hardcore</h1></section>${status}<div class="room-create-grid">${[HARDCORE, ...packs].map((mode) =>
+        `<article class="room-mode-card"><h2>${esc(mode.name)}</h2><p>${esc(mode.description || 'Five hard questions. Fifteen seconds per question, audio-only themes and no clues.')}</p><div class="hero-actions">${button('challenge:start:' + mode.id, 'Play')}${mode.ranked ? button('challenge:board:' + mode.id, 'Leaderboard', 'btn ghost small') : '<span class="subtle">Practice</span>'}</div></article>`,
+      ).join('')}</div>`;
+    }
+    const mode = challengeMode(run.mode);
+    if (run.finished)
+      return `<section class="community-intro"><span class="mode-label">${esc(mode.name)}</span><h1>Challenge complete</h1><p>${fmt(run.score)} / 40,000 points</p>${run.badge ? '<span class="reward-claimed">✦ Hardcore finisher</span>' : ''}<div class="hero-actions">${button('challenge:close', 'Back to challenges')}${mode.ranked ? button('challenge:board:' + run.mode, 'Leaderboard', 'btn ghost') : ''}</div></section>${status}`;
+    return `<div class="game-heading"><div><span class="mode-label">${esc(mode.name)} · Question ${run.step + 1} / 5</span><h1>${ctx.category(run.category).name}</h1><p class="subtle">${fmt(run.score)} points</p></div>${hardcore() ? `<span id="challenge-timer" role="timer" class="duel-timer" aria-label="Time remaining">${clock()} s</span>` : ''}</div>${status}<section class="game-panel${hardcore() ? ' hardcore-round' : ''}" aria-label="Challenge question">${ctx.playable(run.game, run.category) ? ctx.question(run.game, run.category) : '<p class="media-error">This question needs the latest anime library.</p>'}</section><div class="hero-actions">${button('challenge:close', 'End challenge', 'btn ghost small')}</div>`;
+  }
+
+  async function action(name) {
+    const [prefix, operation, value] = name.split(':');
+    if (prefix === 'challenge') {
+      if (operation === 'board') await ctx.leaderboard(value);
+      else if (operation === 'start') await send({action: 'start', mode: value});
+      else if (operation !== 'close' || !active() || confirm('End this challenge?')) await send({action: operation});
+      return true;
+    }
+    if (!active()) return false;
+    if (hardcore() && ['hint', 'view-frame', 'music-mode', 'skip-anidle'].includes(prefix)) return true;
+    if (prefix === 'hint' && !hardcore()) {
+      if (run.category === 'screenshot' && Number(operation) < 3) run.game.activeFrame = Number(operation);
+      if (['opening', 'ending'].includes(run.category)) run.game.musicMode = 'video';
+      await send({action: 'hint', number: Number(operation)});
+    } else if (prefix === 'view-frame' && !hardcore()) {
+      const frame = Number(operation);
+      if (frame === 0 || run.game.hints.includes(frame)) {
+        run.game.activeFrame = frame;
+        ctx.render();
+      }
+    } else if (prefix === 'music-mode' && !hardcore()) {
+      run.game.musicMode = operation === 'video' && run.game.hints.length ? 'video' : 'audio';
+      ctx.render();
+    } else if (name === 'giveup' || (name === 'skip-anidle' && !hardcore())) {
+      await send({action: name === 'skip-anidle' ? 'skip' : name});
+    } else return false;
+    return true;
+  }
+  async function submit(form) {
+    const data = new FormData(form);
+    const entries = form.dataset.form === 'characters' ? Array.from({length: 4}, (_, i) => ({
+      characterValue: data.get('character-' + i), animeValue: data.get('anime-' + i),
+    })) : undefined;
+    await send({action: 'answer', entries, value: data.get('answer')});
+  }
+  return {active, hardcore, action, submit, view, tick, clear() { run = null; error = ''; }, load: () => send()};
+}

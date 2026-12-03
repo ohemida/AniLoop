@@ -19,9 +19,10 @@ const hash = (text) => createHash('sha256').update(text.replace(/\r\n/g, '\n')).
 
 async function assetHashes(directory = root) {
   const assets = (await readdir(path.join(directory, 'assets')))
-    .filter((f) => /\.(js|css)$/.test(f))
+    .filter((f) => /\.(js|css|json)$/.test(f))
+    .sort()
     .map((f) => 'assets/' + f);
-  const files = [...ROOT_MODULES, ...assets, 'assets/achievement-catalogue.json', 'styles.css', 'assets/fonts/fonts.css'];
+  const files = [...ROOT_MODULES, ...assets, 'styles.css', 'assets/fonts/fonts.css'];
   const out = {};
   for (const file of files) out[file] = hash(await readFile(path.join(directory, file), 'utf8'));
   return out;

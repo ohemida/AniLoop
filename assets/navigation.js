@@ -7,6 +7,7 @@ const VIEWS = new Set([
   'rooms',
   'room',
   'duel',
+  'challenge',
   'rewards',
   'appearance',
   'archive',

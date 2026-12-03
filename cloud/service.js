@@ -17,6 +17,8 @@ import {
 import {transaction} from './store.js';
 import {Duels} from './duels.js';
 import {Reminders} from './reminders.js';
+import {Challenges} from './challenges.js';
+import {challengeMode} from '../assets/themed-packs.js';
 import {fetchAniList, matchAniListIds} from './my-list.js';
 import {answerAchievement, grantAchievements, isPerfect, partyWinner, sameQuestions} from './achievements.js';
 import {CATEGORIES, createSession, totalScore, ARCHIVE_START} from '../core.js';
@@ -86,6 +88,7 @@ export class CloudService {
     this.pack = pack;
     this.duels = new Duels(repository, pack, options.duelClock);
     this.reminders = new Reminders(repository, options.reminders);
+    this.challenges = new Challenges(repository, pack, options.challengeClock);
     this.dailySecret = options.dailySecret || '';
     this.moderateImage = options.moderateImage || null;
     this.aniListFetch = options.aniListFetch || fetch;
@@ -500,6 +503,14 @@ export class CloudService {
   }
   async leaderboard(q, actor = null) {
     if (q.get('mode') === 'duel') return this.duelLeaderboard(actor);
+    const challenge = challengeMode(q.get('mode'));
+    if (challenge?.ranked) {
+      const rows = await this.repo.request('/rest/v1/rpc/aniloop_challenge_leaderboard', {p_mode: challenge.id});
+      const looks = await this.looksFor(rows.map(({userId}) => userId));
+      return {scope: 'global', entries: rows.map((row, i) => ({
+        ...row, rank: i + 1, isSelf: row.userId === actor, ...DEFAULT_LOOK, ...looks.get(row.userId),
+      }))};
+    }
     const mode = q.get('mode') || 'infinity',
       period = q.get('period') || 'all',
       scope = q.get('scope') || 'global';
@@ -982,6 +993,8 @@ export class CloudService {
     }
     if (route === '/api/reminders') return method === 'GET' ? {publicKey: this.reminders.publicKey} : this.reminders.change(actor, payload);
     if (route === '/api/duel') return this.duel(actor);
+    if (route === '/api/challenge') return this.challenges.play(actor);
+    if (route === '/api/challenge/action') return this.challenges.play(actor, payload);
     if (route === '/api/duel/action') return this.duel(actor, payload);
     if (route === '/api/my-list') return this.myList(actor, method, payload);
     if (route === '/api/achievements') {
