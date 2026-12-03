@@ -2,6 +2,7 @@ import {cleanAuthReturn} from './assets/auth-return.js';
 import {runtimeConfig} from './assets/runtime-config.js';
 import {createDuelUI} from './assets/duel-ui.js';
 import {createReminderSettings, installServiceWorker} from './assets/reminders.js';
+import {renderShareImage, shareResult} from './assets/share.js';
 import achievementCatalogue from './assets/achievement-catalogue.json' with {type: 'json'};
 import {createCloudRuntime} from './assets/cloud-runtime.js';
 import {readRoute, routeHash} from './assets/navigation.js';
@@ -465,6 +466,18 @@ function accountView() {
     return `<section class="community-intro"><img class="community-logo" src="assets/mark.svg" alt="AniLoop original logo"><h1>A name for your score.</h1><p>Play as a guest, or create an account to submit completed rounds and join the community leaderboard.</p><div class="hero-actions">${button('register', 'Create account')}${button('login', 'Sign in', 'btn ghost')}</div></section>`;
   return `<section class="community-intro account-intro${bannerClass(ownLook())}"><span class="mode-label">Your account</span><h1>${nameMarkup(currentUser.username, ownLook(), esc)}</h1><p class="subtle">${currentUser.provider === 'supabase' ? 'Supabase account · Cloud game community' : 'Local account · Stored on this AniLoop server'}</p><p class="profile-infinity-streak">Best Infinity streak <strong>${fmt(infinityBest())}</strong></p></section><div class="account-customize">${appearance.accountSections()}</div>${myListSettings()}${reminders.view()}${achievementsView()}<section class="panel account-settings"><h2>Account</h2><p class="subtle">Your username and submitted scores are public. Your password is never stored in plain text. ${cloudMode ? 'Quiz progress and custom media stay on this browser.' : 'Solo games and custom media stay on this browser; room progress is shared on the server.'}</p><div class="hero-actions">${button('export-account', 'Download my account data', 'btn ghost small')}${button('logout', 'Sign out', 'btn ghost small')}</div></section><section class="panel account-danger"><h2>Delete account</h2><p class="subtle">Permanently removes your account, sessions, and all your leaderboard entries. Your local game progress remains on this device.</p><form data-community-form="delete" class="account-form"><div class="field"><label for="delete-password">Current password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></div><label class="delete-confirm"><input type="checkbox" name="confirm" required> I want to permanently delete my account and scores.</label><p class="account-error" role="alert" hidden></p><button class="btn ghost" type="submit">Delete my account</button></form></section>`;
 }
+function currentShare() {
+  const s = session();
+  return shareResult(s, {
+    day: isArchive() ? state.pastDay.day : s.mode === 'daily' ? cloudDaily.day || utcDay() : null,
+    streak: dailyStreak()?.current ?? 0,
+    practice: s.mode === 'daily' && !remoteDaily(),
+    number: fmt,
+  });
+}
+function shareActions() {
+  return button('share', 'Share result', 'btn') + button('share-image', 'Download image', 'btn secondary small');
+}
 function scoreButton() {
   if (isLoop() || isArchive() || isMyList()) return '';
   if (remoteDaily())
@@ -883,7 +896,7 @@ function questionCharacter(g, index, roundIndex = g.index) {
 }
 function categorySummary(g) {
   const total = g.scores.reduce((a, b) => a + b, 0);
-  return `<div class="category-score"><span>${cat(selected).name} complete</span><strong>${fmt(total)}</strong><span>of ${fmt(cat(selected).max)} points</span>${button('share', '↗', 'share-button', 'aria-label="Copy result"')}</div>${!isLoop() ? `<div class="loop-next-top">${nextCategoryButton()}</div>` : ''}${isLoop() ? `<div class="loop-next-top">${button('loop-next', '⟳ Next loop round')}<span class="subtle">Round ${session().number} done · next round has new questions</span></div>` : ''}<div class="round-results">${g.questions
+  return `<div class="category-score"><span>${cat(selected).name} complete</span><strong>${fmt(total)}</strong><span>of ${fmt(cat(selected).max)} points</span>${button('share', '↗', 'share-button', 'aria-label="Share result"') + button('share-image', '↓', 'share-button', 'aria-label="Download result image"')}</div>${!isLoop() ? `<div class="loop-next-top">${nextCategoryButton()}</div>` : ''}${isLoop() ? `<div class="loop-next-top">${button('loop-next', '⟳ Next loop round')}<span class="subtle">Round ${session().number} done · next round has new questions</span></div>` : ''}<div class="round-results">${g.questions
     .map((q, r) => {
       const a = selected === 'character' ? null : anime(q),
         m = a?.[selected],
@@ -1240,7 +1253,7 @@ function dashboard() {
     first = CATEGORIES.find((c) => !s.games[c.id].done),
     infinity = state.mode === 'infinity',
     covers = (isMyList() ? myList.entries : pack.anime).filter((a) => a.cover).slice(0, 8);
-  return `${modeToolbar()}${count === 5 ? `<div class="completion"><div><h2>Round complete!</h2><p>${fmt(totalScore(s))} of 100,000 points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p></div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : button('share', 'Copy result', 'btn')}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? 'Infinity quiz' : remoteDaily() ? 'Daily quiz' : 'Daily practice'}</span><h1>What are we<br>guessing today?</h1><p>Five ways to know your anime. Pick a challenge and keep your loop going.</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : button('share', 'Copy result', 'btn')}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / 100,000 points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${infinity ? nextButton('btn secondary small') : `<span class="subtle">Daily quiz resets at midnight UTC</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${CATEGORIES.map(
+  return `${modeToolbar()}${count === 5 ? `<div class="completion"><div><h2>Round complete!</h2><p>${fmt(totalScore(s))} of 100,000 points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p></div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : shareActions()}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? 'Infinity quiz' : remoteDaily() ? 'Daily quiz' : 'Daily practice'}</span><h1>What are we<br>guessing today?</h1><p>Five ways to know your anime. Pick a challenge and keep your loop going.</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : ''}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / 100,000 points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${infinity ? nextButton('btn secondary small') : `<span class="subtle">Daily quiz resets at midnight UTC</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${CATEGORIES.map(
     (c, index) => {
       const g = s.games[c.id],
         started = g.scores.length || g.guesses.length || g.hints.length;
@@ -2206,17 +2219,33 @@ async function handleAction(action) {
     dialog.showModal();
     return;
   }
+  if (action === 'share-image') {
+    const blob = await renderShareImage(currentShare(), ownLook(), shownUser()?.username);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'AniLoop-result.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return;
+  }
   if (action === 'share') {
-    const loopId = selected || state.loopCategory,
-      text = isLoop()
-        ? `AniLoop ⟳ ${cat(loopId).name} loop · round ${session().number}: ${fmt(session().games[loopId].scores.reduce((a, b) => a + b, 0))}/${fmt(cat(loopId).max)} points.`
-        : `AniLoop ${state.mode === 'infinity' ? '∞ Round ' + session().number : isArchive() ? 'Archive ' + state.pastDay.day : 'Daily quiz ' + (cloudDaily.day || utcDay())}: ${fmt(totalScore(session()))}/100,000 points · ${completedCount(session())}/5 categories.`;
+    const result = currentShare();
+    if (navigator.share) {
+      try {
+        await navigator.share({text: result.text, url: result.url});
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+    }
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(result.copy);
       toast('Result copied.');
     } catch {
-      dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">Your result</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="field"><textarea aria-label="Result to copy" readonly>${esc(text)}</textarea></div>`;
+      dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">Share result</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="field"><textarea aria-label="Result to copy" readonly>${esc(result.copy)}</textarea></div><div class="hero-actions">${button('share-image', 'Download image', 'btn secondary small')}</div>`;
       dialog.showModal();
+      dialog.querySelector('textarea').select();
     }
     return;
   }
