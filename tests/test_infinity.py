@@ -63,3 +63,22 @@ class InfinityTests(unittest.TestCase):
         current = self.infinity.play(self.user)
         self.assertEqual(self.correct(current, 'anidle')['streak'], {'current': 1, 'best': 1})
 
+    def test_admin_infinity_correction_can_lower_best_and_invalidates_old_revision(self):
+        with self.community.db() as db:
+            db.execute("INSERT INTO account_roles VALUES(2,'admin')")
+        edit = {'action': 'set-streak', 'userId': 1, 'mode': 'infinity', 'current': 24, 'best': 25}
+        with self.assertRaisesRegex(APIError, 'whole numbers'):
+            self.community.admin_change({'id': 2}, {**edit, 'current': True})
+        self.community.admin_change({'id': 2}, edit)
+        self.assertEqual(self.infinity.status(self.user), {'current': 24, 'best': 25})
+        first = self.correct(self.infinity.play(self.user), 'screenshot')
+        self.assertEqual(first['streak'], {'current': 25, 'best': 25})
+        self.assertEqual(first['unlocked'], [])
+        self.community.admin_change({'id': 2}, {**edit, 'current': 3, 'best': 4})
+        with self.assertRaisesRegex(APIError, 'another tab'):
+            self.act(first, 'opening', 'giveup')
+        fresh = self.infinity.play(self.user)
+        self.assertEqual(self.act(fresh, 'opening', 'giveup')['streak'], {'current': 0, 'best': 4})
+        admin_view = self.community.admin_change({'id': 2}, {'action': 'read-streaks', 'userId': 1})
+        self.assertEqual(admin_view['infinity'], self.infinity.status(self.user))
+

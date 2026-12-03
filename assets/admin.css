@@ -205,6 +205,23 @@ button:disabled {
 .row input[type='number'] {
   width: 140px;
 }
+.admin-streak-editor {
+  margin-block: 20px;
+}
+.admin-streak-editor h3 {
+  margin: 0;
+}
+.streak-form > strong {
+  min-width: 90px;
+}
+.streak-form > label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.streak-form input[type='number'] {
+  width: 100px;
+}
 .picture-review {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));

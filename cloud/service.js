@@ -19,6 +19,7 @@ import {Duels} from './duels.js';
 import {Reminders} from './reminders.js';
 import {Challenges} from './challenges.js';
 import {challengeMode} from '../assets/themed-packs.js';
+import {adjustedDailyStreak, dailyAdjustmentKey, infinityStreak, MAX_STREAK, previousDay, recordInfinityAnswer} from './streaks.js';
 import {fetchAniList, matchAniListIds} from './my-list.js';
 import {answerAchievement, grantAchievements, isPerfect, partyWinner, sameQuestions} from './achievements.js';
 import {CATEGORIES, createSession, totalScore, ARCHIVE_START} from '../core.js';
@@ -241,8 +242,8 @@ export class CloudService {
       const makeSession = (number, old) =>
         createSession('infinity', number, crypto.randomUUID(), this.pack.anime, this.pack.key, old);
       if (!this.playableSession(record.session) || record.session.packKey !== this.pack.key) {
+        if (record.session) recordInfinityAnswer(record, false);
         record.session = makeSession(record.session?.number || 1);
-        record.current = 0;
         record.revision++;
       }
       let unlocked = [];
@@ -257,7 +258,7 @@ export class CloudService {
           const finished = CATEGORIES.every(({id}) => record.session.games[id].done);
           check(finished === (action === 'next-round'), 'Infinity changed in another tab. Reload and try again.', 409);
           record.session = makeSession(record.session.number + Number(finished), record.session);
-          if (!finished) record.current = 0;
+          if (!finished) recordInfinityAnswer(record, false);
         } else {
           dailyAction(record.session, category, data, this.pack);
           if (['answer', 'skip', 'giveup'].includes(action)) {
@@ -266,8 +267,7 @@ export class CloudService {
             const correct = action === 'answer' && (category === 'character'
               ? answer?.entries.every((entry) => entry.character)
               : answer?.correct);
-            record.current = correct ? record.current + 1 : 0;
-            record.best = Math.max(record.best, record.current);
+            recordInfinityAnswer(record, correct);
           }
           const add = answerAchievement(record.session, data);
           if (isPerfect(record.session)) add.perfect = 1;
@@ -278,9 +278,16 @@ export class CloudService {
         record.revision++;
       }
       if (!saved || data || saved.session?.seed !== record.session.seed) await tx.put(key, record, actor);
-      const {session, revision, current, best} = record;
-      return {session, revision, streak: {current, best}, unlocked};
+      const {session, revision} = record;
+      return {session, revision, streak: infinityStreak(record), unlocked};
     });
+  }
+  async accountStreaks(actor) {
+    const [daily, infinity] = await Promise.all([
+      adjustedDailyStreak(this.repo, actor, today()),
+      this.repo.getRuntime('infinity:' + actor),
+    ]);
+    return {daily, infinity: infinityStreak(infinity?.value)};
   }
   // Public look of other players: equipped frame, and the picture only if approved.
   async looksFor(ids) {
@@ -984,13 +991,7 @@ export class CloudService {
       const a = await this.ensureAccount(actor);
       return {pictureUrl: pictureUrl(a), pictureStatus: pictureStatus(a)};
     }
-    if (route === '/api/streaks') {
-      const [daily, infinity] = await Promise.all([
-        this.repo.dailyStreak(actor, today()),
-        this.repo.getRuntime('infinity:' + actor),
-      ]);
-      return {daily, infinity: {current: infinity?.value?.current || 0, best: infinity?.value?.best || 0}};
-    }
+    if (route === '/api/streaks') return this.accountStreaks(actor);
     if (route === '/api/reminders') return method === 'GET' ? {publicKey: this.reminders.publicKey} : this.reminders.change(actor, payload);
     if (route === '/api/duel') return this.duel(actor);
     if (route === '/api/challenge') return this.challenges.play(actor);
@@ -1159,6 +1160,35 @@ export class CloudService {
   }
   async adminAction(actor, payload) {
     check(await this.repo.isAdmin(actor), 'Administrator access required.', 403);
+    if (['read-streaks', 'set-streak'].includes(payload.action)) {
+      const {userId, mode, current, best} = payload;
+      check(validId(userId), 'Choose a player.');
+      check(await this.repo.profile(userId), 'Player not found.', 404);
+      if (payload.action === 'read-streaks') return this.accountStreaks(userId);
+      check(['daily', 'infinity'].includes(mode), 'Choose a streak.');
+      check(Number.isSafeInteger(current) && Number.isSafeInteger(best) &&
+        0 <= current && current <= best && best <= MAX_STREAK,
+      'Enter whole numbers with the best streak at least as high as the current streak.');
+      return transaction(this.repo, actor, async (tx) => {
+        tx.admin = true;
+        const adjustment = {current, best, updatedBy: actor, updatedAt: timestamp()};
+        if (mode === 'daily') {
+          const day = today();
+          // Check the Daily attempt revision so a concurrent completion counts exactly once.
+          await tx.get('daily:' + userId);
+          const {completedToday} = await this.repo.dailyStreak(userId, day);
+          adjustment.anchor = completedToday ? day : previousDay(day);
+          await tx.put(dailyAdjustmentKey(userId), adjustment, userId);
+        } else {
+          const key = 'infinity:' + userId;
+          const record = (await tx.get(key)) || {current: 0, best: 0, revision: 0};
+          record.streakAdjustment = adjustment;
+          record.revision++;
+          await tx.put(key, record, userId);
+        }
+        return {ok: true};
+      });
+    }
     if (payload.action === 'set-shards') {
       check(
         validId(payload.userId) &&

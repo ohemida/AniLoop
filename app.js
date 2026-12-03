@@ -738,7 +738,7 @@ function practiceInfinity() {
   return (saved.infinity ??= createSession('infinity', 1, uid(), myList.entries, myList.key, null, true));
 }
 const infinityBest = () => currentUser
-  ? Math.max(streaks?.owner === currentUser.id ? streaks?.infinity?.best || 0 : 0, cloudInfinity.streak?.best || 0)
+  ? (streaks?.owner === currentUser.id ? streaks.infinity?.best : null) ?? cloudInfinity.streak?.best ?? 0
   : state.infinityStreak?.best || 0;
 const infinityCurrent = () => remoteInfinity()
   ? cloudInfinity.streak?.current || 0
@@ -3028,7 +3028,7 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !currentUser || !(await refreshStreaks())) return;
   const previous = app.querySelector('.header-daily-streak');
   if (previous) previous.outerHTML = headerStreak();
-  if (view === 'stats') render();
+  if (view === 'stats' || view === 'account') render();
 });
 window.addEventListener('popstate', () => restoreNavigation().catch(onError));
 window.addEventListener('hashchange', () => restoreNavigation().catch(onError));
@@ -3137,6 +3137,9 @@ const cloudDaily = createCloudDaily({
 });
 const cloudInfinity = createCloudDaily({
   onUnlock: setAchievements,
+  onStreak: (infinity) => {
+    if (streaks && streaks.owner === currentUser?.id) streaks.infinity = infinity;
+  },
   api: communityAPI,
   user: () => currentUser,
   playable: (s) => sessionAnimeKnown(s, starter.anime),

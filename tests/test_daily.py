@@ -2,6 +2,7 @@ from datetime import date, timedelta
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from community import APIError, Community
 from daily import Daily
@@ -48,6 +49,29 @@ class DailyTests(unittest.TestCase):
         with self.assertRaisesRegex(APIError, 'new daily'):
             self.daily.action(self.user, {'day': '2026-12-02', 'category': 'screenshot', 'index': 0, 'action': 'continue'})
         self.assertEqual(self.daily.status(self.user)['daily']['current'], 0)
+
+    def test_admin_daily_correction_advances_and_expires_without_changing_scores(self):
+        admin = {'id': 2}
+        edit = {'action': 'set-streak', 'userId': 1, 'mode': 'daily', 'current': 8, 'best': 12}
+        with self.community.db() as db:
+            db.execute("INSERT INTO account_roles VALUES(2,'admin')")
+        with self.assertRaisesRegex(APIError, 'Administrator access'):
+            self.community.admin_change(self.user, edit)
+        with patch.object(Daily, 'today', return_value=self.day):
+            self.community.admin_change(admin, edit)
+        daily = self.daily.status(self.user)['daily']
+        self.assertEqual((daily['current'], daily['best']), (8, 12))
+        self.assertTrue(daily['atRisk'])
+        self.assertFalse(daily['completedToday'])
+        with self.community.db() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM scores').fetchone()[0], 0)
+        result = self.finish()
+        self.assertEqual(result['earned'], 100)
+        self.assertEqual(result['unlocked'], [])
+        self.assertEqual(self.daily.status(self.user)['daily']['current'], 9)
+        self.day += timedelta(days=2)
+        expired = self.daily.status(self.user)['daily']
+        self.assertEqual((expired['current'], expired['best']), (0, 12))
 
     def test_streak_counts_only_completed_daily_results_and_survives_a_gap(self):
         one = self.finish()

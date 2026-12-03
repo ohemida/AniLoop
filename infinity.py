@@ -30,7 +30,19 @@ class Infinity:
 
     def status(self, user):
         with self.community.db() as db:
-            row = db.execute('SELECT current,best FROM infinity_runs WHERE user_id=?', (user['id'],)).fetchone()
+            return self.display_streak(db, user['id'])
+
+    @staticmethod
+    def streak_adjustment(db, uid):
+        row = db.execute("SELECT current,best FROM streak_adjustments WHERE user_id=? AND mode='infinity'", (uid,)).fetchone()
+        return dict(row) if row else None
+
+    @staticmethod
+    def display_streak(db, uid):
+        adjustment = Infinity.streak_adjustment(db, uid)
+        if adjustment is not None:
+            return adjustment
+        row = db.execute('SELECT current,best FROM infinity_runs WHERE user_id=?', (uid,)).fetchone()
         return dict(row) if row else {'current': 0, 'best': 0}
 
     def play(self, user, data=None):
@@ -39,13 +51,16 @@ class Infinity:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT revision,current,best,session FROM infinity_runs WHERE user_id=?', (uid,)).fetchone()
             revision, current, best = (row['revision'], row['current'], row['best']) if row else (0, 0, 0)
+            adjustment = self.streak_adjustment(db, uid)
             session = json.loads(row['session']) if row else self.daily.rooms.fresh_session()
             if session['packKey'] != self.community.pack_key:
                 session = self.daily.rooms.fresh_session(number=session['number'])
                 revision += 1
                 current = 0
+                if adjustment is not None:
+                    adjustment['current'] = 0
             elif row and data is None:
-                return self.view(session, revision, current, best)
+                return self.view(session, revision, adjustment or {'current': current, 'best': best})
             unlocked = []
             if data is not None:
                 if not row or data.get('seed') != session['seed'] or data.get('revision') != revision:
@@ -58,11 +73,17 @@ class Infinity:
                     session = self.daily.rooms.fresh_session(session['number'] + int(complete), session)
                     if not complete:
                         current = 0
+                        if adjustment is not None:
+                            adjustment['current'] = 0
                 else:
                     self.daily.apply(session, data)
                     category = data['category']
-                    current = update_streak(current, category, action, session['games'][category])
+                    game = session['games'][category]
+                    current = update_streak(current, category, action, game)
                     best = max(best, current)
+                    if adjustment is not None:
+                        adjusted_current = update_streak(adjustment['current'], category, action, game)
+                        adjustment.update(current=adjusted_current, best=max(adjustment['best'], adjusted_current))
                     metrics = answer_achievement(session, data)
                     games = session['games'].values()
                     if all(game['done'] for game in games) and sum(sum(game['scores']) for game in games) == 100000:
@@ -74,9 +95,12 @@ class Infinity:
             db.execute('''INSERT INTO infinity_runs VALUES(?,?,?,?,?)
                 ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision,current=excluded.current,
                     best=excluded.best,session=excluded.session''', (uid, revision, current, best, json.dumps(session)))
-            return {**self.view(session, revision, current, best), 'unlocked': unlocked}
+            if adjustment is not None:
+                db.execute("UPDATE streak_adjustments SET current=?,best=? WHERE user_id=? AND mode='infinity'",
+                           (adjustment['current'], adjustment['best'], uid))
+            return {**self.view(session, revision, adjustment or {'current': current, 'best': best}), 'unlocked': unlocked}
 
     @staticmethod
-    def view(session, revision, current, best):
-        return {'session': session, 'revision': revision, 'streak': {'current': current, 'best': best}}
+    def view(session, revision, streak):
+        return {'session': session, 'revision': revision, 'streak': streak}
 

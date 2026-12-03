@@ -6,7 +6,7 @@ The Pages client uses the existing Supabase project URL and publishable key from
 
 The user has already applied the base `setup.sql` and `account_actions.sql` to this project. Run `cloud_runtime.sql` once in Supabase **SQL Editor**. It is additive: it creates private cloud state, an Edge-only profile initializer and rate-limited bug intake; it does not drop tables, touch local browser saves or migrate Python/SQLite accounts. Do not reset the project or rerun migrations by dropping existing data.
 
-After those files, run `daily_streak.sql` to derive account streaks from completed Daily leaderboard results. The streak RPC is available only to the backend service role.
+The Edge Function calculates Daily streaks from the existing score table. The admin panel stores Daily and Infinity streak corrections in `aniloop_runtime`. With the base runtime already installed, deploying the Edge Function and frontend enables the Streaks editor without running `daily_streak.sql` or another migration for streaks. Corrections change the displayed streaks and their progression. Scores and achievement eligibility still come from verified play.
 
 Run `duels.sql` to install the public Duel leaderboard query and account-deletion cleanup before deploying ranked Duels.
 Run `challenges.sql` for the Hardcore and ranked themed-pack leaderboards.

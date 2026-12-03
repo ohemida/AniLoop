@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 import {CloudService} from '../cloud/service.js';
 import {CATEGORIES,createSession} from '../core.js';
 import {GameError} from '../cloud/engine.js';
+import {CloudRepository} from '../cloud/store.js';
+import {dailyStreak} from '../cloud/streaks.js';
 
 const pack=JSON.parse(readFileSync(new URL('../data/pool.json',import.meta.url)));
 const users={one:'8f27a733-7b4a-43c0-9a58-42f8d513df20',two:'b32bfc2c-96e7-4fc8-9b25-c14e20116eab'};
@@ -14,9 +16,8 @@ class FakeRepo{
  isAdmin(id){return Promise.resolve(this.admins.has(id));}
  getRuntime(key){const row=this.docs.get(key);return Promise.resolve(row?{key,...structuredClone(row)}:null);}
  transaction(actor){return new FakeTransaction(this,actor);}
- async dailyStreak(actor,day){
-  const completedToday=this.scores.some(r=>r.actor===actor&&r.mode==='daily'&&r.seed===day);
-  return {current:Number(completedToday),best:Number(completedToday),completedToday};
+ async dailyStreak(actor,day,adjustment){
+  return dailyStreak(this.scores.filter(r=>r.actor===actor&&r.mode==='daily').map(r=>r.seed),day,adjustment);
  }
  async scoreRows(ids,mode,since){return this.scores.filter(x=>ids.includes(x.user||x.actor||x.user_id)&&x.mode===mode).map(x=>({user_id:x.user||x.actor||x.user_id,score:x.score,created_at:x.created||'2026-01-01T00:00:00Z'}));}
  async request(path,payload){if(path.includes('friend_scores')){const ids=payload.p_ids;return ids.map(id=>({id,bestInfinity:null,infinityRounds:0,daily:[]}));}throw new Error('Unexpected repository request: '+path);}
@@ -400,6 +401,61 @@ test('streak status uses the authenticated account and server day', async () => 
   assert.equal(response.daily.current, 12);
   assert.equal(response.daily.atRisk, true);
   await assert.rejects(api.handle(null, {}, 'GET', '/api/streaks', null, ''), /Sign in/);
+});
+
+test('Supabase reads all verified Daily dates and applies corrections without a streak RPC', async () => {
+  const days = ['2026-12-01', '2026-12-02', '2026-12-02', '2026-12-03'];
+  const cursors = [];
+  const repo = new CloudRepository('https://test.invalid', 'service-test-key', async (url, options) => {
+    const request = new URL(url);
+    assert.equal(options.method, 'GET');
+    assert.equal(request.pathname, '/rest/v1/aniloop_scores');
+    assert.equal(request.searchParams.get('user_id'), 'eq.' + users.two);
+    assert.equal(request.searchParams.get('mode'), 'eq.daily');
+    assert.equal(request.searchParams.get('quiz_day'), 'lte.2026-12-03');
+    const cursor = Number((request.searchParams.get('id') || 'gt.0').slice(3));
+    cursors.push(cursor);
+    return Response.json(days.slice(cursor, cursor + 2).map((quiz_day, index) => ({id: cursor + index + 1, quiz_day})));
+  });
+  const adjusted = await repo.dailyStreak(users.two, '2026-12-03', {anchor: '2026-12-02', current: 7, best: 9});
+  assert.deepEqual(adjusted, {day: '2026-12-03', current: 8, best: 9, atRisk: false, completedToday: true});
+  assert.deepEqual(cursors, [0, 2, 4]);
+});
+
+test('admins can correct both streaks without publishing scores or granting achievements', async () => {
+  const repo = new FakeRepo();
+  const api = new CloudService(repo, pack);
+  const read = {action: 'read-streaks', userId: users.two};
+  const save = {...read, action: 'set-streak', mode: 'daily', current: 8, best: 12};
+  await assert.rejects(api.adminAction(users.two, read), /Administrator access/);
+  await assert.rejects(api.adminAction(users.two, save), /Administrator access/);
+  await assert.rejects(api.adminAction(users.one, {...save, current: 13}), /whole numbers/);
+  await api.adminAction(users.one, save);
+  await api.adminAction(users.one, {...save, mode: 'infinity', current: 24, best: 25});
+  const adjusted = await api.handle(users.two, {}, 'GET', '/api/streaks', null, '');
+  assert.deepEqual(adjusted, await api.adminAction(users.one, read));
+  assert.equal(adjusted.daily.current, 8);
+  assert.equal(adjusted.daily.atRisk, true);
+  assert.equal(adjusted.daily.completedToday, false);
+  assert.equal((await repo.dailyStreak(users.two, adjusted.daily.day)).best, 0);
+  repo.scores.push({actor: users.two, mode: 'daily', seed: adjusted.daily.day});
+  assert.equal((await api.adminAction(users.one, read)).daily.current, 9);
+  repo.scores.length = 0;
+  const initial = await api.infinity(users.two);
+  assert.deepEqual(initial.streak, {current: 24, best: 25});
+  const act = (snapshot, category, action, extra = {}) => api.infinity(users.two, {
+    seed: snapshot.session.seed, revision: snapshot.revision, category,
+    index: snapshot.session.games[category].index, action, ...extra,
+  });
+  const anime = pack.anime.find((entry) => entry.id === initial.session.games.screenshot.questions[0]);
+  const next = await act(initial, 'screenshot', 'answer', {value: anime.title});
+  assert.deepEqual(next.streak, {current: 25, best: 25});
+  assert.deepEqual(next.unlocked, []);
+  await api.adminAction(users.one, {...save, mode: 'infinity', current: 3, best: 4});
+  await assert.rejects(act(next, 'opening', 'giveup'), /another tab/);
+  const fresh = await api.infinity(users.two);
+  assert.deepEqual((await act(fresh, 'opening', 'giveup')).streak, {current: 0, best: 4});
+  assert.equal(repo.scores.length, 0);
 });
 
 

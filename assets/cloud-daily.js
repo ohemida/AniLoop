@@ -51,6 +51,7 @@ export function createCloudDaily(ctx, mode = 'daily') {
         }
       }
     data = next;
+    if (next?.streak) ctx.onStreak?.(next.streak);
   }
   function load() {
     if (!ctx.user()) {

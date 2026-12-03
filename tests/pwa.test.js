@@ -24,6 +24,7 @@ test('push endpoints are vendor HTTPS URLs, and completed Dailies are skipped', 
   let patch;
   const repo = {
     request: async () => [{id: 'device', user_id: 'owner', lease_until: '2026-12-03T00:30:00Z', subscription: {}}],
+    getRuntime: async () => null,
     dailyStreak: async () => ({completedToday: true}),
     mutate: async (...args) => { patch = args; },
   };

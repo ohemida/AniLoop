@@ -69,6 +69,55 @@ async function write(payload, button, message = 'Changes saved.') {
 const fmt = (n) => (n === null || n === undefined ? '—' : Number(n).toLocaleString('en-US'));
 const PICTURE = {approved: 'Approved', pending: 'Waiting for review', private: 'Not shared yet'};
 
+const MAX_STREAK = 1_000_000_000;
+function streakForm(player, name, mode, streak) {
+  const form = node('form', null, 'row streak-form');
+  const label = node('strong', name);
+  const numberField = (name, value) => {
+    const field = node('label', name);
+    const input = node('input');
+    input.type = 'number';
+    input.min = '0';
+    input.max = String(MAX_STREAK);
+    input.step = '1';
+    input.required = true;
+    input.value = value;
+    field.append(input);
+    form.append(field);
+    return input;
+  };
+  form.setAttribute('aria-label', name + ' streak');
+  form.append(label);
+  const current = numberField('Current', streak.current);
+  const best = numberField('Best', streak.best);
+  const save = node('button', 'Save ' + name + ' streak');
+  save.type = 'submit';
+  form.append(save);
+  for (const input of [current, best]) input.addEventListener('input', () => best.setCustomValidity(''));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (best.valueAsNumber < current.valueAsNumber) {
+      best.setCustomValidity('Best must be at least as high as current.');
+      best.reportValidity();
+      return;
+    }
+    write({action: 'set-streak', userId: player.id, mode, current: current.valueAsNumber, best: best.valueAsNumber},
+      save, name + ' streak saved.');
+  });
+  return form;
+}
+function streakEditor(player) {
+  const panel = node('div', null, 'admin-streak-editor');
+  const loadStatus = node('p', 'Loading streaks…', 'muted small');
+  loadStatus.setAttribute('role', 'status');
+  panel.append(node('h3', 'Streaks'), loadStatus);
+  request('/api/admin/action', {action: 'read-streaks', userId: player.id}).then(({daily, infinity}) => {
+    loadStatus.remove();
+    panel.append(streakForm(player, 'Daily', 'daily', daily), streakForm(player, 'Infinity', 'infinity', infinity));
+  }).catch((error) => { loadStatus.textContent = error.message; });
+  return panel;
+}
+
 function overview() {
   const box = document.querySelector('#overview');
   box.replaceChildren();
@@ -145,7 +194,7 @@ function playerCard(player) {
     write({action: 'add-shards', userId: player.id, amount}, addBtn, (r) => `Balance is now ◇ ${fmt(r.shards)}.`);
   });
   shards.append(node('label', 'Loop Shards'), input, save, add, addBtn);
-  body.append(shards);
+  body.append(shards, streakEditor(player));
   // cosmetics
   const items = node('div', null, 'row'),
     select = node('select');

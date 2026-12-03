@@ -1,4 +1,5 @@
 import {GameError, check} from './engine.js';
+import {dailyStreak} from './streaks.js';
 export class CloudRepository {
   constructor(url, secret, fetcher = fetch) {
     this.url = url;
@@ -148,8 +149,20 @@ export class CloudRepository {
     if (since) params.set('created_at', 'gte.' + since);
     return this.request('/rest/v1/aniloop_scores?' + params);
   }
-  async dailyStreak(actor, day) {
-    return this.request('/rest/v1/rpc/aniloop_daily_streak', {p_user: actor, p_day: day});
+  async dailyStreak(actor, day, adjustment = null) {
+    const days = [];
+    const params = new URLSearchParams({
+      user_id: 'eq.' + actor, mode: 'eq.daily', quiz_day: 'lte.' + day,
+      select: 'id,quiz_day', order: 'id.asc', limit: '1000',
+    });
+    // Supabase may cap the page size below our requested limit.
+    for (;;) {
+      const rows = await this.request('/rest/v1/aniloop_scores?' + params);
+      if (!rows.length) break;
+      for (const row of rows) days.push(row.quiz_day);
+      params.set('id', 'gt.' + rows.at(-1).id);
+    }
+    return dailyStreak(days, day, adjustment);
   }
   async pendingPictures(limit = 50) {
     return this.request(

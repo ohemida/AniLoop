@@ -8,19 +8,24 @@ from achievements import answer_achievement
 from rooms import CATEGORIES
 
 
-def streak(days, today):
-    previous = None
-    current = best = 0
-    for day in sorted(set(days)):
-        if day > today:
-            break
+def streak(days, today, adjustment=None):
+    days = sorted({day for day in days if day <= today})
+    completed_today = bool(days and days[-1] == today)
+    anchor = datetime.fromisoformat(adjustment['anchor']).date() if adjustment else None
+    if anchor and anchor > today:
+        anchor = adjustment = None
+    previous = anchor
+    current, best = (adjustment['current'], adjustment['best']) if adjustment else (0, 0)
+    for day in days:
+        if anchor and day <= anchor:
+            continue
         current = current + 1 if previous and (day - previous).days == 1 else 1
         best = max(best, current)
         previous = day
     if not previous or (today - previous).days > 1:
         current = 0
     return {'day': today.isoformat(), 'current': current, 'best': best,
-            'atRisk': bool(current and previous != today), 'completedToday': previous == today}
+            'atRisk': bool(current and not completed_today), 'completedToday': completed_today}
 
 
 class Daily:
@@ -46,14 +51,20 @@ class Daily:
 
     def status(self, user):
         with self.community.db() as db:
-            return {'daily': self.completed_streak(db, user['id'], self.today())}
+            return {'daily': self.display_streak(db, user['id'], self.today())}
 
     @staticmethod
-    def completed_streak(db, uid, today):
+    def completed_streak(db, uid, today, adjustment=None):
         rows = db.execute("SELECT seed FROM scores WHERE user_id=? AND mode='daily' AND seed<=?",
                           (uid, today.isoformat()))
         days = [datetime.fromisoformat(row['seed']).date() for row in rows]
-        return streak(days, today)
+        return streak(days, today, adjustment)
+
+    @staticmethod
+    def display_streak(db, uid, today):
+        adjustment = db.execute("SELECT current,best,anchor FROM streak_adjustments WHERE user_id=? AND mode='daily'",
+                                (uid,)).fetchone()
+        return Daily.completed_streak(db, uid, today, adjustment)
 
     def daily_set(self, db, day, original):
         row = db.execute('SELECT session,original FROM daily_sets WHERE day=?', (day,)).fetchone()

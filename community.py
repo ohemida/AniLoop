@@ -27,6 +27,13 @@ class Community:
             CREATE TABLE IF NOT EXISTS wallets(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,shards INTEGER NOT NULL DEFAULT 0 CHECK(shards>=0),equipped TEXT NOT NULL DEFAULT 'classic');
             CREATE TABLE IF NOT EXISTS equipped_cosmetics(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,slot TEXT NOT NULL,item TEXT NOT NULL,PRIMARY KEY(user_id,slot));
             CREATE TABLE IF NOT EXISTS achievements(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,state TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS streak_adjustments(
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                mode TEXT NOT NULL CHECK(mode IN ('daily','infinity')),
+                current INTEGER NOT NULL CHECK(current>=0), best INTEGER NOT NULL CHECK(best>=current),
+                anchor TEXT, updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL, updated_at INTEGER NOT NULL,
+                PRIMARY KEY(user_id,mode)
+            );
             CREATE TABLE IF NOT EXISTS profile_pictures(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,image BLOB NOT NULL);
             ''')
     @staticmethod
@@ -61,20 +68,54 @@ class Community:
             return {'accountCount':db.execute('SELECT COUNT(*) FROM users').fetchone()[0],'players':players,'reports':reports}
     def admin_change(self,user,payload):
         if not user:raise APIError('Sign in to continue.',401)
+        action = payload.get('action')
         with self.db() as db:
-            db.execute('BEGIN IMMEDIATE')
+            if action != 'read-streaks':
+                db.execute('BEGIN IMMEDIATE')
             if not db.execute("SELECT 1 FROM account_roles WHERE user_id=? AND role='admin'",(user['id'],)).fetchone():raise APIError('Administrator access required.',403)
-            if payload.get('action')=='set-shards':
+            if action in ('read-streaks', 'set-streak'):
+                return self.admin_streak_action(db, user['id'], action, payload)
+            if action=='set-shards':
                 target=payload.get('userId');amount=payload.get('shards')
                 if type(target) is not int or type(amount) is not int or not 0<=amount<=1000000000:raise APIError('Enter a whole shard balance from 0 to 1,000,000,000.')
                 if not db.execute('SELECT 1 FROM users WHERE id=?',(target,)).fetchone():raise APIError('Player not found.',404)
                 db.execute('INSERT INTO wallets(user_id,shards) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET shards=excluded.shards',(target,amount))
-            elif payload.get('action')=='delete-report':
+            elif action=='delete-report':
                 report=payload.get('reportId')
                 if not isinstance(report,str) or not re.fullmatch(r'BUG-[A-F0-9]{10}',report):raise APIError('Invalid report reference.')
                 if db.execute('DELETE FROM bug_reports WHERE id=?',(report,)).rowcount!=1:raise APIError('Report not found.',404)
             else:raise APIError('Unknown administrator action.')
         return {'ok':True}
+    @staticmethod
+    def admin_streak_action(db, actor, action, payload):
+        from datetime import timedelta
+        from daily import Daily
+        from infinity import Infinity
+
+        target = payload.get('userId')
+        if type(target) is not int or not 1 <= target < 2**63:
+            raise APIError('Choose a player.')
+        if not db.execute('SELECT 1 FROM users WHERE id=?', (target,)).fetchone():
+            raise APIError('Player not found.', 404)
+        today = Daily.today()
+        if action == 'read-streaks':
+            return {'daily': Daily.display_streak(db, target, today), 'infinity': Infinity.display_streak(db, target)}
+        mode, current, best = payload.get('mode'), payload.get('current'), payload.get('best')
+        if mode not in ('daily', 'infinity'):
+            raise APIError('Choose a streak.')
+        if type(current) is not int or type(best) is not int or not 0 <= current <= best <= 1_000_000_000:
+            raise APIError('Enter whole numbers with the best streak at least as high as the current streak.')
+        anchor = None
+        if mode == 'daily':
+            completed = Daily.completed_streak(db, target, today)['completedToday']
+            anchor = (today if completed else today - timedelta(days=1)).isoformat()
+        else:
+            db.execute('UPDATE infinity_runs SET revision=revision+1 WHERE user_id=?', (target,))
+        db.execute('''INSERT INTO streak_adjustments(user_id,mode,current,best,anchor,updated_by,updated_at)
+            VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,mode) DO UPDATE SET current=excluded.current,
+                best=excluded.best,anchor=excluded.anchor,updated_by=excluded.updated_by,updated_at=excluded.updated_at''',
+                   (target, mode, current, best, anchor, actor, int(time.time())))
+        return {'ok': True}
     def picture(self,user):
         if not user:raise APIError('Sign in to continue.',401)
         with self.db() as db:
