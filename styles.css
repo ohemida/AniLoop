@@ -9955,13 +9955,11 @@ body {
   max-width: none;
 }
 .anidle-table-wrap {
-  overflow-x: auto;
-  margin: 0 -6px;
-  padding: 0 6px 6px;
+  min-width: 0;
+  padding-block-end: 6px;
 }
 .anidle-table {
   width: 100%;
-  min-width: 860px;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0 8px;
@@ -10075,6 +10073,25 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+}
+.anidle-cell-label {
+  display: none;
+}
+.anidle-chip-list > details {
+  max-width: 100%;
+}
+.anidle-chip-list > details[open] {
+  flex-basis: 100%;
+}
+.anidle-chip-list summary {
+  cursor: pointer;
+  list-style: none;
+}
+.anidle-chip-list details .anidle-chip-list {
+  margin-block-start: 4px;
+}
+.anidle-chip-list summary::-webkit-details-marker {
+  display: none;
 }
 .anidle-none {
   color: var(--muted);
@@ -10953,24 +10970,24 @@ dialog.scene-dialog .dialog-head {
 /* Packs & Hardcore cards */
 .challenge-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
   margin-bottom: 22px;
 }
 .challenge-card {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 16px;
-  padding: 20px 22px;
+  gap: 10px;
+  padding: 13px 15px;
   border-radius: var(--radius, 16px);
   background: var(--tile, #151215);
   border: 1px solid var(--line, #2c2530);
   box-shadow: 0 5px 0 rgb(0 0 0 / 0.4);
 }
 .challenge-card h2 {
-  font-size: 1.2rem;
-  margin: 0 0 6px;
+  font-size: 1.06rem;
+  margin: 0 0 3px;
 }
 .challenge-card p {
   margin: 0;
@@ -10980,29 +10997,20 @@ dialog.scene-dialog .dialog-head {
 }
 .challenge-card-hardcore {
   grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 14%, var(--tile, #151215)), var(--tile, #151215) 60%);
 }
-.challenge-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-}
-.challenge-tags li {
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink, #fff) 8%, transparent);
-  color: var(--ink, #eee);
+.challenge-card .challenge-meta {
+  margin-block-start: 4px;
+  font-size: 0.75rem;
 }
 .challenge-card-actions {
   display: flex;
-  gap: 10px;
+  gap: 6px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 /* Duel time picker */
@@ -11216,4 +11224,141 @@ dialog.scene-dialog .dialog-head {
   text-align: center;
   padding-inline: 8px;
   letter-spacing: -0.01em;
+}
+
+/* Compact information and actions across the hub and community pages. */
+.category-grid,
+.frame-collection,
+.cosmetic-collection,
+.friend-score-list,
+.room-create-grid,
+.account-customize {
+  gap: 12px;
+}
+.category-grid .hub-game-card {
+  min-height: 0;
+  padding: 14px;
+}
+.frame-item-copy,
+.friend-score-card,
+.room-mode-card,
+.account-settings,
+.account-danger,
+.run-overview-table :is(th, td) {
+  padding: 12px;
+}
+.room-mode-card .hero-actions,
+.account-settings .hero-actions,
+.run-overview .hero-actions {
+  gap: 7px;
+}
+.pool-card-copy {
+  padding: 8px;
+}
+.pool-card-meta {
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.frame-item .frame-state {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.suggestions [aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+.pack-suggestion-count {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.anidle-table {
+  min-width: 0;
+}
+.anidle-table :is(th, td) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.anidle-table th:nth-child(7) {
+  width: 23%;
+}
+.anidle-table .anidle-pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 950px) {
+  .challenge-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .challenge-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .challenge-card-hardcore {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .anidle-table,
+  .anidle-table tbody:not([hidden]) {
+    display: block;
+  }
+  .anidle-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .anidle-table tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin-block-end: 8px;
+    padding: 9px;
+    border-radius: var(--radius, 16px);
+    background: var(--tile);
+  }
+  .anidle-table tbody > tr > :is(th, td) {
+    position: static;
+    background: none;
+    border-radius: 0;
+    padding: 0;
+  }
+  .anidle-table tbody > tr > :is(th, td:nth-child(6), td:nth-child(7)) {
+    grid-column: 1 / -1;
+  }
+  .anidle-table .anidle-row.is-correct,
+  .anidle-table .anidle-known-row > tr {
+    background: color-mix(in srgb, var(--accent) 12%, var(--tile));
+  }
+  .anidle-table .anidle-row.is-correct > *,
+  .anidle-table .anidle-known-row > tr > * {
+    background: transparent;
+  }
+  .anidle-table .anidle-cell-label {
+    display: block;
+    margin-block-end: 2px;
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
+  .anidle-table .anidle-pill {
+    font-size: 0.72rem;
+    padding: 3px 6px;
+  }
+  .anidle-table .score-source {
+    font-size: 0.6rem;
+  }
+  .room-create-grid > *,
+  .friend-score-card > *,
+  .account-customize > *,
+  .run-overview-table {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }

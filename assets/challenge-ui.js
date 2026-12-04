@@ -67,10 +67,10 @@ export function createChallengeUI(ctx) {
     if (!run) {
       const card = (mode) => {
         const isHardcore = mode.id === HARDCORE.id;
-        const tags = isHardcore ? ['5 questions', '15 s each', 'No clues', 'Audio only'] : ['5 questions', 'Clues allowed'];
-        return `<article class="challenge-card${isHardcore ? ' challenge-card-hardcore' : ''}"><div><h2>${esc(localize(mode.name))}</h2><p>${esc(localize(mode.description || t('challenge.desc')))}</p><ul class="challenge-tags">${tags.map((tag) => `<li>${esc(tag)}</li>`).join('')}</ul></div><div class="challenge-card-actions">${button('challenge:start:' + mode.id, 'Play', 'btn small')}${button('challenge:board:' + mode.id, 'Leaderboard', 'btn ghost small')}</div></article>`;
+        const meta = isHardcore ? t('pack.hardcore.meta') : [t('pack.meta.clues'), mode.ranked ? t('pack.meta.ranked') : t('challenge.practice')].join(' · ');
+        return `<article class="challenge-card${isHardcore ? ' challenge-card-hardcore' : ''}"><div><h2>${esc(localize(mode.name))}</h2>${mode.description ? `<p>${esc(localize(mode.description))}</p>` : ''}<p class="challenge-meta">${esc(meta)}</p></div><div class="challenge-card-actions">${button('challenge:start:' + mode.id, 'Play', 'btn small')}${mode.ranked ? button('challenge:board:' + mode.id, 'Leaderboard', 'btn ghost small') : ''}</div></article>`;
       };
-      return `<section class="community-intro"><h1>${esc(t('pack.title'))}</h1><p class="subtle">Short ranked runs: one question from each category. Your best score counts.</p></section>${status}<div class="challenge-grid">${[HARDCORE, ...packs].map(card).join('')}</div>`;
+      return `<section class="community-intro"><h1>${esc(t('pack.title'))}</h1><p class="subtle">${t('pack.page.note')}</p></section>${status}<div class="challenge-grid">${[HARDCORE, ...packs].map(card).join('')}</div>`;
     }
     const mode = challengeMode(run.mode);
     if (run.finished)
@@ -117,5 +117,7 @@ export function createChallengeUI(ctx) {
     })) : undefined;
     await send({action: 'answer', entries, value: data.get('answer')});
   }
-  return {active, hardcore, action, submit, view, tick, clear() { run = null; error = ''; }, load: () => send()};
+  return {active, hardcore, action, submit, view, tick,
+    themedPack: () => active() && !run.review && challengeMode(run.mode)?.filters ? challengeMode(run.mode) : null,
+    clear() { run = null; error = ''; }, load: () => send()};
 }

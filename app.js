@@ -4,11 +4,12 @@ import {createDuelUI} from './assets/duel-ui.js';
 import {createChallengeUI} from './assets/challenge-ui.js';
 import {createWrappedUI} from './assets/wrapped-ui.js';
 import {wrappedSeason} from './assets/wrapped.js';
-import {challengeMode, HARDCORE, packs} from './assets/themed-packs.js';
+import {challengeMode, HARDCORE, packs, packRejectReason, themedEntries} from './assets/themed-packs.js';
 import {createReminderSettings, installServiceWorker} from './assets/reminders.js';
 import {renderShareImage, shareResult} from './assets/share.js';
 import {getLanguage, initLanguage, languageOptions, localize, saveLanguage, t} from './assets/i18n.js';
 import {attachShortcuts} from './assets/shortcuts.js';
+import {groupAnidleTags} from './assets/anidle-tags.js';
 import achievementCatalogue from './assets/achievement-catalogue.json' with {type: 'json'};
 import {createCloudRuntime} from './assets/cloud-runtime.js';
 import {readRoute, routeHash} from './assets/navigation.js';
@@ -763,6 +764,23 @@ function animeLookup(entries) {
   return catalogIndex(source).byId;
 }
 const anime = (id) => animeLookup(ids()).get(id);
+const packEntries = new Map();
+function challengeEntries(mode) {
+  if (!packEntries.has(mode.id)) packEntries.set(mode.id, themedEntries(starter.anime, mode.filters));
+  return packEntries.get(mode.id);
+}
+function rejectedPackTitle(value, mode) {
+  const entries = catalogIndex(starter).matchingTitles(value);
+  if (!entries.length || catalogIndex(challengeEntries(mode)).matchingTitles(value).length) return null;
+  const {filters} = mode;
+  const reason = packRejectReason(entries[0], filters);
+  if (reason === 'year') {
+    const key = filters.yearMin === undefined ? 'before' : filters.yearMax === undefined ? 'after' : 'range';
+    return {entry: entries[0], reason: t('pack.reject.' + key, {from: filters.yearMin, to: filters.yearMax})};
+  }
+  const values = new Intl.ListFormat(getLanguage(), {type: 'disjunction'}).format(filters[reason]);
+  return {entry: entries[0], reason: t('pack.reject.' + reason, {values})};
+}
 const cat = (id) => CATEGORIES.find((c) => c.id === id);
 const isLoop = () => !social.active && state.mode === 'loop';
 // Category loop: endless rounds of a single category (3 questions each, Anidle 1 game).
@@ -990,8 +1008,8 @@ function anidleSummaryView(g, target) {
             ? [`≤ ${b.upper}`, 'near']
             : ['?', 'unknown'];
   const one = (list) => (list.length ? [list.map(esc).join(' / '), 'hit'] : ['?', 'unknown']);
-  const cell = ([value, stateName]) => `<td>${anidlePill(value, stateName)}</td>`;
-  return `<tbody id="anidle-summary" class="anidle-known-row" ${state.showSummary === false ? 'hidden' : ''}><tr><th scope="row"><span class="known-label">${t('anidle.known')}</span></th>${cell(range(data.year))}${cell(one(data.studios))}${cell(one(data.sources))}${cell(range(data.score))}<td>${anidleChipList(data.genres.map((t) => [t, 'hit']))}</td><td>${anidleChipList(data.tags.map((t) => [t.value, t.match === 'primary' ? 'hit' : 'near']))}</td></tr></tbody>`;
+  const cell = ([value, stateName], key) => `<td>${anidleCellLabel(key)}${anidlePill(value, stateName)}</td>`;
+  return `<tbody id="anidle-summary" class="anidle-known-row" ${state.showSummary === false ? 'hidden' : ''}><tr><th scope="row"><span class="known-label">${t('anidle.known')}</span></th>${cell(range(data.year), 'year')}${cell(one(data.studios), 'studio')}${cell(one(data.sources), 'source')}${cell(range(data.score), 'rating')}<td>${anidleCellLabel('genres')}${anidleChipList(data.genres.map((t) => [t, 'hit']))}</td><td>${anidleCellLabel('tags')}${anidleChipList(data.tags.map((t) => [t.value, t.match === 'primary' ? 'hit' : 'near']), {limit: 4, summary: true})}</td></tr></tbody>`;
 }
 /** Paints the played / chosen part of a range slider (read by CSS as --fill). */
 function fillRange(input) {
@@ -1451,19 +1469,25 @@ function anidleTrack(g) {
 }
 /** One rounded value pill; `state` is hit (match), near (close / narrowed), miss or unknown. */
 function anidlePill(value, state, hint = '', said = '') {
-  return `<span class="anidle-pill is-${state}">${value}${hint ? `<b aria-hidden="true">${hint}</b>` : ''}${said ? `<span class="sr-only"> ${said}</span>` : ''}</span>`;
+  return `<span class="anidle-pill is-${state}">${value}${hint ? `<b aria-hidden="true">${hint}</b>` : ''}<span class="sr-only"> ${t('anidle.mark.' + state)}${said ? ' · ' + said : ''}</span></span>`;
 }
-function anidleChipList(items) {
-  return items.length
-    ? `<div class="anidle-chip-list">${items.map(([text, state]) => `<span class="anidle-pill small is-${state}">${esc(text)}</span>`).join('')}</div>`
-    : '<span class="anidle-none">—</span>';
+function anidleCellLabel(key) {
+  return `<span class="anidle-cell-label" aria-hidden="true">${t('anidle.column.' + key)}</span>`;
+}
+function anidleChipList(items, {limit, summary = false} = {}) {
+  if (!items.length) return '<span class="anidle-none">—</span>';
+  const {visible, hidden} = groupAnidleTags(items, {limit, locale: getLanguage()});
+  const chips = (items) => items.map(([text, state]) =>
+    `<span class="anidle-pill small is-${state}">${esc(text)}<span class="sr-only"> ${t('anidle.mark.' + state)}</span></span>`).join('');
+  const more = hidden.length ? `<details class="anidle-more"><summary class="anidle-pill small"><span aria-hidden="true">${summary ? t('anidle.more', {count: hidden.length}) : '+' + hidden.length}</span><span class="sr-only">${t('anidle.more.label', {count: hidden.length})}</span></summary><div class="anidle-chip-list">${chips(hidden)}</div></details>` : '';
+  return `<div class="anidle-chip-list">${chips(visible)}${more}</div>`;
 }
 function anidleGuessRow(guess, target) {
   const a = anime(guess.id),
     r = compareAnime(a, target),
     arrow = (sign) => (sign > 0 ? '▲' : sign < 0 ? '▼' : ''),
     dir = (sign, up, down) => (sign > 0 ? `target is ${up}` : sign < 0 ? `target is ${down}` : 'exact match');
-  return `<tr class="anidle-row ${sameSeries(a, target) ? 'is-correct' : ''}"><th scope="row"><span class="guess-no">#${guess.attempt}</span>${titleMarkup(a)}</th><td>${anidlePill(a.year ?? '—', r.year === 0 ? 'hit' : 'miss', arrow(r.year), dir(r.year, 'later', 'earlier'))}</td><td>${anidlePill(esc(a.studio || '—'), r.studio ? 'hit' : 'miss')}</td><td>${anidlePill(esc(a.source || '—'), r.source ? 'hit' : 'miss')}</td><td>${r.score === null ? anidlePill(a.score ?? '—', 'unknown') : anidlePill(a.score, r.score === 0 ? 'hit' : 'miss', arrow(r.score), dir(r.score, 'higher', 'lower'))}<small class="score-source">${esc(a.scoreSource || 'MyAnimeList')}</small></td><td>${anidleChipList(r.genres.map((t) => [t.value, t.match ? 'hit' : 'miss']))}</td><td>${anidleChipList(r.tags.map((t) => [t.value, t.match === 'primary' ? 'hit' : t.match === 'secondary' ? 'near' : 'miss']))}</td></tr>`;
+  return `<tr class="anidle-row ${sameSeries(a, target) ? 'is-correct' : ''}"><th scope="row"><span class="guess-no">#${guess.attempt}</span>${titleMarkup(a)}</th><td>${anidleCellLabel('year')}${anidlePill(a.year ?? '—', r.year === 0 ? 'hit' : 'miss', arrow(r.year), dir(r.year, 'later', 'earlier'))}</td><td>${anidleCellLabel('studio')}${anidlePill(esc(a.studio || '—'), r.studio ? 'hit' : 'miss')}</td><td>${anidleCellLabel('source')}${anidlePill(esc(a.source || '—'), r.source ? 'hit' : 'miss')}</td><td>${anidleCellLabel('rating')}${r.score === null ? anidlePill(a.score ?? '—', 'unknown') : anidlePill(a.score, r.score === 0 ? 'hit' : 'miss', arrow(r.score), dir(r.score, 'higher', 'lower'))}<small class="score-source">${esc(a.scoreSource || 'MyAnimeList')}</small></td><td>${anidleCellLabel('genres')}${anidleChipList(r.genres.map((t) => [t.value, t.match ? 'hit' : 'miss']))}</td><td>${anidleCellLabel('tags')}${anidleChipList(r.tags.map((t) => [t.value, t.match === 'primary' ? 'hit' : t.match === 'secondary' ? 'near' : 'miss']))}</td></tr>`;
 }
 function anidleView(g) {
   const hardcore = challengeUI.hardcore();
@@ -1475,10 +1499,10 @@ function anidleView(g) {
     : `<form class="answer-form anidle-form" data-form="anidle"><div class="form-line">${field('answer', 'Which anime is it?')}<button type="submit" class="btn">${t("game.guess.button")}</button></div><div class="form-actions">${!hardcore && g.attempt > 3 && clueTarget(g.attempt) ? button('skip-anidle', `Skip to ${g.attempt < 13 ? 'first' : g.attempt < 18 ? 'next' : 'last'} clue <small>guess ${clueTarget(g.attempt)}</small>`, 'btn secondary small') : '<span></span>'}${button('giveup', 'Give up', 'btn ghost small')}</div></form>`;
   if (!g.guesses.length)
     return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<p class="anidle-empty">${t('anidle.intro')}</p>`;
-  const head = ['Anime', 'Year', 'Studio', 'Source', 'Rating', 'Genres', 'Tags']
-    .map((t) => `<th scope="col">${t}</th>`)
+  const head = ['anime', 'year', 'studio', 'source', 'rating', 'genres', 'tags']
+    .map((key) => `<th scope="col">${t('anidle.column.' + key)}</th>`)
     .join('');
-  return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<div class="anidle-table-head"><div class="anidle-legend" aria-label="Colour key"><span><i class="is-hit"></i>${t('anidle.match')}</span><span><i class="is-near"></i>${t('anidle.close')}</span><span><i class="is-miss"></i>${t('anidle.no.match')}</span><span>▲ later · higher&nbsp;&nbsp;▼ earlier · lower</span></div><div class="summary-toggle"><button type="button" data-action="toggle-summary" role="switch" aria-checked="${state.showSummary !== false}" aria-controls="anidle-summary">What you know <span class="switch ${state.showSummary !== false ? 'on' : ''}"></span></button></div></div><div class="anidle-table-wrap"><table class="anidle-table"><caption class="sr-only">Your guesses compared with the target anime</caption><thead><tr>${head}</tr></thead>${anidleSummaryView(g, target)}<tbody>${[
+  return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<div class="anidle-table-head"><div class="anidle-legend" aria-label="Colour key"><span><i class="is-hit"></i>${t('anidle.match')}</span><span><i class="is-near"></i>${t('anidle.close')}</span><span><i class="is-miss"></i>${t('anidle.no.match')}</span><span>▲ later · higher&nbsp;&nbsp;▼ earlier · lower</span></div><div class="summary-toggle"><button type="button" data-action="toggle-summary" role="switch" aria-checked="${state.showSummary !== false}" aria-controls="anidle-summary">${t('anidle.known')} <span class="switch ${state.showSummary !== false ? 'on' : ''}"></span></button></div></div><div class="anidle-table-wrap"><table class="anidle-table" role="table"><caption class="sr-only">Your guesses compared with the target anime</caption><thead><tr>${head}</tr></thead>${anidleSummaryView(g, target)}<tbody>${[
     ...g.guesses,
   ]
     .reverse()
@@ -1542,17 +1566,17 @@ function libraryResults() {
   }[librarySort];
   return libraryQuery.trim() && librarySort === 'az' ? list : [...list].sort(by || byTitle);
 }
-function libraryBadges(a) {
+function libraryCardMetadata(a) {
   return [
-    a.screenshots?.length ? `<span title="Scenes">▧ ${a.screenshots.length}</span>` : '',
-    a.characters?.length ? `<span title="Characters">♙ ${a.characters.length}</span>` : '',
-    a.opening ? '<span title="Opening">♫ OP</span>' : '',
-    a.ending ? '<span title="Ending">♪ ED</span>' : '',
-  ].join('');
+    a.screenshots?.length && t('pool.meta.scenes', {count: fmt(a.screenshots.length)}),
+    a.characters?.length && t('pool.meta.characters', {count: fmt(a.characters.length)}),
+    a.opening && t('categories.opening'),
+    a.ending && t('categories.ending'),
+  ].filter(Boolean).join(' · ');
 }
 function libraryCard(a) {
   const img = a.cover || a.characterImage || a.screenshots?.[0];
-  return `<button type="button" class="pool-card" data-action="library-open:${esc(a.id)}"><span class="pool-cover">${img ? `<img loading="lazy" decoding="async" ${fastSrc(img, 300, esc)} alt="">` : '<span class="cover-placeholder">▧</span>'}${a.score ? `<span class="pool-score">★ ${Number(a.score).toFixed(1)}</span>` : ''}</span><span class="pool-card-copy"><strong>${esc(libraryTitle(a))}</strong><small>${[a.year, a.studio].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small><span class="pool-badges">${libraryBadges(a)}</span></span></button>`;
+  return `<button type="button" class="pool-card" data-action="library-open:${esc(a.id)}"><span class="pool-cover">${img ? `<img loading="lazy" decoding="async" ${fastSrc(img, 300, esc)} alt="">` : '<span class="cover-placeholder">▧</span>'}${a.score ? `<span class="pool-score">★ ${Number(a.score).toFixed(1)}</span>` : ''}</span><span class="pool-card-copy"><strong>${esc(libraryTitle(a))}</strong><small>${[a.year, a.studio].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</small><span class="pool-card-meta">${esc(libraryCardMetadata(a))}</span></span></button>`;
 }
 function libraryDetailView(a) {
   if (!a) return '';
@@ -1841,7 +1865,7 @@ function confirmDialog(title, body, action, label) {
   dialog.showModal();
 }
 function help() {
-  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">How to play AniLoop</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="help-copy"><p>In Infinity, all five categories belong to one round. Complete every category to unlock the next round. Play in any order. Giving up scores zero for the current question.</p><h3>Category loop</h3><p>Want only screenshots, or only openings? Switch to <strong>⟳ Category loop</strong> and pick a category. Every loop round has three questions (one game for Anidle); finish it and start the next round with one click. Each category keeps its own round counter, best score and average, separate from Infinity and the daily quiz.</p><h3>100,000 points per round</h3><ul><li><strong>Screenshots:</strong> Three questions worth 10,000 points each. Every additional clue costs 2,500 points. Each question has three real scenes, selected randomly.</li><li><strong>Characters:</strong> Three questions with four characters each. Earn 2,000 points for each name and 500 for their anime. Partial answers count.</li><li><strong>Openings & Endings:</strong> Three questions per category, worth 5,000 points each. Hear the complete opening or ending. Unlock a blurred video clue for 2,500 points. Opening video is locked to 35–65% of the clip by default. Ending video is complete, allows free seeking, and includes a blurred cover.</li><li><strong>Anidle:</strong> Earn 10,000 points on guesses 1–3, then lose 500 per guess, including skips. You have 22 guesses, with 500 points available on the last. Cover clue at guess 13, synopsis at 18, most popular character at 22. The summary combines evidence from previous guesses.</li></ul><p>In Anidle, green means a match and amber a secondary tag. Arrows show whether the target year or rating is higher or lower. Ratings are saved catalog values; each guess shows its source. Missing values appear as —.</p><h3>Easy, Medium, Hard</h3><p>Each category except Anidle includes one Easy, Medium, and Hard question. Anime, characters, and scenes are randomly drawn from matching pools. Previous-round titles are avoided where possible. Anidle draws from anime with complete comparison data.</p><h3>Daily quiz & saves</h3><p>${cloudMode ? 'The daily quiz is the same for everyone, resets at midnight UTC and needs an account: you get one attempt, and the server checks every answer. Infinity and Category loops need no account and are saved in your browser; signed-in players also get a cloud copy.' : 'The Daily resets at midnight UTC. Sign in for one server-checked attempt a day, a leaderboard score and a Daily streak. Guests can play Daily practice, Infinity and Category loops on this device.'}</p></div>`;
+  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${t('help.title')}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="help-copy"><p>${t('anidle.help.related')}</p><p>In Infinity, all five categories belong to one round. Complete every category to unlock the next round. Play in any order. Giving up scores zero for the current question.</p><h3>Category loop</h3><p>Want only screenshots, or only openings? Switch to <strong>⟳ Category loop</strong> and pick a category. Every loop round has three questions (one game for Anidle); finish it and start the next round with one click. Each category keeps its own round counter, best score and average, separate from Infinity and the daily quiz.</p><h3>100,000 points per round</h3><ul><li><strong>Screenshots:</strong> Three questions worth 10,000 points each. Every additional clue costs 2,500 points. Each question has three real scenes, selected randomly.</li><li><strong>Characters:</strong> Three questions with four characters each. Earn 2,000 points for each name and 500 for their anime. Partial answers count.</li><li><strong>Openings & Endings:</strong> Three questions per category, worth 5,000 points each. Hear the complete opening or ending. Unlock a blurred video clue for 2,500 points. Opening video is locked to 35–65% of the clip by default. Ending video is complete, allows free seeking, and includes a blurred cover.</li><li><strong>Anidle:</strong> Earn 10,000 points on guesses 1–3, then lose 500 per guess, including skips. You have 22 guesses, with 500 points available on the last. Cover clue at guess 13, synopsis at 18, most popular character at 22. The summary combines evidence from previous guesses.</li></ul><p>In Anidle, green means a match and amber a secondary tag. Arrows show whether the target year or rating is higher or lower. Ratings are saved catalog values; each guess shows its source. Missing values appear as —.</p><h3>Easy, Medium, Hard</h3><p>Each category except Anidle includes one Easy, Medium, and Hard question. Anime, characters, and scenes are randomly drawn from matching pools. Previous-round titles are avoided where possible. Anidle draws from anime with complete comparison data.</p><h3>Daily quiz & saves</h3><p>${cloudMode ? 'The daily quiz is the same for everyone, resets at midnight UTC and needs an account: you get one attempt, and the server checks every answer. Infinity and Category loops need no account and are saved in your browser; signed-in players also get a cloud copy.' : 'The Daily resets at midnight UTC. Sign in for one server-checked attempt a day, a leaderboard score and a Daily streak. Guests can play Daily practice, Infinity and Category loops on this device.'}</p></div>`;
   dialog.showModal();
 }
 function resolveTitle(value) {
@@ -2475,6 +2499,15 @@ async function submit(form) {
   const type = form.dataset.form,
     data = new FormData(form);
   if (challengeUI.active() && ['anime', 'characters', 'anidle'].includes(type)) {
+    const mode = challengeUI.themedPack();
+    if (mode) {
+      const guesses = type === 'characters' ? [...data.entries()].filter(([name]) => name.startsWith('anime-')).map(([, value]) => value) : [data.get('answer')];
+      const rejected = guesses.map((value) => rejectedPackTitle(value, mode)).find(Boolean);
+      if (rejected) {
+        toast(rejected.reason);
+        return;
+      }
+    }
     await challengeUI.submit(form);
     return;
   }
@@ -2680,7 +2713,8 @@ function showSuggestions(input) {
   if (!list) return;
   closeSuggestions();
   if (!query) return;
-  const results = catalogIndex(ids()).suggest(query, input.dataset.suggest);
+  const mode = challengeUI.themedPack();
+  const results = catalogIndex(mode ? challengeEntries(mode) : ids()).suggest(query, input.dataset.suggest);
   list.innerHTML = results.length
     ? results
         .map(
@@ -2688,7 +2722,18 @@ function showSuggestions(input) {
             `<button type="button" role="option" tabindex="-1" aria-selected="false" id="${input.id}-option-${i}" data-value="${esc(r.title)}"><strong>${esc(r.title)}</strong>${r.subtitle ? `<small>${esc(r.subtitle)}</small>` : ''}</button>`,
         )
         .join('')
-    : '<p class="suggestions-empty">No matches. Try another title or name.</p>';
+    : '<p class="suggestions-empty">' + t('game.no.matches') + '</p>';
+  if (mode) {
+    const count = t('pack.suggestion.count', {count: fmt(challengeEntries(mode).length)});
+    const invalid = input.dataset.suggest !== 'character' && rejectedPackTitle(query, mode);
+    if (invalid) {
+      const label = invalid.entry.englishTitle || invalid.entry.title;
+      list.innerHTML = '<button type="button" role="option" tabindex="-1" aria-selected="false" aria-disabled="true" id="' +
+        input.id + '-option-rejected" data-reason="' + esc(invalid.reason) + '"><strong>' + esc(label) +
+        '</strong><small>' + esc(invalid.reason) + '</small></button>' + (results.length ? list.innerHTML : '');
+    }
+    list.insertAdjacentHTML('afterbegin', '<p class="suggestions-empty pack-suggestion-count">' + esc(count) + '</p>');
+  }
   list.hidden = false;
   input.setAttribute('aria-expanded', 'true');
 }
@@ -2702,6 +2747,10 @@ app.addEventListener('pointerdown', (event) => {
   const option = event.target.closest('.suggestions [role="option"]');
   if (option) {
     event.preventDefault();
+    if (option.dataset.reason) {
+      toast(option.dataset.reason);
+      return;
+    }
     const input = option.closest('.field').querySelector('input');
     input.value = option.dataset.value;
     social.fieldInput(input);
@@ -2742,6 +2791,10 @@ app.addEventListener('keydown', (event) => {
   }
   if (event.key === 'Enter' && index >= 0) {
     event.preventDefault();
+    if (options[index].dataset.reason) {
+      toast(options[index].dataset.reason);
+      return;
+    }
     input.value = options[index].dataset.value;
     social.fieldInput(input);
     closeSuggestions();

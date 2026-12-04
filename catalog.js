@@ -1,4 +1,4 @@
-import {poolCounts, eligible, animeTitles, animeIndex} from './core.js';
+import {poolCounts, eligible, animeTitles, animeIndex, normalize} from './core.js';
 const indexes = new WeakMap();
 const lower = (value) => String(value ?? '').toLocaleLowerCase('en');
 export function catalogIndex(source) {
@@ -28,6 +28,7 @@ export function catalogIndex(source) {
   };
   let counts;
   const records = {anime: makeRecords(false), character: makeRecords(true)};
+  let exactTitles;
   const library = entries.map((a) => ({
     anime: a,
     terms: [
@@ -45,6 +46,18 @@ export function catalogIndex(source) {
     byId,
     get counts() {
       return (counts ??= poolCounts(entries));
+    },
+    matchingTitles(value) {
+      if (!exactTitles) {
+        exactTitles = new Map();
+        for (const entry of entries) {
+          for (const key of new Set(animeTitles(entry).map(normalize).filter(Boolean))) {
+            if (!exactTitles.has(key)) exactTitles.set(key, []);
+            exactTitles.get(key).push(entry);
+          }
+        }
+      }
+      return exactTitles.get(normalize(value)) || [];
     },
     suggest(query, type = 'anime', limit = 7) {
       query = lower(query.trim());
