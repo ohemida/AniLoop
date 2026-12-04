@@ -22,3 +22,6 @@ build/
 *.session-key
 
 .venv/
+
+# Local static build output
+pages-build/
