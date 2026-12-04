@@ -50,3 +50,18 @@ test('autocomplete and hosted grading accept separate English, romaji and native
   }
   assert.equal(titleMatches('Wolf', entry), false);
 });
+
+test('every literal t() key used by the client exists in the English locale', async () => {
+  const en = JSON.parse(await readFile(new URL('../assets/locale-en.json', import.meta.url), 'utf8'));
+  const {readdir} = await import('node:fs/promises');
+  const assets = (await readdir(new URL('../assets/', import.meta.url))).filter((name) => name.endsWith('.js'));
+  const files = ['app.js', 'social-ui.js', ...assets.map((name) => 'assets/' + name)];
+  const missing = [];
+  for (const file of files) {
+    const source = await readFile(new URL('../' + file, import.meta.url), 'utf8');
+    // Keys that end in "." are prefixes completed at runtime (e.g. t('anidle.mark.' + state)).
+    for (const [, key] of source.matchAll(/\bt\(\s*'([a-z][\w.-]*[\w-])'/g))
+      if (!Object.hasOwn(en, key)) missing.push(file + ': ' + key);
+  }
+  assert.deepEqual(missing, []);
+});

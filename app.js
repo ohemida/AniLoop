@@ -1589,7 +1589,10 @@ function reviewView() {
 }
 function reviewHubCard() {
   const count = dueReviews(readReviews()).length;
-  return `<button type="button" class="hub-create-card" data-action="review"><h3>${t('review.card', {count: fmt(count)})}</h3><p>${t('review.note')}</p></button>`;
+  const symbol = '<span class="hub-create-symbol" aria-hidden="true">↺</span>';
+  return count
+    ? `<button type="button" class="hub-create-card" data-action="review">${symbol}<h3>${t('review.card', {count: fmt(count)})}</h3><p>${t('review.note')}</p><strong>${t('review.start')} <span aria-hidden="true">↗</span></strong></button>`
+    : `<button type="button" class="hub-create-card is-empty" disabled>${symbol}<h3>${t('review.none')}</h3><p>${t('review.none.note')}</p></button>`;
 }
 function dashboard() {
   if (isLoop()) return loopDashboard();
@@ -1662,7 +1665,7 @@ function zoomView(game) {
       const used = game.hints.includes(number);
       const locked = !used && number !== game.hints.length + 1;
       const name = t('zoom.clue', {number});
-      const note = t(used ? 'zoom.used' : locked ? 'zoom.locked' : 'zoom.cost');
+      const note = t(used ? 'zoom.used' : locked ? 'zoom.locked' : 'zoom.cost', {count: fmt(2500)});
       return button(
         'hint:' + number,
         hintLabel(name, note, used ? 'used' : locked ? 'locked' : ''),

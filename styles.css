@@ -7758,6 +7758,14 @@ body {
   font-size: 1.4rem;
   margin-top: 32px;
 }
+.hub-create-card.is-empty {
+  opacity: 0.6;
+  cursor: default;
+}
+.hub-create-card.is-empty:hover {
+  transform: none;
+  border-color: var(--line);
+}
 .hub-create-card p {
   font-size: 0.8rem;
   line-height: 1.65;
@@ -11451,18 +11459,22 @@ dialog.scene-dialog .dialog-head {
   }
   .anidle-table tbody > tr {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    /* Year and rating are short; studio and source names get the remaining width. */
+    grid-template-columns: max-content minmax(0, 1.4fr) minmax(0, 1fr) max-content;
+    gap: 6px 10px;
     margin-block-end: 8px;
     padding: 9px;
     border-radius: var(--radius, 16px);
     background: var(--tile);
   }
-  .anidle-table tbody > tr > :is(th, td) {
+  /* :nth-child(n) lifts specificity above the desktop column widths (th:nth-child(1) { width: 17% }). */
+  .anidle-table tbody > tr > :is(th, td):nth-child(n) {
     position: static;
+    width: auto;
     background: none;
     border-radius: 0;
     padding: 0;
+    overflow-wrap: break-word;
   }
   .anidle-table tbody > tr > :is(th, td:nth-child(6), td:nth-child(7)) {
     grid-column: 1 / -1;
@@ -11484,6 +11496,7 @@ dialog.scene-dialog .dialog-head {
   .anidle-table .anidle-pill {
     font-size: 0.72rem;
     padding: 3px 6px;
+    overflow-wrap: break-word;
   }
   .anidle-table .score-source {
     font-size: 0.6rem;
