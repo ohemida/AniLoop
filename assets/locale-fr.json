@@ -380,5 +380,12 @@
   "freeze.purchased": "Gel de série acheté.",
   "freeze.error.cap": "Vous pouvez garder jusqu’à deux gels de série.",
   "freeze.error.equip": "Les gels de série s’utilisent automatiquement.",
-  "freeze.error.shards": "Éclats de boucle insuffisants."
+  "freeze.error.shards": "Éclats de boucle insuffisants.",
+  "categories.zoom": "Zoom",
+  "zoom.description": "Devinez l’anime à partir d’une scène agrandie.",
+  "zoom.scene": "Scène d’anime mystère",
+  "zoom.quality": "Indice de zoom {count}",
+  "zoom.cost": "Coûte {count} points",
+  "zoom.used": "Utilisé",
+  "zoom.help": "Dans la boucle Zoom, chaque indice élargit l’image et coûte 2 500 points. La scène complète apparaît après la réponse."
 }

@@ -1,4 +1,4 @@
-import {ARCHIVE_START, CATEGORIES, totalScore} from '../core.js';
+import {ARCHIVE_START, CATEGORIES, LOOP_CATEGORIES, totalScore} from '../core.js';
 import {localize, t} from './i18n.js';
 import {FRAMES} from './avatar.js';
 import {titleText} from './cosmetics.js';
@@ -42,7 +42,7 @@ export function shareResult(session, {day, streak, practice = false, number = (v
     : session.mode === 'archive' ? t('share.archive', {day: day || number(session.number)})
       : session.mode === 'loop' ? 'AniLoop · ' + t('loop') + ' #' + number(session.number)
         : t('share.infinity', {round: number(session.number)});
-  const categories = session.mode === 'loop' ? CATEGORIES.filter(({id}) => id === session.category) : CATEGORIES;
+  const categories = session.mode === 'loop' ? LOOP_CATEGORIES.filter(({id}) => id === session.category) : CATEGORIES;
   const rows = categories.flatMap(({id, name}) => {
     const game = session.games[id];
     if (!game?.scores.length) return [];

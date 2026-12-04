@@ -46,6 +46,11 @@ export const CATEGORIES = [
   },
 ];
 export const MAX_SCORE = 100000;
+export const ZOOM = {
+  id: 'zoom', name: 'Zoom', verb: 'Guess the anime', max: 30000, rounds: 3,
+  description: 'Guess the anime from a zoomed-in scene.', loopOnly: true,
+};
+export const LOOP_CATEGORIES = [...CATEGORIES, ZOOM];
 export function animeTitles(entry) {
   return [entry.title, entry.englishTitle, entry.alternativeTitle, entry.japaneseTitle, entry.romajiTitle,
     ...(entry.aliases || [])].filter(Boolean);
@@ -94,7 +99,7 @@ export function shuffled(items, random) {
 }
 export const LEVELS = ['Easy', 'Medium', 'Hard'];
 export function eligible(entry, category) {
-  if (category === 'screenshot') return Boolean(entry.screenshots?.length);
+  if (category === 'screenshot' || category === 'zoom') return Boolean(entry.screenshots?.length);
   if (category === 'character') return Boolean(entry.characters?.length || (entry.characterImage && entry.character));
   if (category === 'opening' || category === 'ending')
     return Boolean(entry[category]?.audio || entry[category]?.video || entry[category]?.demo);
@@ -235,13 +240,13 @@ export function roundScore(category, {correct = false, hints = 0, characters = [
     return characters.reduce((s, c) => s + (c.character ? 2000 : 0) + (c.anime ? 500 : 0), 0);
   if (!correct) return 0;
   if (category === 'anidle') return Math.max(0, 10000 - Math.max(0, attempt - 3) * 500);
-  return Math.max(0, (category === 'screenshot' ? 10000 : 5000) - hints * 2500);
+  return Math.max(0, (['screenshot', 'zoom'].includes(category) ? 10000 : 5000) - hints * 2500);
 }
 export function totalScore(session) {
   return Object.values(session.games).reduce((s, g) => s + g.scores.reduce((a, b) => a + b, 0), 0);
 }
 export function completedCount(session) {
-  return CATEGORIES.filter((c) => session.games[c.id].done).length;
+  return CATEGORIES.filter((c) => session.games[c.id]?.done).length;
 }
 export function canAdvance(session) {
   return session.mode === 'infinity' && completedCount(session) === CATEGORIES.length;

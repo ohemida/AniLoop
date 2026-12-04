@@ -11280,6 +11280,29 @@ dialog.scene-dialog .dialog-head {
   border-inline-start: 1px solid var(--line);
   white-space: nowrap;
 }
+.zoom-frame {
+  border-radius: var(--radius, 16px);
+  overflow: hidden;
+}
+.zoom-frame .question-image {
+  display: block;
+  width: 100%;
+  transform: scale(var(--zoom-scale));
+  transform-origin: var(--zoom-point);
+}
+.zoom-frame .is-zooming {
+  animation: zoom-out 300ms ease-out;
+}
+@keyframes zoom-out {
+  from {
+    transform: scale(var(--zoom-from));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoom-frame .is-zooming {
+    animation: none;
+  }
+}
 .freeze-offer {
   display: flex;
   flex-wrap: wrap;

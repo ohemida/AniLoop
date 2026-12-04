@@ -380,5 +380,12 @@
   "freeze.purchased": "Streak freeze purchased.",
   "freeze.error.cap": "You can hold at most two streak freezes.",
   "freeze.error.equip": "Streak freezes are used automatically.",
-  "freeze.error.shards": "Not enough Loop Shards."
+  "freeze.error.shards": "Not enough Loop Shards.",
+  "categories.zoom": "Zoom",
+  "zoom.description": "Guess the anime from a zoomed-in scene.",
+  "zoom.scene": "Mystery anime scene",
+  "zoom.quality": "Zoom clue {count}",
+  "zoom.cost": "Costs {count} points",
+  "zoom.used": "Used",
+  "zoom.help": "In the Zoom Category Loop, each clue zooms out and costs 2,500 points. The full scene appears after you answer."
 }

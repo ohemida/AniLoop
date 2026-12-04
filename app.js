@@ -11,6 +11,7 @@ import {getLanguage, initLanguage, languageOptions, localize, saveLanguage, t} f
 import {attachShortcuts} from './assets/shortcuts.js';
 import {groupAnidleTags} from './assets/anidle-tags.js';
 import {createDailyStats, percentileBelow} from './assets/daily-stats.js';
+import {canPlayZoom, createZoomSession, zoomPoint, zoomScale} from './assets/zoom.js';
 import achievementCatalogue from './assets/achievement-catalogue.json' with {type: 'json'};
 import {createCloudRuntime} from './assets/cloud-runtime.js';
 import {readRoute, routeHash} from './assets/navigation.js';
@@ -29,6 +30,8 @@ import {fastSrc, recoverImage, warmImages} from './assets/fast-media.js';
 import {nameMarkup, bannerClass, celebrate} from './assets/cosmetics.js';
 import {
   CATEGORIES,
+  LOOP_CATEGORIES,
+  ZOOM,
   createSession,
   dayKey,
   totalScore,
@@ -78,6 +81,7 @@ const esc = (v) =>
 const titleMarkup = (a) =>
   `<span class="anime-title">${esc(a.englishTitle || a.alternativeTitle || a.title)}${(a.japaneseTitle || a.title) !== (a.englishTitle || a.alternativeTitle || a.title) ? `<small class="anime-japanese-title">${esc(a.japaneseTitle || a.title)}</small>` : ''}</span>`;
 const CATEGORY_ICONS = {
+  zoom: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M8 10h4m-2-2v4"/>',
   screenshot:
     '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
   character: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
@@ -776,6 +780,10 @@ function practiceSaves() {
 }
 function createLoopSession(id, number, previous) {
   const practice = isMyList();
+  if (id === ZOOM.id) return createZoomSession(number, uid(), ids(), practice ? myList.key : packKey(), {
+    previous,
+    recent: state.recentScreenshotStills || [],
+  });
   const next = createSession('loop', number, uid(), ids(), practice ? myList.key : packKey(), previous, practice);
   next.category = id;
   return next;
@@ -824,13 +832,17 @@ function rejectedPackTitle(value, mode) {
   const values = new Intl.ListFormat(getLanguage(), {type: 'disjunction'}).format(filters[reason]);
   return {entry: entries[0], reason: t('pack.reject.' + reason, {values})};
 }
-const cat = (id) => CATEGORIES.find((c) => c.id === id);
+const cat = (id) => LOOP_CATEGORIES.find((c) => c.id === id);
+function loopCategoryAvailable(id) {
+  if (id === ZOOM.id) return canPlayZoom(ids());
+  return !isMyList() || myList.categories.includes(id);
+}
 const isLoop = () => !social.active && state.mode === 'loop';
 // Category loop: endless rounds of a single category (3 questions each, Anidle 1 game).
 function loopSession(id = selected || state.loopCategory) {
   if (!cat(id)) id = 'screenshot';
   const practice = isMyList();
-  if (practice && !myList.categories.includes(id)) id = myList.categories[0];
+  if (!loopCategoryAvailable(id)) id = practice ? myList.categories[0] : 'screenshot';
   const loops = practice ? practiceSaves().loops : (state.loops ??= {});
   let s = loops[id];
   if ((!practice && !validSession(s)) || s?.category !== id) {
@@ -910,10 +922,11 @@ async function switchStateForUser(user, previous = currentUser) {
   if (user && remoteDaily()) await cloudDaily.load();
 }
 function validSession(s) {
+  const categories = s?.mode === 'loop' && s.category === ZOOM.id ? [ZOOM] : CATEGORIES;
   return (
     s?.version === 2 &&
     s.packKey === packKey() &&
-    CATEGORIES.every((c) => {
+    categories.every((c) => {
       const g = s.games?.[c.id];
       return (
         g &&
@@ -979,6 +992,12 @@ function questionFrames(g, roundIndex = g.index) {
     (i) => a.screenshots[i],
   );
 }
+function rememberScreenshots(game) {
+  const shots = questionFrames(game).slice(0, 1 + Number(game.hints.includes(1)) + Number(game.hints.includes(2)));
+  const seen = new Set((state.recentScreenshotStills || []).filter((url) => !shots.includes(url)));
+  for (const shot of shots) if (shot) seen.add(shot);
+  state.recentScreenshotStills = [...seen].slice(-27);
+}
 function questionCharacter(g, index, roundIndex = g.index) {
   const a = anime(g.questions[roundIndex][index]),
     ref = g.characterRefs?.[roundIndex]?.[index],
@@ -1002,7 +1021,7 @@ function categorySummary(g) {
               })
               .join('')}</div>`
           : `<div class="result-anime">${a.cover ? `<img class="result-cover" ${fastSrc(a.cover, 320, esc)} alt="Cover">` : ''}<div><h3>${titleMarkup(a)}</h3><p class="subtle">${a.year || ''}${m?.song ? ' · ' + esc(m.song) : ''}${m?.artist ? ' · ' + esc(m.artist) : ''}</p>${
-              selected === 'screenshot'
+              (selected === 'screenshot' || selected === ZOOM.id)
                 ? `<div class="result-thumbs">${questionFrames(g, r)
                     .map((src, i) => button(`enlarge-scene:${r}:${i}`, `<img ${fastSrc(src, 640, esc)} alt="">`, 'scene-zoom', `aria-label="Enlarge scene ${i + 1} of question ${r + 1}"`))
                     .join('')}</div>`
@@ -1252,13 +1271,13 @@ function nextButton(cls = 'btn') {
 function loopDashboard() {
   const practice = isMyList();
   const covers = (practice ? myList.entries : pack.anime).filter((a) => a.cover).slice(0, 8);
-  const categories = practice ? CATEGORIES.filter(({id}) => myList.categories.includes(id)) : CATEGORIES;
-  return `${modeToolbar()}<section class="hero hub-hero loop-hero"><div class="hero-copy"><span class="hub-mode">Category loop</span><h1>One category.<br>Endless rounds.</h1><p>Pick a category and keep looping it: three new questions every round (one game for Anidle). Your Infinity and daily progress stay untouched.</p><div class="hero-actions">${button('play:' + state.loopCategory, state.loops?.[state.loopCategory] ? 'Continue ' + cat(state.loopCategory).name + ' loop' : 'Start ' + cat(state.loopCategory).name + ' loop')}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>Loop rounds finished</span><strong>${fmt(CATEGORIES.reduce((n, c) => n + loopStats(c.id).rounds, 0))}</strong><p>Each category keeps its own round counter, best score and average.</p></div></section><section class="hub-picker" aria-label="Choose a category to loop"><div class="category-grid loop-grid">${categories.map(
+  const categories = LOOP_CATEGORIES.filter(({id}) => loopCategoryAvailable(id));
+  return `${modeToolbar()}<section class="hero hub-hero loop-hero"><div class="hero-copy"><span class="hub-mode">Category loop</span><h1>One category.<br>Endless rounds.</h1><p>Pick a category and keep looping it: three new questions every round (one game for Anidle). Your Infinity and daily progress stay untouched.</p><div class="hero-actions">${button('play:' + state.loopCategory, state.loops?.[state.loopCategory] ? 'Continue ' + cat(state.loopCategory).name + ' loop' : 'Start ' + cat(state.loopCategory).name + ' loop')}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>Loop rounds finished</span><strong>${fmt(LOOP_CATEGORIES.reduce((n, c) => n + loopStats(c.id).rounds, 0))}</strong><p>Each category keeps its own round counter, best score and average.</p></div></section><section class="hub-picker" aria-label="Choose a category to loop"><div class="category-grid loop-grid">${categories.map(
     (c, index) => {
       const loop = (practice ? practiceSaves().loops : state.loops)?.[c.id],
         g = loop?.games[c.id],
         stats = loopStats(c.id);
-      return `<button class="category-card hub-game-card" data-category="${c.id}" data-action="play:${c.id}">${covers[index] ? `<img class="hub-card-art" ${fastSrc(covers[index].cover, 640, esc)} alt="" loading="lazy" decoding="async">` : ''}<div class="card-top"><span class="category-icon">${catIcon(c.id)}</span><span class="badge">${loop ? 'Round ' + loop.number : c.rounds === 1 ? '1 game / round' : '3 questions / round'}</span></div><div class="hub-card-copy"><h3>${localize(c.name)} loop</h3><p>${localize(c.description)}</p><div class="card-bottom"><span>${stats.rounds ? `Best ${fmt(stats.best)} · ${fmt(stats.rounds)} rounds` : 'Up to ' + fmt(c.max) + ' per round'}</span><strong>${g && (g.scores.length || g.guesses.length) ? 'Continue' : 'Loop'} <span aria-hidden="true">⟳</span></strong></div></div></button>`;
+      return `<button class="category-card hub-game-card" data-category="${c.id}" data-action="play:${c.id}">${covers[index] ? `<img class="hub-card-art" ${fastSrc(covers[index].cover, 640, esc)} alt="" loading="lazy" decoding="async">` : ''}<div class="card-top"><span class="category-icon">${catIcon(c.id)}</span><span class="badge">${loop ? 'Round ' + loop.number : c.rounds === 1 ? '1 game / round' : '3 questions / round'}</span></div><div class="hub-card-copy"><h3>${c.id === ZOOM.id ? t('zoom.loop') : localize(c.name) + ' loop'}</h3><p>${localize(c.description)}</p><div class="card-bottom"><span>${stats.rounds ? `Best ${fmt(stats.best)} · ${fmt(stats.rounds)} rounds` : 'Up to ' + fmt(c.max) + ' per round'}</span><strong>${g && (g.scores.length || g.guesses.length) ? 'Continue' : 'Loop'} <span aria-hidden="true">⟳</span></strong></div></div></button>`;
     },
   ).join('')}</div></section>`;
 }
@@ -1358,6 +1377,10 @@ async function playArchiveDay(day, {replay = false} = {}) {
   persist();
   go('home');
 }
+function zoomHubCard() {
+  if (!loopCategoryAvailable(ZOOM.id)) return '';
+  return `<button class="category-card hub-game-card" data-category="zoom" data-action="play:zoom"><div class="card-top"><span class="category-icon">${catIcon(ZOOM.id)}</span></div><div class="hub-card-copy"><h3>${t('zoom.title')}</h3><p>${t('zoom.description')}</p><div class="card-bottom"><span>${t('zoom.loop.only')}</span><strong>${t('game.play')} <span aria-hidden="true">↗</span></strong></div></div></button>`;
+}
 function dashboard() {
   if (isLoop()) return loopDashboard();
   const s = session(),
@@ -1373,7 +1396,7 @@ function dashboard() {
     },
   ).join(
     '',
-  )}<button type="button" class="hub-create-card" data-action="mode-loop"><span class="hub-create-symbol" aria-hidden="true">⟳</span><h3>Category loop</h3><p>Only screenshots? Only openings? Loop a single category with endless three-question rounds.</p><strong>Start looping <span aria-hidden="true">↗</span></strong></button></div></section>${wrappedBanner()}<section class="hub-community"><div><h2>Same anime. Your people.</h2><p>Compare your daily scores or take on the next loop together.</p></div><div>${button('friends', 'Friends', 'btn secondary')}${button('rooms', 'Party & Co-op', 'btn ghost')}</div></section>${social.dailyPanel()}${mediaNotice()}`;
+  )}${zoomHubCard()}<button type="button" class="hub-create-card" data-action="mode-loop"><span class="hub-create-symbol" aria-hidden="true">⟳</span><h3>Category loop</h3><p>Only screenshots? Only openings? Loop a single category with endless three-question rounds.</p><strong>Start looping <span aria-hidden="true">↗</span></strong></button></div></section>${wrappedBanner()}<section class="hub-community"><div><h2>Same anime. Your people.</h2><p>Compare your daily scores or take on the next loop together.</p></div><div>${button('friends', 'Friends', 'btn secondary')}${button('rooms', 'Party & Co-op', 'btn ghost')}</div></section>${social.dailyPanel()}${mediaNotice()}`;
 }
 
 function mediaNotice() {
@@ -1404,13 +1427,36 @@ function gameView() {
   else if (freshFinish !== key) freshFinish = null;
   lastGame = {key, done: g.done};
   const overview = g.done && freshFinish !== key;
-  return `${modeToolbar()}<div class="game-heading" data-category="${c.id}"><div><span class="mode-label">${catIcon(c.id)} ${localize(c.name)}</span><h1>${overview ? t('game.result') : localize(c.verb)}</h1><p class="subtle round-meta">${c.id === 'anidle' ? `Guess ${g.attempt} / 22` : `${t('game.question', {current: g.index + 1, total: 3})}`} <span class="difficulty ${level.toLowerCase()}">${localize(level)}</span>${state.mode === 'infinity' ? `<span class="infinity-streak" aria-live="polite">${t(currentUser && !remoteInfinity() ? 'practice.streak' : 'infinity.streak')} <strong>${fmt(infinityCurrent())}</strong></span>` : ''}</p></div><div class="game-heading-actions">${isLoop() && !g.done ? button('loop-restart', '↻ New loop', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${state.mode === 'infinity' && !social.active && !canAdvance(session()) && hasProgress(session()) ? button('infinity-restart', '↻ Fresh round', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${button('help', '?', 'btn ghost small', 'aria-label="Show rules"')}</div></div><div class="game-layout"><section class="game-panel" data-category="${c.id}" aria-label="${esc(localize(c.name))}">${overview ? categorySummary(g) : `${selected === 'screenshot' ? screenshotView(g) : selected === 'character' ? characterView(g) : selected === 'anidle' ? anidleView(g) : musicView(g)}${g.scores.length > g.index ? resultView(g) : ''}`}</section></div>`;
+  return `${modeToolbar()}<div class="game-heading" data-category="${c.id}"><div><span class="mode-label">${catIcon(c.id)} ${localize(c.name)}</span><h1>${overview ? t('game.result') : localize(c.verb)}</h1><p class="subtle round-meta">${c.id === 'anidle' ? `Guess ${g.attempt} / 22` : `${t('game.question', {current: g.index + 1, total: 3})}`} <span class="difficulty ${level.toLowerCase()}">${localize(level)}</span>${state.mode === 'infinity' ? `<span class="infinity-streak" aria-live="polite">${t(currentUser && !remoteInfinity() ? 'practice.streak' : 'infinity.streak')} <strong>${fmt(infinityCurrent())}</strong></span>` : ''}</p></div><div class="game-heading-actions">${isLoop() && !g.done ? button('loop-restart', '↻ New loop', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${state.mode === 'infinity' && !social.active && !canAdvance(session()) && hasProgress(session()) ? button('infinity-restart', '↻ Fresh round', 'btn ghost small', 'title="Throw this round away and start a new one. It will not count in your stats."') : ''}${button('help', '?', 'btn ghost small', 'aria-label="Show rules"')}</div></div><div class="game-layout"><section class="game-panel" data-category="${c.id}" aria-label="${esc(localize(c.name))}">${overview ? categorySummary(g) : `${selected === 'screenshot' ? screenshotView(g) : selected === ZOOM.id ? zoomView(g) : selected === 'character' ? characterView(g) : selected === 'anidle' ? anidleView(g) : musicView(g)}${g.scores.length > g.index ? resultView(g) : ''}`}</section></div>`;
 }
 const LOCK_ICON =
   '<svg class="hint-lock" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M5 7V5a3 3 0 0 1 6 0v2h.5A1.5 1.5 0 0 1 13 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13.5v-5A1.5 1.5 0 0 1 4.5 7H5Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"/></svg>';
 /** Two-line hint button: the clue name and what pressing it does (cost, lock reason, state). */
 function hintLabel(name, note, status = '') {
   return `<span class="hint-name">${status === 'used' ? '✓ ' : ''}${esc(name)}</span><small class="hint-note">${status === 'locked' ? LOCK_ICON : ''}${esc(note)}</small>`;
+}
+let zoomAnimation = null;
+function beginZoomAnimation(game) {
+  zoomAnimation = {seed: session().seed, index: game.index, from: zoomScale(game.hints.length)};
+}
+function zoomView(game) {
+  const {seed} = session();
+  const submitted = game.scores.length > game.index;
+  const [x, y] = zoomPoint(seed, game.index);
+  const scale = zoomScale(game.hints.length, submitted);
+  const transition = zoomAnimation?.seed === seed && zoomAnimation.index === game.index ? zoomAnimation.from : scale;
+  zoomAnimation = null;
+  const src = questionFrames(game)[0];
+  const hints = [1, 2, 3].map((number) => {
+    const used = game.hints.includes(number);
+    const locked = !used && number !== game.hints.length + 1;
+    const name = t('zoom.clue', {number});
+    const note = t(used ? 'zoom.used' : locked ? 'zoom.locked' : 'zoom.cost');
+    return button('hint:' + number, hintLabel(name, note, used ? 'used' : locked ? 'locked' : ''),
+      'btn secondary small' + (used ? ' unlocked' : ''), submitted || used || locked ? 'disabled' : '');
+  }).join('');
+  const form = submitted ? '' : `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', t('game.answer'))}<button type="submit" class="btn">${t('game.answer.check')}</button></div><div class="form-actions"><span class="subtle">${t('points.available', {count: fmt(roundScore(ZOOM.id, {correct: true, hints: game.hints.length}))})}</span>${button('giveup', 'Give up', 'btn ghost small')}</div></form>`;
+  return `<div class="frame-wrap zoom-frame" style="--zoom-x:${x}%;--zoom-y:${y}%;--zoom-scale:${scale};--zoom-from:${transition}"><img class="question-image${transition !== scale ? ' is-zooming' : ''}" ${fastSrc(src, 1280, esc)} decoding="async" alt="${esc(t('zoom.scene'))}"></div><div class="hint-buttons">${hints}</div>${form}`;
 }
 function screenshotView(g) {
   const a = anime(g.questions[g.index]),
@@ -1668,7 +1714,8 @@ function editorView(a) {
   )}</textarea><p class="subtle">Or upload images. Empty fields keep the existing media.</p><input class="file-input" type="file" name="screenshot-files" accept="image/png,image/jpeg,image/webp,image/gif" multiple aria-label="Upload screenshots"></div><div class="field wide"><label for="characterImage">Character image URL</label><input id="characterImage" name="characterImage" type="text" value="${esc(a.characterImage?.startsWith('data:') ? '' : a.characterImage || '')}"><input class="file-input" type="file" name="character-file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Upload character image"></div>${['opening', 'ending'].map((type) => `<div class="field"><h3 style="margin-bottom:14px">${type === 'opening' ? 'Opening' : 'Ending'}</h3><label for="${type}-audio">Audio URL</label><input id="${type}-audio" name="${type}-audio" value="${esc(a[type]?.audio?.startsWith('data:') ? '' : a[type]?.audio || '')}"><input class="file-input" type="file" name="${type}-audio-file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm" aria-label="${type}-Upload audio"><label for="${type}-video" style="margin-top:12px">Video URL (optional)</label><input id="${type}-video" name="${type}-video" value="${esc(a[type]?.video?.startsWith('data:') ? '' : a[type]?.video || '')}"><input class="file-input" type="file" name="${type}-video-file" accept="video/mp4,video/webm" aria-label="${type}-Upload video"><div style="margin-top:12px">${button(`preview:${a.id}:${type}`, a[type] ? '▶ Listen to clip' : 'No clip available', 'btn secondary small', a[type] ? '' : 'disabled')}</div></div>`).join('')}<div class="wide window-editor"><h4>Opening: allowed video window</h4><div class="window-fields"><div class="field"><label for="opening-start">Start (seconds)</label><input id="opening-start" name="opening-start" type="number" min="0" step="0.1" placeholder="Automatic: 35 %" value="${a.opening?.videoWindow?.startSeconds ?? ''}"></div><div class="field"><label for="opening-end">End (seconds)</label><input id="opening-end" name="opening-end" type="number" min="0" step="0.1" placeholder="Automatic: 65 %" value="${a.opening?.videoWindow?.endSeconds ?? ''}"></div></div><p>Leave both fields empty for 35–65% of the video. The video clue only plays inside this window. Audio remains complete.</p></div><p class="subtle wide">Hint videos should not reveal the anime title. Use media you have permission to use. Each upload is limited to 25 MB and stays on this device. </p><div class="wide"><button class="btn" type="submit">Save media & start new games</button></div></div></form></section>`;
 }
 function render() {
-  if (isMyList() && !myList.categories.includes(selected || state.loopCategory)) {
+  if (selected === ZOOM.id && !loopCategoryAvailable(ZOOM.id)) selected = state.loopCategory = 'screenshot';
+  if (isMyList() && !loopCategoryAvailable(selected || state.loopCategory)) {
     selected = null;
     state.loopCategory = myList.categories[0];
     if (view === 'game') selected = state.loopCategory;
@@ -1908,7 +1955,7 @@ function confirmDialog(title, body, action, label) {
   dialog.showModal();
 }
 function help() {
-  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${t('help.title')}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="help-copy"><p>${t('anidle.help.related')}</p><p>In Infinity, all five categories belong to one round. Complete every category to unlock the next round. Play in any order. Giving up scores zero for the current question.</p><h3>Category loop</h3><p>Want only screenshots, or only openings? Switch to <strong>⟳ Category loop</strong> and pick a category. Every loop round has three questions (one game for Anidle); finish it and start the next round with one click. Each category keeps its own round counter, best score and average, separate from Infinity and the daily quiz.</p><h3>100,000 points per round</h3><ul><li><strong>Screenshots:</strong> Three questions worth 10,000 points each. Every additional clue costs 2,500 points. Each question has three real scenes, selected randomly.</li><li><strong>Characters:</strong> Three questions with four characters each. Earn 2,000 points for each name and 500 for their anime. Partial answers count.</li><li><strong>Openings & Endings:</strong> Three questions per category, worth 5,000 points each. Hear the complete opening or ending. Unlock a blurred video clue for 2,500 points. Opening video is locked to 35–65% of the clip by default. Ending video is complete, allows free seeking, and includes a blurred cover.</li><li><strong>Anidle:</strong> Earn 10,000 points on guesses 1–3, then lose 500 per guess, including skips. You have 22 guesses, with 500 points available on the last. Cover clue at guess 13, synopsis at 18, most popular character at 22. The summary combines evidence from previous guesses.</li></ul><p>In Anidle, green means a match and amber a secondary tag. Arrows show whether the target year or rating is higher or lower. Ratings are saved catalog values; each guess shows its source. Missing values appear as —.</p><h3>Easy, Medium, Hard</h3><p>Each category except Anidle includes one Easy, Medium, and Hard question. Anime, characters, and scenes are randomly drawn from matching pools. Previous-round titles are avoided where possible. Anidle draws from anime with complete comparison data.</p><h3>Daily quiz & saves</h3><p>${cloudMode ? 'The daily quiz is the same for everyone, resets at midnight UTC and needs an account: you get one attempt, and the server checks every answer. Infinity and Category loops need no account and are saved in your browser; signed-in players also get a cloud copy.' : 'The Daily resets at midnight UTC. Sign in for one server-checked attempt a day, a leaderboard score and a Daily streak. Guests can play Daily practice, Infinity and Category loops on this device.'}</p></div>`;
+  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${t('help.title')}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="help-copy"><p>${t('anidle.help.related')}</p><p>${t('zoom.help')}</p><p>In Infinity, all five categories belong to one round. Complete every category to unlock the next round. Play in any order. Giving up scores zero for the current question.</p><h3>Category loop</h3><p>Want only screenshots, or only openings? Switch to <strong>⟳ Category loop</strong> and pick a category. Every loop round has three questions (one game for Anidle); finish it and start the next round with one click. Each category keeps its own round counter, best score and average, separate from Infinity and the daily quiz.</p><h3>100,000 points per round</h3><ul><li><strong>Screenshots:</strong> Three questions worth 10,000 points each. Every additional clue costs 2,500 points. Each question has three real scenes, selected randomly.</li><li><strong>Characters:</strong> Three questions with four characters each. Earn 2,000 points for each name and 500 for their anime. Partial answers count.</li><li><strong>Openings & Endings:</strong> Three questions per category, worth 5,000 points each. Hear the complete opening or ending. Unlock a blurred video clue for 2,500 points. Opening video is locked to 35–65% of the clip by default. Ending video is complete, allows free seeking, and includes a blurred cover.</li><li><strong>Anidle:</strong> Earn 10,000 points on guesses 1–3, then lose 500 per guess, including skips. You have 22 guesses, with 500 points available on the last. Cover clue at guess 13, synopsis at 18, most popular character at 22. The summary combines evidence from previous guesses.</li></ul><p>In Anidle, green means a match and amber a secondary tag. Arrows show whether the target year or rating is higher or lower. Ratings are saved catalog values; each guess shows its source. Missing values appear as —.</p><h3>Easy, Medium, Hard</h3><p>Each category except Anidle includes one Easy, Medium, and Hard question. Anime, characters, and scenes are randomly drawn from matching pools. Previous-round titles are avoided where possible. Anidle draws from anime with complete comparison data.</p><h3>Daily quiz & saves</h3><p>${cloudMode ? 'The daily quiz is the same for everyone, resets at midnight UTC and needs an account: you get one attempt, and the server checks every answer. Infinity and Category loops need no account and are saved in your browser; signed-in players also get a cloud copy.' : 'The Daily resets at midnight UTC. Sign in for one server-checked attempt a day, a leaderboard score and a Daily streak. Guests can play Daily practice, Infinity and Category loops on this device.'}</p></div>`;
   dialog.showModal();
 }
 function resolveTitle(value) {
@@ -1917,6 +1964,8 @@ function resolveTitle(value) {
 function finish(score, answer) {
   const s = session(),
     g = s.games[selected];
+  if (selected === 'screenshot') rememberScreenshots(g);
+  if (selected === ZOOM.id) beginZoomAnimation(g);
   answer = {...answer, hints: [...g.hints], attempt: g.attempt};
   commitRound(s, selected, score, answer);
   recordInfinityAnswer(selected === 'character' ? answer.entries?.every((entry) => entry.character) : answer.correct);
@@ -2219,7 +2268,8 @@ async function handleAction(action) {
   if (serverQuiz?.session && view === 'game' && cat(selected) && (await quizAction(action, serverQuiz))) return;
   if (action.startsWith('play:')) {
     const id = action.slice(5);
-    if (!cat(id) || (isMyList() && !myList.categories.includes(id))) return;
+    if (!cat(id) || !loopCategoryAvailable(id)) return;
+    if (id === ZOOM.id) state.mode = 'loop';
     selected = id;
     if (state.mode === 'loop') {
       state.loopCategory = id;
@@ -2317,7 +2367,11 @@ async function handleAction(action) {
     const g = session().games[selected],
       n = Number(action.split(':')[1]);
     if (g.done || g.scores.length > g.index || g.hints.includes(n)) return;
-    if (selected === 'screenshot' && n > 1 && !g.hints.includes(n - 1)) return;
+    if ((selected === 'screenshot' || selected === ZOOM.id) && n > 1 && !g.hints.includes(n - 1)) return;
+    if (selected === ZOOM.id) {
+      if (n !== g.hints.length + 1 || n > 3) return;
+      beginZoomAnimation(g);
+    }
     const answer = app.querySelector('#answer')?.value || '';
     g.hints.push(n);
     if (selected === 'screenshot' && n < 3) g.activeFrame = n;
@@ -2658,6 +2712,13 @@ async function setMode(mode) {
   go('home');
 }
 function afterQuizStep() {
+  if (selected === 'screenshot') {
+    const game = session().games.screenshot;
+    if (game.scores.length > game.index) {
+      rememberScreenshots(game);
+      persist();
+    }
+  }
   const s = session();
   recordActivity(state, s);
   if (s.games[selected]?.done) captureRound(state, s, pack.name);

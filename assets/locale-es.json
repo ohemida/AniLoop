@@ -380,5 +380,12 @@
   "freeze.purchased": "Congelador de racha comprado.",
   "freeze.error.cap": "Puedes guardar hasta dos congeladores de racha.",
   "freeze.error.equip": "Los congeladores de racha se usan automáticamente.",
-  "freeze.error.shards": "No tienes suficientes fragmentos de bucle."
+  "freeze.error.shards": "No tienes suficientes fragmentos de bucle.",
+  "categories.zoom": "Zoom",
+  "zoom.description": "Adivina el anime a partir de una escena ampliada.",
+  "zoom.scene": "Escena misteriosa de anime",
+  "zoom.quality": "Pista de zoom {count}",
+  "zoom.cost": "Cuesta {count} puntos",
+  "zoom.used": "Usada",
+  "zoom.help": "En el bucle Zoom, cada pista aleja la imagen y cuesta 2500 puntos. La escena completa aparece después de responder."
 }

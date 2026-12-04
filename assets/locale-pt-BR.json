@@ -380,5 +380,12 @@
   "freeze.purchased": "Proteção de sequência comprada.",
   "freeze.error.cap": "Você pode guardar até duas proteções de sequência.",
   "freeze.error.equip": "As proteções de sequência são usadas automaticamente.",
-  "freeze.error.shards": "Fragmentos de Loop insuficientes."
+  "freeze.error.shards": "Fragmentos de Loop insuficientes.",
+  "categories.zoom": "Zoom",
+  "zoom.description": "Adivinhe o anime a partir de uma cena ampliada.",
+  "zoom.scene": "Cena misteriosa de anime",
+  "zoom.quality": "Dica de zoom {count}",
+  "zoom.cost": "Custa {count} pontos",
+  "zoom.used": "Usada",
+  "zoom.help": "No loop Zoom, cada dica afasta a imagem e custa 2.500 pontos. A cena completa aparece depois da resposta."
 }
