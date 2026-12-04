@@ -977,7 +977,7 @@ function anidleSummaryView(g, target) {
     b.exact !== null
       ? [String(b.exact), 'hit']
       : b.lower !== null && b.upper !== null
-        ? [b.lower === b.upper ? String(b.lower) : `${b.lower}–${b.upper}`, b.lower === b.upper ? 'hit' : 'near']
+        ? [b.lower === b.upper ? String(b.lower) : `${b.lower}–<wbr>${b.upper}`, b.lower === b.upper ? 'hit' : 'near']
         : b.lower !== null
           ? [`≥ ${b.lower}`, 'near']
           : b.upper !== null

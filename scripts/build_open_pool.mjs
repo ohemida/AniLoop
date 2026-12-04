@@ -255,6 +255,14 @@ function seriesKeys(media) {
     }
   return keys;
 }
+// Anidle tags: plot spoilers (isMediaSpoiler) are dropped, but "general" spoilers stay, since those usually
+// describe the premise (e.g. Time Manipulation). Isekai is not an AniList genre, so it is always a main tag.
+const ALWAYS_MAIN = ['Isekai'];
+function pickTags(list) {
+  const usable = (list || []).filter((t) => !t.isMediaSpoiler && t.rank >= 50);
+  const pinned = usable.filter((t) => ALWAYS_MAIN.includes(t.name));
+  return [...pinned, ...usable.filter((t) => !ALWAYS_MAIN.includes(t.name))];
+}
 function assemble(media, themeMap, stillMap) {
   const series = seriesKeys(media);
   const characterRank = media
@@ -264,7 +272,7 @@ function assemble(media, themeMap, stillMap) {
   const charIndex = new Map(characterRank.map((id, i) => [id, i]));
   const anime = media.map((m, rank) => {
     const titles = [m.title.romaji, m.title.english, m.title.native, ...(m.synonyms || [])].filter(Boolean);
-    const tags = (m.tags || []).filter((t) => !t.isMediaSpoiler && !t.isGeneralSpoiler && t.rank >= 50);
+    const tags = pickTags(m.tags);
     const characters = (m.characters?.edges || [])
       .filter(
         (e) =>
