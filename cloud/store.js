@@ -121,14 +121,21 @@ export class CloudRepository {
     }
   }
   async cacheRuntime(key, value) {
-    return this.mutate('POST', '/rest/v1/aniloop_runtime?on_conflict=key', {key, value},
-      'resolution=merge-duplicates,return=minimal');
+    return this.mutate(
+      'POST',
+      '/rest/v1/aniloop_runtime?on_conflict=key',
+      {key, value},
+      'resolution=merge-duplicates,return=minimal',
+    );
   }
   async wrappedRows(actor, from, to) {
     const rows = [];
     const params = new URLSearchParams({
-      user_id: 'eq.' + actor, and: `(created_at.gte.${from}T00:00:00Z,created_at.lt.${to}T00:00:00Z)`,
-      select: 'id,mode,score,breakdown,quiz_day,created_at', order: 'id.asc', limit: '1000',
+      user_id: 'eq.' + actor,
+      and: `(created_at.gte.${from}T00:00:00Z,created_at.lt.${to}T00:00:00Z)`,
+      select: 'id,mode,score,breakdown,quiz_day,created_at',
+      order: 'id.asc',
+      limit: '1000',
     });
     // Supabase may cap the page size below our requested limit.
     for (;;) {
@@ -142,7 +149,9 @@ export class CloudRepository {
   async usernames(ids) {
     const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 250);
     if (!unique.length) return new Map();
-    const rows = await this.request('/rest/v1/aniloop_profiles?' + new URLSearchParams({id: 'in.(' + unique.join(',') + ')', select: 'id,username'}));
+    const rows = await this.request(
+      '/rest/v1/aniloop_profiles?' + new URLSearchParams({id: 'in.(' + unique.join(',') + ')', select: 'id,username'}),
+    );
     return new Map(rows.map((row) => [row.id, row.username]));
   }
   async getRuntime(key) {
@@ -193,8 +202,12 @@ export class CloudRepository {
   async dailyDates(actor, day) {
     const days = [];
     const params = new URLSearchParams({
-      user_id: 'eq.' + actor, mode: 'eq.daily', quiz_day: 'lte.' + day,
-      select: 'id,quiz_day', order: 'id.asc', limit: '1000',
+      user_id: 'eq.' + actor,
+      mode: 'eq.daily',
+      quiz_day: 'lte.' + day,
+      select: 'id,quiz_day',
+      order: 'id.asc',
+      limit: '1000',
     });
     // Supabase may cap the page size below our requested limit.
     for (;;) {

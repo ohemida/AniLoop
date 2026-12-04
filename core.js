@@ -47,16 +47,27 @@ export const CATEGORIES = [
 ];
 export const MAX_SCORE = 100000;
 export const ZOOM = {
-  id: 'zoom', name: 'Zoom', verb: 'Guess the anime', max: 30000, rounds: 3,
-  description: 'Guess the anime from a zoomed-in scene.', loopOnly: true,
+  id: 'zoom',
+  name: 'Zoom',
+  verb: 'Guess the anime',
+  max: 30000,
+  rounds: 3,
+  description: 'Guess the anime from a zoomed-in scene.',
+  loopOnly: true,
 };
 export const LOOP_CATEGORIES = [...CATEGORIES, ZOOM];
 export function animeTitles(entry) {
-  return [entry.title, entry.englishTitle, entry.alternativeTitle, entry.japaneseTitle, entry.romajiTitle,
-    ...(entry.aliases || [])].filter(Boolean);
+  return [
+    entry.title,
+    entry.englishTitle,
+    entry.alternativeTitle,
+    entry.japaneseTitle,
+    entry.romajiTitle,
+    ...(entry.aliases || []),
+  ].filter(Boolean);
 }
 const animeIndexes = new WeakMap();
-export const canonicalAnimeId = (pack, id) => Object.hasOwn(pack?.redirects || {}, id) ? pack.redirects[id] : id;
+export const canonicalAnimeId = (pack, id) => (Object.hasOwn(pack?.redirects || {}, id) ? pack.redirects[id] : id);
 
 /** Retired IDs remain renderable in saved sessions, but never enter new question or suggestion pools. */
 export function animeIndex(pack) {
@@ -66,9 +77,16 @@ export function animeIndex(pack) {
     const canonical = index.get(canonicalId);
     if (!canonical || index.has(id)) continue;
     const old = Object.hasOwn(pack.legacy || {}, id) ? pack.legacy[id] : null;
-    index.set(id, old ? {
-      ...old, canonicalId, aliases: [...new Set([...animeTitles(old), ...animeTitles(canonical)])],
-    } : canonical);
+    index.set(
+      id,
+      old
+        ? {
+            ...old,
+            canonicalId,
+            aliases: [...new Set([...animeTitles(old), ...animeTitles(canonical)])],
+          }
+        : canonical,
+    );
   }
   animeIndexes.set(pack, index);
   return index;
@@ -129,7 +147,8 @@ export function poolCounts(entries) {
 }
 export function practiceCategories(entries) {
   return CATEGORIES.filter(({id}) => {
-    if (id === 'character') return new Set(entries.flatMap((entry) => (entry.characters || []).map((c) => c.id))).size >= 4;
+    if (id === 'character')
+      return new Set(entries.flatMap((entry) => (entry.characters || []).map((c) => c.id))).size >= 4;
     return entries.filter((entry) => eligible(entry, id)).length >= (id === 'anidle' ? 1 : 3);
   }).map(({id}) => id);
 }

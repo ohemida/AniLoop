@@ -18,20 +18,29 @@ test('configured packs are curated subsets that can fill all categories', () => 
 
 test('Hardcore rejects clues and auto-submits an expired run once to its own ranking', async () => {
   const values = new Map();
-  const repo = {transaction: () => ({
-    get: async (key) => structuredClone(values.get(key)),
-    put: async (key, value) => values.set(key, structuredClone(value)),
-    remove: async (key) => values.delete(key),
-    commit: async () => true,
-  })};
+  const repo = {
+    transaction: () => ({
+      get: async (key) => structuredClone(values.get(key)),
+      put: async (key, value) => values.set(key, structuredClone(value)),
+      remove: async (key) => values.delete(key),
+      commit: async () => true,
+    }),
+  };
   let now = 100000;
   const challenges = new Challenges(repo, pack, () => now);
   const started = (await challenges.play('owner', {action: 'start', mode: 'hardcore'})).run;
   assert.equal(started.deadline, now + HARDCORE_TIME);
   assert.equal(started.game.levels[0], 'Hard');
-  await assert.rejects(challenges.play('owner', {
-    action: 'hint', seed: started.seed, step: 0, attempt: 1, number: 1,
-  }), /no clues/);
+  await assert.rejects(
+    challenges.play('owner', {
+      action: 'hint',
+      seed: started.seed,
+      step: 0,
+      attempt: 1,
+      number: 1,
+    }),
+    /no clues/,
+  );
   // Each timeout shows the answer first; the next 15 seconds start only when the player continues.
   let run = started;
   for (let step = 0; step < CATEGORIES.length; step++) {
@@ -46,27 +55,36 @@ test('Hardcore rejects clues and auto-submits an expired run once to its own ran
     if (step < CATEGORIES.length - 1) assert.equal(run.deadline, now + HARDCORE_TIME);
   }
   assert.equal(run.finished, true);
-  assert.deepEqual(run.overview.map((row) => row.category), CATEGORIES.map(({id}) => id));
-  assert.equal(run.overview.every((row) => row.game.done), true);
+  assert.deepEqual(
+    run.overview.map((row) => row.category),
+    CATEGORIES.map(({id}) => id),
+  );
+  assert.equal(
+    run.overview.every((row) => row.game.done),
+    true,
+  );
   await challenges.play('owner');
   assert.deepEqual(values.get('challenge-score:hardcore:owner'), {mode: 'hardcore', score: 0, rounds: 1});
 });
 
 test('a finished question waits for "next" and blocks further answers', async () => {
   const values = new Map();
-  const repo = {transaction: () => ({
-    get: async (key) => structuredClone(values.get(key)),
-    put: async (key, value) => values.set(key, structuredClone(value)),
-    remove: async (key) => values.delete(key),
-    commit: async () => true,
-  })};
+  const repo = {
+    transaction: () => ({
+      get: async (key) => structuredClone(values.get(key)),
+      put: async (key, value) => values.set(key, structuredClone(value)),
+      remove: async (key) => values.delete(key),
+      commit: async () => true,
+    }),
+  };
   const challenges = new Challenges(repo, pack, () => 1000);
   let run = (await challenges.play('owner', {action: 'start', mode: 'shonen'})).run;
   run = (await challenges.play('owner', {action: 'giveup', seed: run.seed, step: 0, attempt: run.game.attempt})).run;
   assert.equal(run.step, 0);
   assert.equal(run.review, true);
   assert.equal(run.game.done, true);
-  const again = (await challenges.play('owner', {action: 'giveup', seed: run.seed, step: 0, attempt: run.game.attempt})).run;
+  const again = (await challenges.play('owner', {action: 'giveup', seed: run.seed, step: 0, attempt: run.game.attempt}))
+    .run;
   assert.equal(again.step, 0);
   run = (await challenges.play('owner', {action: 'next', seed: run.seed, step: 0})).run;
   assert.equal(run.step, 1);

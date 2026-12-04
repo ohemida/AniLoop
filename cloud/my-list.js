@@ -9,10 +9,12 @@ const QUERY = `query ($name: String!, $chunk: Int!) {
 }`;
 export function matchAniListIds(entries, mediaIds) {
   const ids = new Set(mediaIds);
-  return entries.filter((entry) => {
-    const members = entry.anilistIds || (entry.seasons ? series[entry.id] : null) || [entry.anilistId];
-    return members.some((member) => ids.has(member));
-  }).map(({id}) => id);
+  return entries
+    .filter((entry) => {
+      const members = entry.anilistIds || (entry.seasons ? series[entry.id] : null) || [entry.anilistId];
+      return members.some((member) => ids.has(member));
+    })
+    .map(({id}) => id);
 }
 export async function fetchAniList(name, fetcher = fetch) {
   check(typeof name === 'string' && /^[A-Za-z0-9_-]{1,50}$/.test(name), 'Enter a public AniList username.');
@@ -32,14 +34,20 @@ export async function fetchAniList(name, fetcher = fetch) {
     }
     const error = body?.errors?.[0]?.status || response.status;
     if (error === 429) throw new GameError('AniList is limiting requests. Try again in a minute.', 429);
-    if (error === 403 || error === 404) throw new GameError('That AniList account or list is unavailable. Check that the username and list are public.', 404);
+    if (error === 403 || error === 404)
+      throw new GameError(
+        'That AniList account or list is unavailable. Check that the username and list are public.',
+        404,
+      );
     const list = body?.data?.MediaListCollection;
-    check(response.ok && !body.errors?.length && Array.isArray(list?.lists), 'AniList could not return that list.', 502);
+    check(
+      response.ok && !body.errors?.length && Array.isArray(list?.lists),
+      'AniList could not return that list.',
+      502,
+    );
     for (const group of list.lists)
-      for (const entry of group.entries || [])
-        if (Number.isSafeInteger(entry.mediaId)) ids.add(entry.mediaId);
+      for (const entry of group.entries || []) if (Number.isSafeInteger(entry.mediaId)) ids.add(entry.mediaId);
     if (!list.hasNextChunk) return ids;
   }
   throw new GameError('That AniList library is too large to import.', 422);
 }
-

@@ -387,5 +387,16 @@
   "zoom.quality": "Dica de zoom {count}",
   "zoom.cost": "Custa {count} pontos",
   "zoom.used": "Usada",
-  "zoom.help": "No loop Zoom, cada dica afasta a imagem e custa 2.500 pontos. A cena completa aparece depois da resposta."
+  "zoom.help": "No loop Zoom, cada dica afasta a imagem e custa 2.500 pontos. A cena completa aparece depois da resposta.",
+  "anidle.symbols": "Mostrar símbolos de combinação",
+  "review.title": "Revisar animes que você errou",
+  "review.card": "Revisar ({count} pendentes)",
+  "review.note": "Pratique os animes que você errou com revisões espaçadas.",
+  "review.correct": "Correto!",
+  "review.answer": "A resposta era",
+  "review.next": "Próxima revisão",
+  "review.empty": "Ainda não há revisões pendentes.",
+  "review.image": "Dica visual de revisão",
+  "review.audio": "Dica de áudio de revisão",
+  "review.skip": "Pular esta revisão"
 }

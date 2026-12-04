@@ -22,7 +22,8 @@ export function splitPool(pool) {
     return lite;
   };
   const anime = pool.anime.map(splitEntry);
-  const legacy = pool.legacy && Object.fromEntries(Object.entries(pool.legacy).map(([id, entry]) => [id, splitEntry(entry)]));
+  const legacy =
+    pool.legacy && Object.fromEntries(Object.entries(pool.legacy).map(([id, entry]) => [id, splitEntry(entry)]));
   return {lite: {...pool, anime, ...(legacy && {legacy}), lite: true}, synopses};
 }
 

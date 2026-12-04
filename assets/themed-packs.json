@@ -14,9 +14,7 @@
     "name": "Shonen",
     "description": "Anime tagged Shounen.",
     "filters": {
-      "tags": [
-        "Shounen"
-      ]
+      "tags": ["Shounen"]
     },
     "ranked": true
   },
@@ -25,9 +23,7 @@
     "name": "Madhouse spotlight",
     "description": "Anime produced by Madhouse.",
     "filters": {
-      "studios": [
-        "Madhouse"
-      ]
+      "studios": ["Madhouse"]
     },
     "ranked": true
   },
@@ -36,9 +32,7 @@
     "name": "Manga adaptations",
     "description": "Anime adapted from manga.",
     "filters": {
-      "sources": [
-        "Manga"
-      ]
+      "sources": ["Manga"]
     },
     "ranked": true
   }

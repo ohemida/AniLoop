@@ -10,7 +10,9 @@ const pool = JSON.parse(readFileSync(new URL('../data/pool.json', import.meta.ur
 
 test('Zoom picks three stable difficulty tiers and avoids recent stills when possible', () => {
   const entries = ['Easy', 'Medium', 'Hard'].map((level, index) => ({
-    id: 'anime-' + index, difficulty: {screenshot: level}, screenshots: ['seen-' + index, 'unseen-' + index],
+    id: 'anime-' + index,
+    difficulty: {screenshot: level},
+    screenshots: ['seen-' + index, 'unseen-' + index],
   }));
   const recent = entries.map((entry) => entry.screenshots[0]);
   const generate = () => createZoomSession(1, 'seed', entries, 'pack', {recent}).games.zoom;
@@ -21,7 +23,10 @@ test('Zoom picks three stable difficulty tiers and avoids recent stills when pos
   const point = zoomPoint('seed', 0);
   assert.deepEqual(point, zoomPoint('seed', 0));
   assert.ok(point.every((value) => value >= 20 && value <= 80));
-  assert.deepEqual([0, 1, 2, 3].map((clues) => zoomScale(clues)), [4, 2.5, 1.5, 1]);
+  assert.deepEqual(
+    [0, 1, 2, 3].map((clues) => zoomScale(clues)),
+    [4, 2.5, 1.5, 1],
+  );
   assert.equal(zoomScale(0, true), 1);
 });
 
@@ -37,6 +42,9 @@ test('Zoom is playable, shareable and excluded from the five-category Daily and 
   assert.equal(readRoute('#game/zoom?mode=daily').mode, 'loop');
   for (const mode of ['daily', 'infinity']) {
     const game = createSession(mode, 1, 'seed', pool);
-    assert.deepEqual(Object.keys(game.games), CATEGORIES.map(({id}) => id));
+    assert.deepEqual(
+      Object.keys(game.games),
+      CATEGORIES.map(({id}) => id),
+    );
   }
 });

@@ -14,7 +14,10 @@ for (const entry of anime) {
 const checked = new Set();
 for (const entries of byStem.values()) {
   if (entries.length < 2) continue;
-  const key = entries.map(({id}) => id).sort().join('/');
+  const key = entries
+    .map(({id}) => id)
+    .sort()
+    .join('/');
   if (checked.has(key)) continue;
   checked.add(key);
   console.log(entries.map(({id, title}) => id + ' ' + title).join(' <> '));

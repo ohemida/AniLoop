@@ -18,9 +18,10 @@ export const isPerfect = (session) =>
   CATEGORIES.every(({id}) => session.games[id].done) && totalScore(session) === 100000;
 
 export function sameQuestions(run, expected) {
-  return CATEGORIES.every(({id}) =>
-    JSON.stringify(run?.games?.[id]?.questions) === JSON.stringify(expected.games[id].questions) &&
-    JSON.stringify(run?.games?.[id]?.characterRefs) === JSON.stringify(expected.games[id].characterRefs),
+  return CATEGORIES.every(
+    ({id}) =>
+      JSON.stringify(run?.games?.[id]?.questions) === JSON.stringify(expected.games[id].questions) &&
+      JSON.stringify(run?.games?.[id]?.characterRefs) === JSON.stringify(expected.games[id].characterRefs),
   );
 }
 export function partyWinner(players) {
@@ -52,4 +53,3 @@ export async function grantAchievements(tx, owner, {add = {}, max = {}, archiveD
   await tx.put(key, account, owner);
   return granted;
 }
-

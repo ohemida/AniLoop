@@ -11,7 +11,11 @@ export function mergeCurrentSeries(pool, media, oldSeries, overrides) {
     ...entry,
     anilistIds: oldSeries[entry.id] || entry.anilistIds || [entry.anilistId],
   }));
-  const keys = seriesKeys(media, overrides, existing.map((entry) => entry.anilistIds));
+  const keys = seriesKeys(
+    media,
+    overrides,
+    existing.map((entry) => entry.anilistIds),
+  );
   const groups = new Map();
   for (const entry of existing) {
     const key = keys.get(entry.anilistId) || entry.id;
@@ -50,8 +54,10 @@ export function mergeCurrentSeries(pool, media, oldSeries, overrides) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [pool, cache, oldSeries, overrides] = await Promise.all([
-    json('data/pool.json'), json('.runtime/pool-build/anilist.json'),
-    json('data/anilist-series.json'), json('data/series-overrides.json'),
+    json('data/pool.json'),
+    json('.runtime/pool-build/anilist.json'),
+    json('data/anilist-series.json'),
+    json('data/series-overrides.json'),
   ]);
   const result = mergeCurrentSeries(pool, cache.media, oldSeries, overrides);
   console.log(pool.anime.length + ' → ' + result.pool.anime.length + ' anime');

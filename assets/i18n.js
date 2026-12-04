@@ -22,7 +22,7 @@ export function chooseLanguage(languages = []) {
   }
   return 'en';
 }
-export const directionFor = (language) => /^(?:ar|fa|he|ur)(?:-|$)/i.test(language) ? 'rtl' : 'ltr';
+export const directionFor = (language) => (/^(?:ar|fa|he|ur)(?:-|$)/i.test(language) ? 'rtl' : 'ltr');
 export const getLanguage = () => active;
 
 export function applyLanguage(language, root = globalThis.document?.documentElement) {
@@ -35,17 +35,23 @@ export function applyLanguage(language, root = globalThis.document?.documentElem
 }
 export function initLanguage() {
   let saved;
-  try { saved = globalThis.localStorage?.getItem(STORAGE_KEY); } catch {}
+  try {
+    saved = globalThis.localStorage?.getItem(STORAGE_KEY);
+  } catch {}
   return applyLanguage(Object.hasOwn(messages, saved) ? saved : chooseLanguage(globalThis.navigator?.languages));
 }
 export function saveLanguage(language) {
   const selected = applyLanguage(language);
-  try { globalThis.localStorage?.setItem(STORAGE_KEY, selected); } catch {}
+  try {
+    globalThis.localStorage?.setItem(STORAGE_KEY, selected);
+  } catch {}
   return selected;
 }
 export function t(key, fields = {}) {
   const phrase = messages[active][key] ?? en[key] ?? key;
-  return phrase.replace(/\{(\w+)\}/g, (original, name) => Object.hasOwn(fields, name) ? String(fields[name]) : original);
+  return phrase.replace(/\{(\w+)\}/g, (original, name) =>
+    Object.hasOwn(fields, name) ? String(fields[name]) : original,
+  );
 }
 export function localize(phrase) {
   const key = englishKeys.get(phrase);

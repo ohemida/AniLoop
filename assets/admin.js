@@ -101,8 +101,11 @@ function streakForm(player, name, mode, streak) {
       best.reportValidity();
       return;
     }
-    write({action: 'set-streak', userId: player.id, mode, current: current.valueAsNumber, best: best.valueAsNumber},
-      save, name + ' streak saved.');
+    write(
+      {action: 'set-streak', userId: player.id, mode, current: current.valueAsNumber, best: best.valueAsNumber},
+      save,
+      name + ' streak saved.',
+    );
   });
   return form;
 }
@@ -111,10 +114,14 @@ function streakEditor(player) {
   const loadStatus = node('p', 'Loading streaks…', 'muted small');
   loadStatus.setAttribute('role', 'status');
   panel.append(node('h3', 'Streaks'), loadStatus);
-  request('/api/admin/action', {action: 'read-streaks', userId: player.id}).then(({daily, infinity}) => {
-    loadStatus.remove();
-    panel.append(streakForm(player, 'Daily', 'daily', daily), streakForm(player, 'Infinity', 'infinity', infinity));
-  }).catch((error) => { loadStatus.textContent = error.message; });
+  request('/api/admin/action', {action: 'read-streaks', userId: player.id})
+    .then(({daily, infinity}) => {
+      loadStatus.remove();
+      panel.append(streakForm(player, 'Daily', 'daily', daily), streakForm(player, 'Infinity', 'infinity', infinity));
+    })
+    .catch((error) => {
+      loadStatus.textContent = error.message;
+    });
   return panel;
 }
 
@@ -135,7 +142,13 @@ function overview() {
     box.append(card);
   }
   if (!data.ownerConfigured)
-    box.append(node('p', 'Admin roles are locked: set the Edge Function secret ANILOOP_OWNER_ID to the owner’s account id to promote or remove admins here.', 'muted small'));
+    box.append(
+      node(
+        'p',
+        'Admin roles are locked: set the Edge Function secret ANILOOP_OWNER_ID to the owner’s account id to promote or remove admins here.',
+        'muted small',
+      ),
+    );
   const filter = document.querySelector('#filter-state');
   filter.className = 'filter-state ' + (data.moderation === 'configured' ? 'ok' : 'warn');
   filter.textContent =
@@ -150,8 +163,11 @@ function playerCard(player) {
   head.type = 'button';
   card.className += bannerClass(player);
   const identity = node('span', null, 'admin-player-name');
-  identity.innerHTML = avatarMarkup(player.username, null, escapeHtml, player.frame) +
-    '<strong>' + nameMarkup(player.username, player, escapeHtml) + '</strong>';
+  identity.innerHTML =
+    avatarMarkup(player.username, null, escapeHtml, player.frame) +
+    '<strong>' +
+    nameMarkup(player.username, player, escapeHtml) +
+    '</strong>';
   head.setAttribute('aria-expanded', String(openPlayer === player.id));
   head.append(
     identity,
@@ -240,12 +256,23 @@ function playerCard(player) {
   bulk.append(
     node('label', 'Give all'),
     ...groups.map(([type, label]) =>
-      btn(label, (b) =>
-        write({action: 'grant-all', userId: player.id, type}, b, (r) => `Gave ${player.username} all ${label} (${fmt(r.added)} new).`),
-      'ghost'),
+      btn(
+        label,
+        (b) =>
+          write(
+            {action: 'grant-all', userId: player.id, type},
+            b,
+            (r) => `Gave ${player.username} all ${label} (${fmt(r.added)} new).`,
+          ),
+        'ghost',
+      ),
     ),
     btn('Everything', (b) =>
-      write({action: 'grant-all', userId: player.id, type: 'all'}, b, (r) => `Gave ${player.username} every cosmetic (${fmt(r.added)} new).`),
+      write(
+        {action: 'grant-all', userId: player.id, type: 'all'},
+        b,
+        (r) => `Gave ${player.username} every cosmetic (${fmt(r.added)} new).`,
+      ),
     ),
   );
   body.append(
@@ -274,20 +301,21 @@ function playerCard(player) {
   const tools = node('div', null, 'row wrap');
   tools.append(node('label', 'Tools'));
   // Only the owner can promote or demote administrators; the owner cannot be demoted.
-  if (data.isOwner && !player.isOwner) tools.append(
-    btn(
-      player.role === 'admin' ? 'Remove admin' : 'Make admin',
-      (b) => {
-        if (
-          confirm(
-            `${player.role === 'admin' ? 'Remove' : 'Give'} administrator access ${player.role === 'admin' ? 'from' : 'to'} ${player.username}?`,
+  if (data.isOwner && !player.isOwner)
+    tools.append(
+      btn(
+        player.role === 'admin' ? 'Remove admin' : 'Make admin',
+        (b) => {
+          if (
+            confirm(
+              `${player.role === 'admin' ? 'Remove' : 'Give'} administrator access ${player.role === 'admin' ? 'from' : 'to'} ${player.username}?`,
+            )
           )
-        )
-          write({action: 'set-admin', userId: player.id, admin: player.role !== 'admin'}, b);
-      },
-      'ghost',
-    ),
-  );
+            write({action: 'set-admin', userId: player.id, admin: player.role !== 'admin'}, b);
+        },
+        'ghost',
+      ),
+    );
   tools.append(
     btn(
       'Reset today’s daily',

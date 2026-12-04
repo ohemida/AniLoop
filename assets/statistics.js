@@ -230,26 +230,35 @@ export function createStatistics(ctx) {
       },
       {label: 'Best solo play streak', value: fmt(stats.bestStreak), note: 'Consecutive recorded play days'},
       {label: 'Best Infinity streak', value: fmt(ctx.infinityBest()), note: 'Correct Infinity answers in a row'},
-      ...(daily ? [
-        {
-          label: 'Current Daily streak',
-          value: fmt(daily.current),
-          note: daily.atRisk ? 'At risk · Finish today’s Daily' : daily.completedToday ? 'Today’s Daily is complete' : 'Consecutive completed Dailies',
-        },
-        {label: 'Best Daily streak', value: fmt(daily.best), note: 'Account record'},
-      ] : []),
+      ...(daily
+        ? [
+            {
+              label: 'Current Daily streak',
+              value: fmt(daily.current),
+              note: daily.atRisk
+                ? 'At risk · Finish today’s Daily'
+                : daily.completedToday
+                  ? 'Today’s Daily is complete'
+                  : 'Consecutive completed Dailies',
+            },
+            {label: 'Best Daily streak', value: fmt(daily.best), note: 'Account record'},
+          ]
+        : []),
       {
         label: 'Highest daily score',
         value: stats.highestDaily ? fmt(stats.highestDaily.score) : '—',
         note: stats.highestDaily ? pretty(stats.highestDaily.day) : 'Complete a daily to set your record',
       },
     ]
-      .map((m) => `<article><span>${esc(localize(m.label))}</span><strong>${m.value}</strong><small>${esc(localize(m.note))}</small></article>`)
+      .map(
+        (m) =>
+          `<article><span>${esc(localize(m.label))}</span><strong>${m.value}</strong><small>${esc(localize(m.note))}</small></article>`,
+      )
       .join(
         '',
       )}</div><section class="stats-chart-panel" aria-label="${t('stats.score')}"><div class="stats-chart-toolbar"><div><h2>${t('stats.score')}</h2><p>${mode === 'daily' ? 'Completed daily quizzes' : 'Best completed Infinity round per day'} · ${rows.length} ${rows.length === 1 ? 'recorded day' : 'recorded days'}</p></div><div class="stats-filters"><div class="segmented" role="group" aria-label="Statistics mode">${['daily', 'infinity'].map((m) => btn('stats-mode:' + m, m === 'daily' ? 'Daily' : 'Infinity', mode === m ? 'selected' : '', 'aria-pressed="' + (mode === m) + '"')).join('')}</div><label for="stats-range" class="sr-only">${t('stats.range')}</label><select id="stats-range"><option value="7" ${range === '7' ? 'selected' : ''}>${t('stats.range.week')}</option><option value="30" ${range === '30' ? 'selected' : ''}>${t('stats.range.month')}</option><option value="90" ${range === '90' ? 'selected' : ''}>${t('stats.range.quarter')}</option><option value="all" ${range === 'all' ? 'selected' : ''}>${t('stats.history.all')}</option></select></div></div>${
       rows.length
-        ? `<div id="stats-readout" class="stats-readout" aria-live="polite">${readout(selected)}</div>${chart()}<div class="stats-chart-key"><span><i class="solid"></i>${t('stats.consecutive')}</span><span><i class="gap"></i>${t('stats.gap')}</span><span><i class="average"></i>${t('stats.range.average')}</span></div><fieldset class="stats-series-controls"><legend class="sr-only">Chart categories and averages</legend>${STAT_SERIES.map((s) => `<div class="stats-series-option" style="--series-color:${s.color}"><label><input type="checkbox" data-stats-series="${s.id}" ${visible.has(s.id) ? 'checked' : ''}>${esc(localize(s.name))}</label><label class="stats-average-label"><input type="checkbox" data-stats-average="${s.id}" ${averages.has(s.id) ? 'checked' : ''}>${t("stats.average")} <span>${seriesAverage(rows, s.id) === null ? '—' : fmt(Math.round(seriesAverage(rows, s.id)))}</span></label></div>`).join('')}</fieldset><details class="stats-data-table"><summary>${t('stats.table')}</summary><div class="stats-table-scroll"><table><caption class="sr-only">${mode === 'daily' ? 'Daily' : 'Infinity'} results in the selected range</caption><thead><tr><th scope="col">${t('stats.date')}</th>${STAT_SERIES.map((s) => `<th scope="col">${esc(localize(s.name))}</th>`).join('')}</tr></thead><tbody>${[
+        ? `<div id="stats-readout" class="stats-readout" aria-live="polite">${readout(selected)}</div>${chart()}<div class="stats-chart-key"><span><i class="solid"></i>${t('stats.consecutive')}</span><span><i class="gap"></i>${t('stats.gap')}</span><span><i class="average"></i>${t('stats.range.average')}</span></div><fieldset class="stats-series-controls"><legend class="sr-only">Chart categories and averages</legend>${STAT_SERIES.map((s) => `<div class="stats-series-option" style="--series-color:${s.color}"><label><input type="checkbox" data-stats-series="${s.id}" ${visible.has(s.id) ? 'checked' : ''}>${esc(localize(s.name))}</label><label class="stats-average-label"><input type="checkbox" data-stats-average="${s.id}" ${averages.has(s.id) ? 'checked' : ''}>${t('stats.average')} <span>${seriesAverage(rows, s.id) === null ? '—' : fmt(Math.round(seriesAverage(rows, s.id)))}</span></label></div>`).join('')}</fieldset><details class="stats-data-table"><summary>${t('stats.table')}</summary><div class="stats-table-scroll"><table><caption class="sr-only">${mode === 'daily' ? 'Daily' : 'Infinity'} results in the selected range</caption><thead><tr><th scope="col">${t('stats.date')}</th>${STAT_SERIES.map((s) => `<th scope="col">${esc(localize(s.name))}</th>`).join('')}</tr></thead><tbody>${[
             ...rows,
           ]
             .reverse()

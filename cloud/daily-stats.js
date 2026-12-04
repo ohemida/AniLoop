@@ -3,7 +3,7 @@ import {CATEGORIES} from '../core.js';
 export const dailyResultPrefix = (day) => 'daily-result:' + day + ':';
 export const MIN_DAILY_PLAYERS = 5;
 const guessBuckets = [3, 8, 13, 18, 22];
-const percent = (count, total) => Math.round(100 * count / total);
+const percent = (count, total) => Math.round((100 * count) / total);
 
 export function dailyResult(session) {
   const scores = Object.fromEntries(CATEGORIES.map(({id}) => [id, [...session.games[id].scores]]));
@@ -26,8 +26,10 @@ export function summarizeDailyResults(results) {
       };
     });
   }
-  const scores = new Map(), distribution = [0, 0, 0, 0, 0, 0];
-  let solved = 0, guesses = 0;
+  const scores = new Map(),
+    distribution = [0, 0, 0, 0, 0, 0];
+  let solved = 0,
+    guesses = 0;
   for (const result of results) {
     const total = CATEGORIES.reduce((sum, {id}) => sum + result.scores[id].reduce((a, b) => a + b, 0), 0);
     scores.set(total, (scores.get(total) || 0) + 1);
@@ -40,7 +42,11 @@ export function summarizeDailyResults(results) {
   return {
     players,
     questions,
-    anidle: {solvePercent: percent(solved, players), averageGuesses: solved ? Math.round(10 * guesses / solved) / 10 : null, distribution},
+    anidle: {
+      solvePercent: percent(solved, players),
+      averageGuesses: solved ? Math.round((10 * guesses) / solved) / 10 : null,
+      distribution,
+    },
     scores: [...scores.entries()].sort(([a], [b]) => a - b),
   };
 }

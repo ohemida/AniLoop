@@ -7,23 +7,35 @@ const URL = 'https://ohemida.github.io/AniLoop/';
 const GLYPHS = {correct: '🟩', clue: '🟨', wrong: '⬛'};
 const BLOCKS = {correct: '#49ac77', clue: '#e8b74e', wrong: '#383541'};
 const FRAME_COLOURS = {
-  classic: ['#65516f'], silver: ['#c5c6d3', '#7d828d'], orbit: ['#a78bb5', '#705c7c'],
-  starlit: ['#b1a3c9'], fern: ['#7da58d'], ink: ['#e8ecf5'], lunar: ['#8e8aa5'],
-  sakura: ['#f0a6c4'], neon: ['#ff4fd8', '#4fe3ff'], ember: ['#ff7a2f', '#ffb347'],
-  aurora: ['#3ee6b0', '#6f8bff', '#c47bff'], holo: ['#9affe1', '#9af5c2', '#f4bbff'],
+  classic: ['#65516f'],
+  silver: ['#c5c6d3', '#7d828d'],
+  orbit: ['#a78bb5', '#705c7c'],
+  starlit: ['#b1a3c9'],
+  fern: ['#7da58d'],
+  ink: ['#e8ecf5'],
+  lunar: ['#8e8aa5'],
+  sakura: ['#f0a6c4'],
+  neon: ['#ff4fd8', '#4fe3ff'],
+  ember: ['#ff7a2f', '#ffb347'],
+  aurora: ['#3ee6b0', '#6f8bff', '#c47bff'],
+  holo: ['#9affe1', '#9af5c2', '#f4bbff'],
   galaxy: ['#5b4bd6', '#8e7cff'],
 };
 const FRAME_GLYPHS = {starlit: '✦', fern: '❧', lunar: '☾', sakura: '✿', ember: '♛', galaxy: '✦'};
 const NAME_COLOURS = {
-  'name-sakura': ['#ffb3d1'], 'name-ice': ['#9fe8ff'], 'name-gold': ['#ffe9a8', '#e0b04a'],
-  'name-sunset': ['#ffb06b', '#a77bff'], 'name-aurora': ['#3ee6b0', '#6f8bff', '#c47bff'],
+  'name-sakura': ['#ffb3d1'],
+  'name-ice': ['#9fe8ff'],
+  'name-gold': ['#ffe9a8', '#e0b04a'],
+  'name-sunset': ['#ffb06b', '#a77bff'],
+  'name-aurora': ['#3ee6b0', '#6f8bff', '#c47bff'],
 };
 
 function block(category, game, score, i) {
   const answer = game.answers?.[i];
-  const correct = category === 'character' && answer?.entries
-    ? answer.entries.length === 4 && answer.entries.every((entry) => entry.character)
-    : (answer?.correct ?? score > 0);
+  const correct =
+    category === 'character' && answer?.entries
+      ? answer.entries.length === 4 && answer.entries.every((entry) => entry.character)
+      : (answer?.correct ?? score > 0);
   if (!correct) return 'wrong';
   const clue = (answer?.hints?.length || 0) > 0 || (category === 'anidle' && answer?.attempt >= 13);
   return clue ? 'clue' : 'correct';
@@ -35,32 +47,59 @@ function numberOfDay(day) {
   return count >= 1 ? count : null;
 }
 
-export function shareResult(session, {day, streak, practice = false, number = (value) => String(value), averageAnidle = null} = {}) {
+export function shareResult(
+  session,
+  {day, streak, practice = false, number = (value) => String(value), averageAnidle = null} = {},
+) {
   const dailyNumber = numberOfDay(day);
-  const title = session.mode === 'daily'
-    ? (dailyNumber && !practice ? t('share.daily', {day: number(dailyNumber)}) : 'AniLoop · ' + t(practice ? 'daily.practice' : 'daily'))
-    : session.mode === 'archive' ? t('share.archive', {day: day || number(session.number)})
-      : session.mode === 'loop' ? 'AniLoop · ' + t('loop') + ' #' + number(session.number)
-        : t('share.infinity', {round: number(session.number)});
+  const title =
+    session.mode === 'daily'
+      ? dailyNumber && !practice
+        ? t('share.daily', {day: number(dailyNumber)})
+        : 'AniLoop · ' + t(practice ? 'daily.practice' : 'daily')
+      : session.mode === 'archive'
+        ? t('share.archive', {day: day || number(session.number)})
+        : session.mode === 'loop'
+          ? 'AniLoop · ' + t('loop') + ' #' + number(session.number)
+          : t('share.infinity', {round: number(session.number)});
   const categories = session.mode === 'loop' ? LOOP_CATEGORIES.filter(({id}) => id === session.category) : CATEGORIES;
   const rows = categories.flatMap(({id, name}) => {
     const game = session.games[id];
     if (!game?.scores.length) return [];
-    return [{name: localize(name), blocks: game.scores.map((value, i) => block(id, game, value, i)),
-      guesses: id === 'anidle' ? game.guesses?.length || 0 : null}];
+    return [
+      {
+        name: localize(name),
+        blocks: game.scores.map((value, i) => block(id, game, value, i)),
+        guesses: id === 'anidle' ? game.guesses?.length || 0 : null,
+      },
+    ];
   });
-  const points = number(session.mode === 'loop'
-    ? session.games[session.category].scores.reduce((sum, score) => sum + score, 0)
-    : totalScore(session));
+  const points = number(
+    session.mode === 'loop'
+      ? session.games[session.category].scores.reduce((sum, score) => sum + score, 0)
+      : totalScore(session),
+  );
   const maximum = number(categories.reduce((sum, {max}) => sum + max, 0));
   const notes = [t('share.points', {count: points + '/' + maximum})];
-  if (session.mode === 'daily' && !practice && Number.isSafeInteger(streak)) notes.push(t('share.streak', {count: number(streak)}));
+  if (session.mode === 'daily' && !practice && Number.isSafeInteger(streak))
+    notes.push(t('share.streak', {count: number(streak)}));
   const anidle = rows.find((row) => row.guesses !== null);
-  const comparison = anidle && Number.isFinite(averageAnidle)
-    ? [t('daily.stats.share', {guesses: number(anidle.guesses), average: number(averageAnidle)})] : [];
-  const text = [title, ...rows.map(({name, blocks, guesses}) =>
-    name + ' ' + blocks.map((value) => GLYPHS[value]).join('') + (guesses === null ? '' : ' ' + t('share.guesses', {count: number(guesses)}))),
-    ...comparison, notes.join(' · ')].join('\n');
+  const comparison =
+    anidle && Number.isFinite(averageAnidle)
+      ? [t('daily.stats.share', {guesses: number(anidle.guesses), average: number(averageAnidle)})]
+      : [];
+  const text = [
+    title,
+    ...rows.map(
+      ({name, blocks, guesses}) =>
+        name +
+        ' ' +
+        blocks.map((value) => GLYPHS[value]).join('') +
+        (guesses === null ? '' : ' ' + t('share.guesses', {count: number(guesses)})),
+    ),
+    ...comparison,
+    notes.join(' · '),
+  ].join('\n');
   return {title, rows, points: notes[0], streak: notes[1], text, url: URL, copy: text + '\n' + URL};
 }
 
@@ -73,7 +112,8 @@ function gradient(ctx, colors, x, end) {
 
 function drawAvatar(ctx, {username, frame}) {
   const colors = FRAME_COLOURS[frame] || FRAME_COLOURS.classic;
-  const x = 840, y = 116;
+  const x = 840,
+    y = 116;
   function ring(radius) {
     ctx.beginPath();
     if (frame === 'ink') ctx.roundRect(x - radius, y - radius, radius * 2, radius * 2, 14);
@@ -148,6 +188,7 @@ export async function renderShareImage(result, look = {}, username = 'AniLoop gu
   if (result.streak) ctx.fillText(result.streak, 600, 594, 265);
   ctx.fillStyle = '#c9bad2';
   ctx.fillText(result.url, 64, 644);
-  return new Promise((resolve, reject) => canvas.toBlob((blob) =>
-    blob ? resolve(blob) : reject(new Error('The image could not be saved.')), 'image/png'));
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The image could not be saved.'))), 'image/png'),
+  );
 }

@@ -1,3 +1,9 @@
 assets/runtime-config.js
 data/
 assets/fonts/
+# Emitted by the static build and asset stamping scripts.
+/index.html
+/admin.html
+/precache.js
+/BUILD_STATUS.json
+/pages-build/

@@ -7150,7 +7150,9 @@ body::before {
   text-shadow: 0 0 6px rgba(255, 170, 205, 0.7);
 }
 .frame-neon {
-  box-shadow: 0 0 0 calc(3 * var(--frame-unit)) #ff4fd8, 0 0 calc(10 * var(--frame-unit)) #ff4fd870;
+  box-shadow:
+    0 0 0 calc(3 * var(--frame-unit)) #ff4fd8,
+    0 0 calc(10 * var(--frame-unit)) #ff4fd870;
   animation: frame-neon 3.2s ease-in-out infinite;
 }
 .frame-ember {
@@ -7172,11 +7174,15 @@ body::before {
   text-shadow: 0 0 6px rgba(255, 150, 40, 0.8);
 }
 .frame-aurora {
-  box-shadow: 0 0 0 calc(3 * var(--frame-unit)) #3ee6b0, 0 0 calc(10 * var(--frame-unit)) #3ee6b070;
+  box-shadow:
+    0 0 0 calc(3 * var(--frame-unit)) #3ee6b0,
+    0 0 calc(10 * var(--frame-unit)) #3ee6b070;
   animation: frame-aurora 7s linear infinite;
 }
 .frame-holo {
-  box-shadow: 0 0 0 calc(3 * var(--frame-unit)) #9affe1, 0 0 calc(10 * var(--frame-unit)) #9affe170;
+  box-shadow:
+    0 0 0 calc(3 * var(--frame-unit)) #9affe1,
+    0 0 calc(10 * var(--frame-unit)) #9affe170;
   animation: frame-holo 4s linear infinite;
 }
 .frame-holo::after {
@@ -10740,7 +10746,9 @@ main h1[tabindex='-1']:focus-visible {
   border-radius: 6px;
   cursor: zoom-in;
   line-height: 0;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .scene-zoom:hover,
 .scene-zoom:focus-visible {
@@ -11000,7 +11008,11 @@ dialog.scene-dialog .dialog-head {
   flex-direction: row;
   align-items: center;
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 14%, var(--tile, #151215)), var(--tile, #151215) 60%);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--accent) 14%, var(--tile, #151215)),
+    var(--tile, #151215) 60%
+  );
 }
 .challenge-card .challenge-meta {
   margin-block-start: 4px;
@@ -11128,7 +11140,11 @@ dialog.scene-dialog .dialog-head {
   margin: 22px 0;
   padding: 20px 24px;
   border-radius: var(--radius, 16px);
-  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 30%, var(--tile, #151215)), var(--tile, #151215) 70%);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--accent) 30%, var(--tile, #151215)),
+    var(--tile, #151215) 70%
+  );
   box-shadow: 0 5px 0 rgb(0 0 0 / 0.4);
 }
 .wrapped-banner h2 {
@@ -11185,7 +11201,11 @@ dialog.scene-dialog .dialog-head {
   font-size: 2.3rem;
 }
 .wrapped-accent {
-  background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 22%, var(--tile, #151215)), var(--tile, #151215));
+  background: linear-gradient(
+    140deg,
+    color-mix(in srgb, var(--accent) 22%, var(--tile, #151215)),
+    var(--tile, #151215)
+  );
 }
 .wrapped-categories {
   margin: 26px 0 8px;
@@ -11208,7 +11228,11 @@ dialog.scene-dialog .dialog-head {
 .wrapped-bar i {
   height: 10px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent) var(--rate), color-mix(in srgb, var(--ink, #fff) 10%, transparent) var(--rate));
+  background: linear-gradient(
+    90deg,
+    var(--accent) var(--rate),
+    color-mix(in srgb, var(--ink, #fff) 10%, transparent) var(--rate)
+  );
 }
 .wrapped-bar strong {
   text-align: end;
@@ -11354,6 +11378,50 @@ dialog.scene-dialog .dialog-head {
 .anidle-table .anidle-pill {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.anidle-symbols .anidle-pill.is-hit::before {
+  content: '✓' / '';
+}
+.anidle-symbols .anidle-pill.is-near::before {
+  content: '≈' / '';
+}
+.anidle-symbols .anidle-pill.is-miss::before {
+  content: '✗' / '';
+}
+.anidle-symbols .anidle-pill.is-near {
+  outline: 1px dashed currentColor;
+  outline-offset: -2px;
+}
+.summary-toggle [aria-pressed='true'] {
+  color: var(--accent-soft);
+}
+.suggestions [role='option']:has(img) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.suggestions [role='option'] img {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.review-panel {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.review-panel .answer-form,
+.review-panel audio {
+  width: 100%;
+}
+.review-image {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: var(--radius, 16px);
 }
 
 @media (max-width: 950px) {

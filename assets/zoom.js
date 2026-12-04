@@ -2,7 +2,7 @@ import {eligible, rng, shuffled, ZOOM} from '../core.js';
 
 const LEVELS = ['Easy', 'Medium', 'Hard'];
 const SCALES = [4, 2.5, 1.5, 1];
-export const zoomScale = (clues, finished = false) => finished ? 1 : SCALES[clues];
+export const zoomScale = (clues, finished = false) => (finished ? 1 : SCALES[clues]);
 export const canPlayZoom = (entries) => entries.filter((entry) => eligible(entry, ZOOM.id)).length >= ZOOM.rounds;
 
 export function zoomPoint(seed, index) {
@@ -16,7 +16,10 @@ export function createZoomSession(number, seed, entries, packKey, {previous = nu
   const old = new Set(previous?.games?.zoom?.questions || []);
   const shown = new Set(recent);
   const used = new Set();
-  const candidates = shuffled(entries.filter((entry) => eligible(entry, ZOOM.id)), random);
+  const candidates = shuffled(
+    entries.filter((entry) => eligible(entry, ZOOM.id)),
+    random,
+  );
   const rounds = LEVELS.map((level) => {
     const remaining = candidates.filter((entry) => !used.has(entry.id));
     const unseen = (entry) => entry.screenshots.some((still) => !shown.has(still));
@@ -35,19 +38,34 @@ export function createZoomSession(number, seed, entries, packKey, {previous = nu
       }
     }
     used.add(entry.id);
-    const stills = shuffled(entry.screenshots.map((_, index) => index), random);
+    const stills = shuffled(
+      entry.screenshots.map((_, index) => index),
+      random,
+    );
     const frame = stills.find((index) => !shown.has(entry.screenshots[index])) ?? stills[0];
     shown.add(entry.screenshots[frame]);
     return {entry, frame, level};
   });
   return {
-    version: 2, mode: 'loop', number, seed, packKey, category: ZOOM.id, createdAt: new Date().toISOString(),
+    version: 2,
+    mode: 'loop',
+    number,
+    seed,
+    packKey,
+    category: ZOOM.id,
+    createdAt: new Date().toISOString(),
     games: {
       zoom: {
         questions: rounds.map(({entry}) => entry.id),
         frames: rounds.map(({frame}) => [frame]),
         levels: rounds.map(({entry, level}) => entry.difficulty?.screenshot || level),
-        index: 0, scores: [], answers: [], hints: [], guesses: [], attempt: 1, done: false,
+        index: 0,
+        scores: [],
+        answers: [],
+        hints: [],
+        guesses: [],
+        attempt: 1,
+        done: false,
       },
     },
   };

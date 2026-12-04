@@ -16,6 +16,19 @@ export function readState() {
 export function writeState(state) {
   localStorage.setItem(stateKey(), JSON.stringify(state));
 }
+export function readReviews() {
+  try {
+    const items = JSON.parse(localStorage.getItem(stateKey() + ':review'));
+    return Array.isArray(items) ? items.filter((item) => item?.id && item.category && Number.isFinite(item.due)) : [];
+  } catch {
+    return [];
+  }
+}
+export function writeReviews(items) {
+  try {
+    localStorage.setItem(stateKey() + ':review', JSON.stringify(items));
+  } catch {}
+}
 let dbPromise;
 function db() {
   return (dbPromise ??= new Promise((resolve, reject) => {
@@ -62,8 +75,12 @@ export function validatePack(pack) {
   const legacy = pack.legacy || {};
   const redirects = pack.redirects || {};
   const canonical = new Set(pack.anime.map((a) => a.id));
-  if (Object.entries(redirects).some(([id, target]) => !/^[a-z0-9_-]+$/i.test(id) || canonical.has(id) || !canonical.has(target)) ||
-      Object.entries(legacy).some(([id, entry]) => entry?.id !== id || !Object.hasOwn(redirects, id))) {
+  if (
+    Object.entries(redirects).some(
+      ([id, target]) => !/^[a-z0-9_-]+$/i.test(id) || canonical.has(id) || !canonical.has(target),
+    ) ||
+    Object.entries(legacy).some(([id, entry]) => entry?.id !== id || !Object.hasOwn(redirects, id))
+  ) {
     throw new Error('Invalid anime redirects.');
   }
   for (const a of [...pack.anime, ...Object.values(legacy)]) {

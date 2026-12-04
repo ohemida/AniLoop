@@ -2,14 +2,22 @@ import {check, today} from './engine.js';
 import {adjustedDailyStreak} from './streaks.js';
 import {transaction} from './store.js';
 
-const hosts = /^(?:fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)+push\.apple\.com|(?:[a-z0-9-]+\.)+(?:notify|wns)\.windows\.com)$/i;
+const hosts =
+  /^(?:fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)+push\.apple\.com|(?:[a-z0-9-]+\.)+(?:notify|wns)\.windows\.com)$/i;
 
 export function pushEndpoint(value) {
   if (typeof value !== 'string' || value.length > 2048) return null;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password && !url.port && !url.hash &&
-      url.pathname !== '/' && hosts.test(url.hostname) ? url.href : null;
+    return url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      !url.hash &&
+      url.pathname !== '/' &&
+      hosts.test(url.hostname)
+      ? url.href
+      : null;
   } catch {
     return null;
   }
@@ -34,16 +42,28 @@ export class Reminders {
     check(endpoint, 'This browser’s notification provider is unavailable.');
     const id = await endpointId(endpoint);
     if (data.action === 'remove') {
-      await this.repo.mutate('DELETE', '/rest/v1/aniloop_reminders?' + new URLSearchParams({
-        id: 'eq.' + id, user_id: 'eq.' + actor,
-      }));
+      await this.repo.mutate(
+        'DELETE',
+        '/rest/v1/aniloop_reminders?' +
+          new URLSearchParams({
+            id: 'eq.' + id,
+            user_id: 'eq.' + actor,
+          }),
+      );
     } else {
       check(data.action === 'subscribe' && this.publicKey, 'Daily reminders are unavailable.');
       const {p256dh, auth} = data.subscription?.keys || {};
-      check(typeof p256dh === 'string' && /^[A-Za-z0-9_-]{87}=?$/.test(p256dh) &&
-        typeof auth === 'string' && /^[A-Za-z0-9_-]{22}={0,2}$/.test(auth), 'The browser subscription is invalid.');
+      check(
+        typeof p256dh === 'string' &&
+          /^[A-Za-z0-9_-]{87}=?$/.test(p256dh) &&
+          typeof auth === 'string' &&
+          /^[A-Za-z0-9_-]{22}={0,2}$/.test(auth),
+        'The browser subscription is invalid.',
+      );
       await this.repo.request('/rest/v1/rpc/aniloop_set_reminder', {
-        p_user: actor, p_id: id, p_subscription: {endpoint, keys: {p256dh, auth}},
+        p_user: actor,
+        p_id: id,
+        p_subscription: {endpoint, keys: {p256dh, auth}},
       });
     }
     return {ok: true};
@@ -55,11 +75,17 @@ export class Reminders {
     let sent = 0;
     let failed = 0;
     const settle = async (row) => {
-      const rowPath = '/rest/v1/aniloop_reminders?' + new URLSearchParams({
-        id: 'eq.' + row.id, user_id: 'eq.' + row.user_id, lease_until: 'eq.' + row.lease_until,
-      });
+      const rowPath =
+        '/rest/v1/aniloop_reminders?' +
+        new URLSearchParams({
+          id: 'eq.' + row.id,
+          user_id: 'eq.' + row.user_id,
+          lease_until: 'eq.' + row.lease_until,
+        });
       try {
-        const daily = await transaction(this.repo, row.user_id, (tx) => adjustedDailyStreak(this.repo, tx, row.user_id, day));
+        const daily = await transaction(this.repo, row.user_id, (tx) =>
+          adjustedDailyStreak(this.repo, tx, row.user_id, day),
+        );
         const body = pushBody(daily);
         const status = body ? await this.sender(row.subscription, body) : 204;
         if ([404, 410].includes(status)) await this.repo.mutate('DELETE', rowPath);

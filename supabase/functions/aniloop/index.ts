@@ -28,12 +28,16 @@ let webpushModule: Promise<any> | null = null;
 async function sendReminder(subscription: Record<string, unknown>, body: string) {
   webpushModule ||= import('npm:web-push@3.6.7').then((m) => m.default || m);
   const webpush = await webpushModule;
-  const request = webpush.generateRequestDetails(subscription, JSON.stringify({body}), {vapidDetails: vapid, TTL: 3600});
+  const request = webpush.generateRequestDetails(subscription, JSON.stringify({body}), {
+    vapidDetails: vapid,
+    TTL: 3600,
+  });
   const response = await fetch(request.endpoint, {
     method: request.method,
     headers: Object.fromEntries(Object.entries(request.headers).map(([name, value]) => [name, String(value)])),
     body: request.body ? new Uint8Array(request.body) : undefined,
-    redirect: 'error', signal: AbortSignal.timeout(8000),
+    redirect: 'error',
+    signal: AbortSignal.timeout(8000),
   });
   return response.status;
 }
@@ -70,7 +74,10 @@ const service = new CloudService(repository, pool, {
   moderateImage,
   reminders: {publicKey: vapid.publicKey, sender: vapid.privateKey && reminderKey ? sendReminder : null},
   moderationConfigured: !!openaiKey,
-  owners: (Deno.env.get('ANILOOP_OWNER_ID') || '').split(',').map((id) => id.trim()).filter(Boolean),
+  owners: (Deno.env.get('ANILOOP_OWNER_ID') || '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean),
 });
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), {
@@ -206,8 +213,11 @@ Deno.serve(async (request) => {
       '/api/achievements',
     ]);
     if (
-      route === '/api/account/save' || route === '/api/account/picture' || route === '/api/appearance/background' ||
-      route === '/api/my-list' || route === '/api/reminders'
+      route === '/api/account/save' ||
+      route === '/api/account/picture' ||
+      route === '/api/appearance/background' ||
+      route === '/api/my-list' ||
+      route === '/api/reminders'
         ? !['GET', 'POST'].includes(method)
         : reads.has(route)
           ? method !== 'GET'

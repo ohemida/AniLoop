@@ -24,13 +24,13 @@ and find the target in **Anidle** by comparing year, studio, source, rating, gen
 
 A round is worth up to 100,000 points.
 
-| Category | Questions | Scoring |
-|---|---|---|
-| Screenshots | Easy, Medium, Hard | 10,000 each; each of three clues costs 2,500 |
-| Characters | Three sets of four characters | 2,000 per name plus 500 per anime |
-| Openings | Easy, Medium, Hard | 5,000 each; the video clue costs 2,500 |
-| Endings | Easy, Medium, Hard | 5,000 each; the video and cover clue cost 2,500 |
-| Anidle | Up to 22 guesses | 10,000 on guesses 1–3, then minus 500 per guess |
+| Category    | Questions                     | Scoring                                         |
+| ----------- | ----------------------------- | ----------------------------------------------- |
+| Screenshots | Easy, Medium, Hard            | 10,000 each; each of three clues costs 2,500    |
+| Characters  | Three sets of four characters | 2,000 per name plus 500 per anime               |
+| Openings    | Easy, Medium, Hard            | 5,000 each; the video clue costs 2,500          |
+| Endings     | Easy, Medium, Hard            | 5,000 each; the video and cover clue cost 2,500 |
+| Anidle      | Up to 22 guesses              | 10,000 on guesses 1–3, then minus 500 per guess |
 
 Seasons, sequels, films and recaps of a show count as one anime: any of their titles is accepted.
 

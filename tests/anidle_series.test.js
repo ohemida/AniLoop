@@ -13,7 +13,8 @@ const byTitle = (t) => pack.anime.find((a) => a.title === t);
 
 test('series groups span an unavailable season, ignore character links and respect explicit splits', () => {
   const entry = (id, relationType, to) => ({
-    id, relations: {edges: [{relationType, node: {type: 'ANIME', id: to}}]},
+    id,
+    relations: {edges: [{relationType, node: {type: 'ANIME', id: to}}]},
   });
   const media = [entry(1, 'SEQUEL', 3), entry(2, 'PREQUEL', 3), entry(4, 'CHARACTER', 3)];
   const keys = seriesKeys(media);
@@ -25,8 +26,12 @@ test('series groups span an unavailable season, ignore character links and respe
 });
 
 test('Quintuplets and KonoSuba retire duplicates while keeping their old clues and answer aliases', () => {
-  const index = animeIndex(pack), browser = catalogIndex(lite);
-  for (const [retired, canonical] of [['al-131520', 'al-103572'], ['al-150075', 'al-21202']]) {
+  const index = animeIndex(pack),
+    browser = catalogIndex(lite);
+  for (const [retired, canonical] of [
+    ['al-131520', 'al-103572'],
+    ['al-150075', 'al-21202'],
+  ]) {
     assert.equal(canonicalAnimeId(pack, retired), canonical);
     assert.equal(lite.redirects[retired], canonical);
     assert.ok(!pack.anime.some(({id}) => id === retired));
@@ -47,7 +52,7 @@ test('a stored Daily still uses its retired title and keeps the original questio
   const day = '2026-12-01';
   const session = createSession('daily', day, 'saved', pack.anime, pack.key);
   session.games.anidle.questions[0] = 'al-131520';
-  const repo = {getRuntime: async (key) => key === 'daily-set:' + day ? {value: {session}} : null};
+  const repo = {getRuntime: async (key) => (key === 'daily-set:' + day ? {value: {session}} : null)};
   const service = new CloudService(repo, pack);
   const result = await service.dailySet(day);
   assert.equal(result.original, true);

@@ -12,6 +12,7 @@ const VIEWS = new Set([
   'rewards',
   'appearance',
   'archive',
+  'review',
   'account',
   'bug-report',
   'privacy',

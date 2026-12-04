@@ -20,7 +20,12 @@ const privatePicture = /^\/api\/account\/picture\?v=\d+$/;
 
 export function avatarMarkup(name, url, esc, frame, {variant = 'player-avatar', initials, alt} = {}) {
   const ring = frames.has(frame) ? frame : 'classic';
-  const fallback = initials ?? Array.from(name || '?').slice(0, variant === 'player-avatar' ? 1 : 2).join('').toUpperCase();
+  const fallback =
+    initials ??
+    Array.from(name || '?')
+      .slice(0, variant === 'player-avatar' ? 1 : 2)
+      .join('')
+      .toUpperCase();
   const owned = variant.includes('appearance-avatar') || variant === 'avatar';
   const picture = profilePicture.test(url) || (owned && privatePicture.test(url));
   const content = picture

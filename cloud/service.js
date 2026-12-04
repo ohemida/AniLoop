@@ -20,7 +20,16 @@ import {releasedWrappedYear, runningWrappedYear, wrappedPeriod} from '../assets/
 import {Reminders} from './reminders.js';
 import {Challenges} from './challenges.js';
 import {challengeMode} from '../assets/themed-packs.js';
-import {adjustedDailyStreak, dailyAdjustmentKey, dailyFreezeKey, emptyFreeze, infinityStreak, MAX_STREAK, previousDay, recordInfinityAnswer} from './streaks.js';
+import {
+  adjustedDailyStreak,
+  dailyAdjustmentKey,
+  dailyFreezeKey,
+  emptyFreeze,
+  infinityStreak,
+  MAX_STREAK,
+  previousDay,
+  recordInfinityAnswer,
+} from './streaks.js';
 import freezeItem from '../assets/streak-freeze.json' with {type: 'json'};
 import {fetchAniList, matchAniListIds} from './my-list.js';
 import {dailyResult, dailyResultPrefix, summarizeDailyResults} from './daily-stats.js';
@@ -213,8 +222,11 @@ export class CloudService {
         const key = 'daily:' + actor,
           record = await tx.get(key);
         check(
-          record && record.day === day && (!payload?.day || payload.day === day) &&
-            record.packKey === this.pack.key && this.playableSession(record.session),
+          record &&
+            record.day === day &&
+            (!payload?.day || payload.day === day) &&
+            record.packKey === this.pack.key &&
+            this.playableSession(record.session),
           'A new daily quiz has started. Reload to play it.',
           409,
         );
@@ -287,15 +299,16 @@ export class CloudService {
           if (['answer', 'skip', 'giveup'].includes(action)) {
             const game = record.session.games[category];
             const answer = game.answers[game.index];
-            const correct = action === 'answer' && (category === 'character'
-              ? answer?.entries.every((entry) => entry.character)
-              : answer?.correct);
+            const correct =
+              action === 'answer' &&
+              (category === 'character' ? answer?.entries.every((entry) => entry.character) : answer?.correct);
             recordInfinityAnswer(record, correct);
           }
           const add = answerAchievement(record.session, data);
           if (isPerfect(record.session)) add.perfect = 1;
           unlocked = await grantAchievements(tx, actor, {
-            add, max: record.current >= 10 ? {infinity: record.best} : {},
+            add,
+            max: record.current >= 10 ? {infinity: record.best} : {},
           });
         }
         record.revision++;
@@ -416,16 +429,28 @@ export class CloudService {
     const existing = (await this.repo.getRuntime(key))?.value?.myList || [];
     if (method === 'GET') {
       this.byId ??= animeIndex(this.pack);
-      return {ids: [...new Set(existing.map((id) => canonicalAnimeId(this.pack, id)).filter((id) => this.byId.has(id)))]};
+      return {
+        ids: [...new Set(existing.map((id) => canonicalAnimeId(this.pack, id)).filter((id) => this.byId.has(id)))],
+      };
     }
     check(['import', 'clear'].includes(data.action), 'Choose an AniList import action.');
-    const ids = data.action === 'clear' ? [] : matchAniListIds(this.pack.anime, await fetchAniList(
-      typeof data.username === 'string' ? data.username.trim() : data.username,
-      this.aniListFetch,
-    ));
+    const ids =
+      data.action === 'clear'
+        ? []
+        : matchAniListIds(
+            this.pack.anime,
+            await fetchAniList(
+              typeof data.username === 'string' ? data.username.trim() : data.username,
+              this.aniListFetch,
+            ),
+          );
     return transaction(this.repo, actor, async (tx) => {
       const account = (await tx.get(key)) || newAccount();
-      check(JSON.stringify(account.myList || []) === JSON.stringify(existing), 'The saved list changed in another tab. Try again.', 409);
+      check(
+        JSON.stringify(account.myList || []) === JSON.stringify(existing),
+        'The saved list changed in another tab. Try again.',
+        409,
+      );
       if (ids.length) account.myList = ids;
       else delete account.myList;
       await tx.put(key, account, actor);
@@ -515,8 +540,11 @@ export class CloudService {
     const now = new Date();
     const year = Number(requested) || releasedWrappedYear(now);
     const preview = year === runningWrappedYear(now);
-    check(Number.isInteger(year) && (year === releasedWrappedYear(now) || (preview && await this.repo.isAdmin(actor))),
-      'This Wrapped is not available yet.', 404);
+    check(
+      Number.isInteger(year) && (year === releasedWrappedYear(now) || (preview && (await this.repo.isAdmin(actor)))),
+      'This Wrapped is not available yet.',
+      404,
+    );
     const {from, to} = wrappedPeriod(year);
     const next = new Date(Date.parse(to + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
     const [rows, ...ratings] = await Promise.all([
@@ -524,8 +552,14 @@ export class CloudService {
       ...['quick', 'bullet', 'long'].map((time) => this.repo.getRuntime(ratingPrefix(time) + actor)),
     ]);
     return {
-      year, preview,
-      rows: rows.map((r) => ({mode: r.mode, score: r.score, breakdown: r.breakdown, day: r.quiz_day || String(r.created_at).slice(0, 10)})),
+      year,
+      preview,
+      rows: rows.map((r) => ({
+        mode: r.mode,
+        score: r.score,
+        breakdown: r.breakdown,
+        day: r.quiz_day || String(r.created_at).slice(0, 10),
+      })),
       duel: Object.fromEntries(['quick', 'bullet', 'long'].map((time, i) => [time, ratings[i]?.value || null])),
     };
   }
@@ -537,14 +571,27 @@ export class CloudService {
         .sort((a, b) => b.value.rating - a.value.rating || (b.value.wins || 0) - (a.value.wins || 0))
         .slice(0, 100);
       const names = await this.repo.usernames(stored.map((row) => row.owner_id));
-      rows = stored.filter((row) => names.has(row.owner_id)).map((row) => ({
-        userId: row.owner_id, username: names.get(row.owner_id), score: row.value.rating, rounds: row.value.played, wins: row.value.wins,
-      }));
+      rows = stored
+        .filter((row) => names.has(row.owner_id))
+        .map((row) => ({
+          userId: row.owner_id,
+          username: names.get(row.owner_id),
+          score: row.value.rating,
+          rounds: row.value.played,
+          wins: row.value.wins,
+        }));
     } else rows = await this.repo.request('/rest/v1/rpc/aniloop_duel_leaderboard', {});
     const looks = await this.looksFor(rows.map(({userId}) => userId));
-    return {scope: 'global', entries: rows.map((row, i) => ({
-      ...row, rank: i + 1, isSelf: row.userId === actor, ...DEFAULT_LOOK, ...looks.get(row.userId),
-    }))};
+    return {
+      scope: 'global',
+      entries: rows.map((row, i) => ({
+        ...row,
+        rank: i + 1,
+        isSelf: row.userId === actor,
+        ...DEFAULT_LOOK,
+        ...looks.get(row.userId),
+      })),
+    };
   }
   async duel(actor, data = {}) {
     let opponent = null;
@@ -552,7 +599,11 @@ export class CloudService {
       check(typeof data.username === 'string' && data.username.trim().length <= 24, 'Enter a friend’s username.');
       opponent = await this.repo.findProfile(data.username.trim());
       const accepted = await this.acceptedFriends(actor);
-      check(opponent && opponent.id !== actor && accepted.includes(opponent.id), 'You can invite your accepted friends.', 404);
+      check(
+        opponent && opponent.id !== actor && accepted.includes(opponent.id),
+        'You can invite your accepted friends.',
+        404,
+      );
     }
     const result = await this.duels.play(actor, data, opponent);
     if (!result.match) return result;
@@ -566,9 +617,16 @@ export class CloudService {
     if (challenge?.ranked) {
       const rows = await this.repo.request('/rest/v1/rpc/aniloop_challenge_leaderboard', {p_mode: challenge.id});
       const looks = await this.looksFor(rows.map(({userId}) => userId));
-      return {scope: 'global', entries: rows.map((row, i) => ({
-        ...row, rank: i + 1, isSelf: row.userId === actor, ...DEFAULT_LOOK, ...looks.get(row.userId),
-      }))};
+      return {
+        scope: 'global',
+        entries: rows.map((row, i) => ({
+          ...row,
+          rank: i + 1,
+          isSelf: row.userId === actor,
+          ...DEFAULT_LOOK,
+          ...looks.get(row.userId),
+        })),
+      };
     }
     const mode = q.get('mode') || 'infinity',
       period = q.get('period') || 'all',
@@ -1062,7 +1120,8 @@ export class CloudService {
     }
     if (route === '/api/streaks') return this.accountStreaks(actor);
     if (route === '/api/wrapped') return this.wrapped(actor, query.get('year'));
-    if (route === '/api/reminders') return method === 'GET' ? {publicKey: this.reminders.publicKey} : this.reminders.change(actor, payload);
+    if (route === '/api/reminders')
+      return method === 'GET' ? {publicKey: this.reminders.publicKey} : this.reminders.change(actor, payload);
     if (route === '/api/duel') return this.duel(actor);
     if (route === '/api/challenge') return this.challenges.play(actor);
     if (route === '/api/challenge/action') return this.challenges.play(actor, payload);
@@ -1214,7 +1273,8 @@ export class CloudService {
       typeof this.repo.list === 'function' ? this.repo.list('picture-review:', 50).catch(() => []) : [],
     ]);
     const ids = [...new Set([...rows, ...reviews].map((r) => r.owner_id))];
-    const briefs = typeof this.repo.accountBriefs === 'function' ? await this.repo.accountBriefs(ids).catch(() => []) : [];
+    const briefs =
+      typeof this.repo.accountBriefs === 'function' ? await this.repo.accountBriefs(ids).catch(() => []) : [];
     const looks = new Map(briefs.map((b) => [b.owner_id, lookOf(b)]));
     return [
       ...rows.map((r) => ({
@@ -1240,9 +1300,14 @@ export class CloudService {
       check(await this.repo.profile(userId), 'Player not found.', 404);
       if (payload.action === 'read-streaks') return this.accountStreaks(userId);
       check(['daily', 'infinity'].includes(mode), 'Choose a streak.');
-      check(Number.isSafeInteger(current) && Number.isSafeInteger(best) &&
-        0 <= current && current <= best && best <= MAX_STREAK,
-      'Enter whole numbers with the best streak at least as high as the current streak.');
+      check(
+        Number.isSafeInteger(current) &&
+          Number.isSafeInteger(best) &&
+          0 <= current &&
+          current <= best &&
+          best <= MAX_STREAK,
+        'Enter whole numbers with the best streak at least as high as the current streak.',
+      );
       return transaction(this.repo, actor, async (tx) => {
         tx.admin = true;
         const adjustment = {current, best, updatedBy: actor, updatedAt: timestamp()};
@@ -1438,8 +1503,11 @@ export class CloudService {
       const params = new URLSearchParams({user_id: 'eq.' + target});
       if (payload.mode !== 'all') params.set('mode', 'eq.' + payload.mode);
       await this.repo.mutate('DELETE', '/rest/v1/aniloop_scores?' + params);
-      if (payload.mode !== 'infinity') await this.repo.mutate('DELETE', '/rest/v1/aniloop_runtime?' +
-        new URLSearchParams({owner_id: 'eq.' + target, key: 'like.daily-result:*'}));
+      if (payload.mode !== 'infinity')
+        await this.repo.mutate(
+          'DELETE',
+          '/rest/v1/aniloop_runtime?' + new URLSearchParams({owner_id: 'eq.' + target, key: 'like.daily-result:*'}),
+        );
       return {ok: true};
     }
     if (payload.action === 'set-admin') {

@@ -11,7 +11,9 @@ export function shortcutAction(event, {editing = false, answer = false, dialog =
 export function attachShortcuts({app, dialog, handle}) {
   document.addEventListener('keydown', (event) => {
     const target = event.target;
-    const editing = Boolean(target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'));
+    const editing = Boolean(
+      target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'),
+    );
     const action = shortcutAction(event, {editing, answer: target?.id === 'answer', dialog: dialog.open});
     if (!action) return;
     if (action === 'submit') {
@@ -25,9 +27,10 @@ export function attachShortcuts({app, dialog, handle}) {
       handle(action);
       return;
     }
-    const selector = action === 'next-question'
-      ? '[data-action="continue"], [data-action="social:next"], .result-actions [data-action^="play:"]'
-      : '[data-action="' + action + '"]';
+    const selector =
+      action === 'next-question'
+        ? '[data-action="continue"], [data-action="social:next"], .result-actions [data-action^="play:"]'
+        : '[data-action="' + action + '"]';
     const button = [...app.querySelectorAll(selector)].find((item) => !item.disabled && item.getClientRects().length);
     if (!button) return;
     event.preventDefault();

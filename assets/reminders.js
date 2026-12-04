@@ -18,7 +18,11 @@ export function createReminderSettings(ctx) {
   let busy = false;
   let message = '';
   const ownership = () => {
-    try { return localStorage.getItem(marker); } catch { return null; }
+    try {
+      return localStorage.getItem(marker);
+    } catch {
+      return null;
+    }
   };
   const remember = (id) => {
     try {
@@ -64,12 +68,16 @@ export function createReminderSettings(ctx) {
         message = 'Daily reminder turned off on this device.';
       } else {
         const owner = String(ctx.user().id);
-        const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+        const permission =
+          Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
         if (permission !== 'granted') throw new Error('Notifications are blocked on this device.');
         const registration = await installServiceWorker();
         if (!registration?.active) throw new Error('Reload AniLoop to finish installing notifications.');
         let subscription = await registration.pushManager.getSubscription();
-        subscription ??= await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: decodeKey(publicKey)});
+        subscription ??= await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: decodeKey(publicKey),
+        });
         if (String(ctx.user()?.id) !== owner) {
           await subscription.unsubscribe();
           return;
@@ -100,11 +108,21 @@ export function createReminderSettings(ctx) {
     const supported = browserSupported();
     // Hide the whole setting until the server has push keys and the browser can use them.
     if (!enabled && (!supported || !publicKey)) return '';
-    const status = message || (!supported ? 'This browser does not support background reminders.' :
-      !publicKey ? 'Reminders are unavailable on this server.' : '');
+    const status =
+      message ||
+      (!supported
+        ? 'This browser does not support background reminders.'
+        : !publicKey
+          ? 'Reminders are unavailable on this server.'
+          : '');
     return `<section class="panel account-settings"><h2>${t('reminder')}</h2><p class="subtle">${t('reminder.description')}</p>${ctx.button(
-      'daily-reminder', enabled ? 'Daily reminder on' : 'Daily reminder off', 'btn secondary small',
-      'role="switch" aria-label="Daily reminder" aria-checked="' + enabled + '"' + (!supported || !publicKey || busy ? ' disabled' : ''),
+      'daily-reminder',
+      enabled ? 'Daily reminder on' : 'Daily reminder off',
+      'btn secondary small',
+      'role="switch" aria-label="Daily reminder" aria-checked="' +
+        enabled +
+        '"' +
+        (!supported || !publicKey || busy ? ' disabled' : ''),
     )}<p class="subtle" role="status">${ctx.esc(localize(status))}</p></section>`;
   }
   return {refresh, clear, toggle, view};

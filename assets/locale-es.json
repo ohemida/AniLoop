@@ -387,5 +387,16 @@
   "zoom.quality": "Pista de zoom {count}",
   "zoom.cost": "Cuesta {count} puntos",
   "zoom.used": "Usada",
-  "zoom.help": "En el bucle Zoom, cada pista aleja la imagen y cuesta 2500 puntos. La escena completa aparece después de responder."
+  "zoom.help": "En el bucle Zoom, cada pista aleja la imagen y cuesta 2500 puntos. La escena completa aparece después de responder.",
+  "anidle.symbols": "Mostrar símbolos de coincidencia",
+  "review.title": "Repasar animes fallados",
+  "review.card": "Repasar ({count} pendientes)",
+  "review.note": "Practica los animes que fallaste con repasos espaciados.",
+  "review.correct": "¡Correcto!",
+  "review.answer": "La respuesta era",
+  "review.next": "Siguiente repaso",
+  "review.empty": "Todavía no tienes repasos pendientes.",
+  "review.image": "Pista visual de repaso",
+  "review.audio": "Pista de audio de repaso",
+  "review.skip": "Saltar este repaso"
 }

@@ -60,7 +60,12 @@ export function createSocial(ctx) {
       .join('')}</div></section>${ctx.appearanceTeaser()}`;
   }
   const playerAvatar = (player) =>
-    avatarMarkup(player.username, player.id === ctx.user()?.id ? ctx.avatarUrl() || player.pictureUrl : player.pictureUrl, esc, player.frame);
+    avatarMarkup(
+      player.username,
+      player.id === ctx.user()?.id ? ctx.avatarUrl() || player.pictureUrl : player.pictureUrl,
+      esc,
+      player.frame,
+    );
   const playerClass = (player) => 'room-player' + (player.id === ctx.user()?.id ? ' self' : '') + bannerClass(player);
   const playerInfo = (player) =>
     `<span><strong>${nameMarkup(player.username, player, esc)}</strong><small>${player.host ? 'Host' : player.id === ctx.user()?.id ? 'You' : 'Player'}${room.phase === 'playing' ? ' · ' + (player.ready ? 'Finished' : 'Thinking…') : ''}</small></span>${room.mode === 'party' ? `<b>${fmt(player.score)}</b>` : ''}${room.hostId === ctx.user()?.id && player.id !== ctx.user()?.id ? btn('social:kick:' + player.id, '×', 'remove-player', 'aria-label="Remove ' + esc(player.username) + '"') : ''}`;
@@ -287,6 +292,9 @@ export function createSocial(ctx) {
       });
       setRoom(data.room, true);
       const game = room?.session?.games[snapshot.category];
+      if (game && !snapshot.ready && room?.ready && ['answer', 'giveup', 'skip'].includes(action)) {
+        ctx.rememberMisses?.({...game, index: snapshot.questionIndex}, snapshot.category);
+      }
       if (action === 'answer' && !snapshot.ready && room?.ready && game?.scores[snapshot.questionIndex] > 0) {
         celebrate(rewards?.slots?.effect);
       }

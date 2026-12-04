@@ -20,8 +20,11 @@ test('browser locale selection resolves regional variants and applies document l
 });
 
 test('locale catalogues have the same keys and interpolation fields', async () => {
-  const tables = await Promise.all(languageOptions.map(async ([code]) =>
-    JSON.parse(await readFile(new URL('../assets/locale-' + code + '.json', import.meta.url), 'utf8'))));
+  const tables = await Promise.all(
+    languageOptions.map(async ([code]) =>
+      JSON.parse(await readFile(new URL('../assets/locale-' + code + '.json', import.meta.url), 'utf8')),
+    ),
+  );
   const fields = (item) => [...item.matchAll(/\{\w+\}/g)].map((hit) => hit[0]).sort();
   for (const table of tables.slice(1)) {
     assert.deepEqual(Object.keys(table), Object.keys(tables[0]));

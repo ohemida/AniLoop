@@ -56,14 +56,22 @@ export async function stampedPages(directory = root, hashes = null) {
 }
 
 const offlineFiles = [
-  'index.html', 'manifest.webmanifest', 'assets/mark.svg', 'assets/logo.svg',
-  'assets/icon-192.png', 'assets/icon-512.png', 'data/pool-lite.json', 'data/synopsis.json',
+  'index.html',
+  'manifest.webmanifest',
+  'assets/mark.svg',
+  'assets/logo.svg',
+  'assets/icon-192.png',
+  'assets/icon-512.png',
+  'data/pool-lite.json',
+  'data/synopsis.json',
 ];
 
 export async function shellManifest(directory = root, hashes = null) {
   hashes ??= await assetHashes(directory);
   const fonts = (await readdir(path.join(directory, 'assets/fonts')))
-    .filter((file) => file.endsWith('.woff2')).sort().map((file) => 'assets/fonts/' + file);
+    .filter((file) => file.endsWith('.woff2'))
+    .sort()
+    .map((file) => 'assets/fonts/' + file);
   const fixed = [...offlineFiles, ...fonts];
   const html = (await stampedPages(directory, hashes))['index.html'].stamped;
   const digest = createHash('sha256').update(normalizeNewlines(html)).update(JSON.stringify(hashes));
@@ -74,9 +82,12 @@ export async function shellManifest(directory = root, hashes = null) {
   }
   return {
     version: digest.digest('hex').slice(0, 16),
-    files: [...fixed, ...Object.entries(hashes)
-      .filter(([file]) => !file.startsWith('assets/admin.'))
-      .map(([file, value]) => `${file}?v=${value}`)],
+    files: [
+      ...fixed,
+      ...Object.entries(hashes)
+        .filter(([file]) => !file.startsWith('assets/admin.'))
+        .map(([file, value]) => `${file}?v=${value}`),
+    ],
   };
 }
 

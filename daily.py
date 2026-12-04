@@ -37,6 +37,8 @@ def freeze_gap(days, today, adjustment, owned, covered):
     start = max((day for day in days if day < today), default=None)
     if adjustment:
         anchor = datetime.fromisoformat(adjustment['anchor']).date()
+        if anchor >= today:
+            return []
         if anchor < today and (start is None or anchor > start):
             start = anchor
     if start is None or not streak(days, start, adjustment, covered)['current']:

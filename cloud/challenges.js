@@ -20,16 +20,23 @@ export class Challenges {
     const mode = challengeMode(id);
     check(mode, 'Choose a challenge.');
     const entries = themedEntries(this.pack.anime, mode.filters);
-    check(practiceCategories(entries).length === CATEGORIES.length, 'This pack needs more questions in the media pool.');
+    check(
+      practiceCategories(entries).length === CATEGORIES.length,
+      'This pack needs more questions in the media pool.',
+    );
     const seed = crypto.randomUUID();
     const session = createSession('infinity', 1, seed, entries, this.pack.key, null, true);
     const hardcore = id === 'hardcore';
     const questions = CATEGORIES.map(({id: category}) => {
       const game = session.games[category];
       const index = category === 'anidle' ? 0 : hardcore ? 2 : 1;
-      return {...game, questions: [game.questions[index]], levels: [game.levels[index]],
+      return {
+        ...game,
+        questions: [game.questions[index]],
+        levels: [game.levels[index]],
         frames: game.frames.length ? [game.frames[index]] : [],
-        characterRefs: game.characterRefs.length ? [game.characterRefs[index]] : []};
+        characterRefs: game.characterRefs.length ? [game.characterRefs[index]] : [],
+      };
     });
     return {seed, mode: id, questions, step: 0, deadline: hardcore ? now + HARDCORE_TIME : null};
   }
@@ -52,14 +59,24 @@ export class Challenges {
     if (!run) return {run: null, now};
     const finished = completed(run);
     const score = scoreTotal(run.questions);
-    return {run: {
-      seed: run.seed, mode: run.mode, step: run.step, deadline: finished ? null : run.deadline,
-      finished, score, badge: allAnswered(run) && run.mode === 'hardcore' && score >= HARDCORE_BADGE_SCORE,
-      review: !finished && !!run.review, last: !finished && run.step === CATEGORIES.length - 1,
-      category: finished ? null : CATEGORIES[run.step].id, game: finished ? null : run.questions[run.step],
-      // End-of-run overview: every question with its answer, only once the run is over.
-      overview: finished ? run.questions.map((game, i) => ({category: CATEGORIES[i].id, game})) : null,
-    }, now};
+    return {
+      run: {
+        seed: run.seed,
+        mode: run.mode,
+        step: run.step,
+        deadline: finished ? null : run.deadline,
+        finished,
+        score,
+        badge: allAnswered(run) && run.mode === 'hardcore' && score >= HARDCORE_BADGE_SCORE,
+        review: !finished && !!run.review,
+        last: !finished && run.step === CATEGORIES.length - 1,
+        category: finished ? null : CATEGORIES[run.step].id,
+        game: finished ? null : run.questions[run.step],
+        // End-of-run overview: every question with its answer, only once the run is over.
+        overview: finished ? run.questions.map((game, i) => ({category: CATEGORIES[i].id, game})) : null,
+      },
+      now,
+    };
   }
   async play(actor, data = {}) {
     return transaction(this.repo, actor, async (tx) => {
@@ -79,8 +96,14 @@ export class Challenges {
           run.review = false;
           this.advance(run, now);
           changed = true;
-        } else if (data.action && data.action !== 'next' && run.seed === data.seed && run.step === data.step &&
-          !completed(run) && !run.review) {
+        } else if (
+          data.action &&
+          data.action !== 'next' &&
+          run.seed === data.seed &&
+          run.step === data.step &&
+          !completed(run) &&
+          !run.review
+        ) {
           check(run.mode !== 'hardcore' || !['hint', 'skip'].includes(data.action), 'Hardcore has no clues.');
           const category = CATEGORIES[run.step].id;
           const game = run.questions[run.step];
@@ -94,7 +117,11 @@ export class Challenges {
         if (allAnswered(run) && !run.published && challengeMode(run.mode).ranked) {
           const key = 'challenge-score:' + run.mode + ':' + actor;
           const prior = (await tx.get(key)) || {score: 0, rounds: 0};
-          await tx.put(key, {mode: run.mode, score: Math.max(prior.score, scoreTotal(run.questions)), rounds: prior.rounds + 1}, actor);
+          await tx.put(
+            key,
+            {mode: run.mode, score: Math.max(prior.score, scoreTotal(run.questions)), rounds: prior.rounds + 1},
+            actor,
+          );
           run.published = true;
         }
         await tx.put(key, run, actor);

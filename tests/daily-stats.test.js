@@ -6,10 +6,15 @@ import {percentileBelow} from '../assets/daily-stats.js';
 import {CATEGORIES} from '../core.js';
 
 function player(points, guesses) {
-  const games = Object.fromEntries(CATEGORIES.map(({id, rounds}) => [id, {
-    scores: Array(rounds).fill(id === 'screenshot' ? points : id === 'anidle' && guesses ? 5000 : 0),
-    guesses: Array(guesses).fill({id: 'never expose this answer'}),
-  }]));
+  const games = Object.fromEntries(
+    CATEGORIES.map(({id, rounds}) => [
+      id,
+      {
+        scores: Array(rounds).fill(id === 'screenshot' ? points : id === 'anidle' && guesses ? 5000 : 0),
+        guesses: Array(guesses).fill({id: 'never expose this answer'}),
+      },
+    ]),
+  );
   return dailyResult({games});
 }
 
@@ -30,7 +35,10 @@ test('current-day Daily stats require completion, archive stats are public and c
   let queries = 0;
   const repo = {
     getRuntime: async (key) => ({value: rows.get(key)}),
-    dailyResults: async () => { queries++; return Array.from({length: 5}, () => player(10000, 3)); },
+    dailyResults: async () => {
+      queries++;
+      return Array.from({length: 5}, () => player(10000, 3));
+    },
     cacheRuntime: async (key, value) => rows.set(key, value),
   };
   const api = new CloudService(repo, {anime: []});

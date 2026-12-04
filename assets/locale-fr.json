@@ -387,5 +387,16 @@
   "zoom.quality": "Indice de zoom {count}",
   "zoom.cost": "Coûte {count} points",
   "zoom.used": "Utilisé",
-  "zoom.help": "Dans la boucle Zoom, chaque indice élargit l’image et coûte 2 500 points. La scène complète apparaît après la réponse."
+  "zoom.help": "Dans la boucle Zoom, chaque indice élargit l’image et coûte 2 500 points. La scène complète apparaît après la réponse.",
+  "anidle.symbols": "Afficher les symboles de correspondance",
+  "review.title": "Réviser les animes manqués",
+  "review.card": "Réviser ({count} à revoir)",
+  "review.note": "Révisez à intervalles espacés les animes que vous avez manqués.",
+  "review.correct": "Bonne réponse !",
+  "review.answer": "La réponse était",
+  "review.next": "Révision suivante",
+  "review.empty": "Vous n’avez aucune révision à faire pour le moment.",
+  "review.image": "Indice visuel de révision",
+  "review.audio": "Indice audio de révision",
+  "review.skip": "Passer cette révision"
 }

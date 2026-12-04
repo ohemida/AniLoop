@@ -33,8 +33,11 @@ export function dailyStreak(days, day, adjustment = null, coveredDays = []) {
 }
 
 export function freezeGap(days, day, adjustment, freeze) {
-  if (!freeze.owned) return [];
-  const last = days.filter((date) => date < day).sort().at(-1);
+  if (!freeze.owned || adjustment?.anchor >= day) return [];
+  const last = days
+    .filter((date) => date < day)
+    .sort()
+    .at(-1);
   const anchor = adjustment?.anchor < day ? adjustment.anchor : null;
   const start = anchor && (!last || anchor > last) ? anchor : last;
   if (!start || !dailyStreak(days, start, adjustment, freeze.coveredDays).current) return [];

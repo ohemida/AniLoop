@@ -387,5 +387,16 @@
   "zoom.quality": "Zoom clue {count}",
   "zoom.cost": "Costs {count} points",
   "zoom.used": "Used",
-  "zoom.help": "In the Zoom Category Loop, each clue zooms out and costs 2,500 points. The full scene appears after you answer."
+  "zoom.help": "In the Zoom Category Loop, each clue zooms out and costs 2,500 points. The full scene appears after you answer.",
+  "anidle.symbols": "Show match symbols",
+  "review.title": "Review missed anime",
+  "review.card": "Review ({count} due)",
+  "review.note": "Practice the anime you missed with spaced reviews.",
+  "review.correct": "Correct!",
+  "review.answer": "The answer was",
+  "review.next": "Next review",
+  "review.empty": "No reviews are due yet.",
+  "review.image": "Visual review clue",
+  "review.audio": "Audio review clue",
+  "review.skip": "Skip this review"
 }

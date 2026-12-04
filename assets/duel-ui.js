@@ -11,7 +11,8 @@ const timeLabel = (id) => {
   const [, name, length] = TIMES.find(([key]) => key === id) || TIMES[0];
   return `${name} · ${length} per question`;
 };
-const clockText = (seconds) => seconds >= 60 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : seconds + ' s';
+const clockText = (seconds) =>
+  seconds >= 60 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : seconds + ' s';
 
 export function createDuelUI(ctx) {
   const {esc, button, fmt} = ctx;
@@ -20,7 +21,9 @@ export function createDuelUI(ctx) {
   let queuedTime = null;
   let time = (() => {
     try {
-      return TIMES.some(([id]) => id === localStorage.getItem('aniloop-duel-time')) ? localStorage.getItem('aniloop-duel-time') : 'quick';
+      return TIMES.some(([id]) => id === localStorage.getItem('aniloop-duel-time'))
+        ? localStorage.getItem('aniloop-duel-time')
+        : 'quick';
     } catch {
       return 'quick';
     }
@@ -33,13 +36,17 @@ export function createDuelUI(ctx) {
   let receivedAt = 0;
   let error = '';
   const active = () => ctx.view() === 'duel' && match?.phase === 'playing';
-  const displayClock = () => Math.max(0, Math.ceil((match.deadline - serverNow - performance.now() + receivedAt) / 1000));
+  const displayClock = () =>
+    Math.max(0, Math.ceil((match.deadline - serverNow - performance.now() + receivedAt) / 1000));
   const signature = (m) => JSON.stringify(m && [m.id, m.phase, m.step, m.game, m.players, m.ratings]);
 
   function accept(result, force) {
     const previous = match;
     const wasQueued = queued;
     match = result.match;
+    if (match?.phase === 'complete' && previous?.id === match.id && previous.phase !== 'complete') {
+      for (const {category, games} of match.review || []) ctx.rememberMisses?.(games[ctx.user()?.id], category);
+    }
     queued = result.queued;
     queuedTime = result.queuedTime || null;
     if (queuedTime) time = queuedTime;
@@ -84,7 +91,12 @@ export function createDuelUI(ctx) {
     const question = match?.step;
     try {
       const result = await ctx.api('/api/duel/action', {
-        action, id: match?.id, step: match?.step, attempt: match?.game?.attempt, time, ...extra,
+        action,
+        id: match?.id,
+        step: match?.step,
+        attempt: match?.game?.attempt,
+        time,
+        ...extra,
       });
       if (ctx.user()?.id === owner) {
         accept(result, true);
@@ -114,22 +126,28 @@ export function createDuelUI(ctx) {
   }
 
   function roster() {
-    return `<ul class="duel-players">${match.players.map((player) => {
-      const self = player.id === ctx.user()?.id;
-      const rating = match.ratings?.[player.id];
-      return `<li class="duel-player${bannerClass(player)}">${avatarMarkup(player.username, player.pictureUrl, esc, player.frame)}<strong>${nameMarkup(player.username, player, esc)}${self ? '<small class="subtle">You</small>' : ''}</strong><span>${fmt(player.score)} pts${rating ? `<small>Rating ${fmt(rating.rating)} (${rating.delta > 0 ? '+' : ''}${rating.delta})</small>` : ''}</span></li>`;
-    }).join('')}</ul>`;
+    return `<ul class="duel-players">${match.players
+      .map((player) => {
+        const self = player.id === ctx.user()?.id;
+        const rating = match.ratings?.[player.id];
+        return `<li class="duel-player${bannerClass(player)}">${avatarMarkup(player.username, player.pictureUrl, esc, player.frame)}<strong>${nameMarkup(player.username, player, esc)}${self ? '<small class="subtle">You</small>' : ''}</strong><span>${fmt(player.score)} pts${rating ? `<small>Rating ${fmt(rating.rating)} (${rating.delta > 0 ? '+' : ''}${rating.delta})</small>` : ''}</span></li>`;
+      })
+      .join('')}</ul>`;
   }
 
   // Every question of a finished Duel: the correct answer and what each player answered.
   function overview() {
     if (!match.review) return '';
     const players = match.players;
-    return `<section class="run-overview" aria-label="Duel overview"><h2>Overview</h2><div class="run-overview-scroll"><table class="run-overview-table"><thead><tr><th scope="col">Question</th><th scope="col">Answer</th>${players.map((p) => `<th scope="col">${esc(p.username)}${p.id === ctx.user()?.id ? ' <small class="subtle">(you)</small>' : ''}</th>`).join('')}</tr></thead><tbody>${match.review.map((row, i) => {
-      const cells = players.map((p) => ctx.answerCell(row.games[p.id], row.category));
-      const best = Math.max(...cells.map((c) => c.score));
-      return `<tr><th scope="row">${i + 1}. ${esc(localize(ctx.category(row.category).name))}</th><td>${cells[0].correct}</td>${cells.map((c) => `<td class="${c.score && c.score === best ? 'is-best' : ''}"><strong>${fmt(c.score)}</strong><div class="ov-given">${c.given}</div></td>`).join('')}</tr>`;
-    }).join('')}</tbody><tfoot><tr><th scope="row" colspan="2">Total</th>${players.map((p) => `<td><strong>${fmt(p.score)}</strong></td>`).join('')}</tr></tfoot></table></div></section>`;
+    return `<section class="run-overview" aria-label="Duel overview"><h2>Overview</h2><div class="run-overview-scroll"><table class="run-overview-table"><thead><tr><th scope="col">Question</th><th scope="col">Answer</th>${players.map((p) => `<th scope="col">${esc(p.username)}${p.id === ctx.user()?.id ? ' <small class="subtle">(you)</small>' : ''}</th>`).join('')}</tr></thead><tbody>${match.review
+      .map((row, i) => {
+        const cells = players.map((p) => ctx.answerCell(row.games[p.id], row.category));
+        const best = Math.max(...cells.map((c) => c.score));
+        return `<tr><th scope="row">${i + 1}. ${esc(localize(ctx.category(row.category).name))}</th><td>${cells[0].correct}</td>${cells.map((c) => `<td class="${c.score && c.score === best ? 'is-best' : ''}"><strong>${fmt(c.score)}</strong><div class="ov-given">${c.given}</div></td>`).join('')}</tr>`;
+      })
+      .join(
+        '',
+      )}</tbody><tfoot><tr><th scope="row" colspan="2">Total</th>${players.map((p) => `<td><strong>${fmt(p.score)}</strong></td>`).join('')}</tr></tfoot></table></div></section>`;
   }
 
   function view() {
@@ -189,17 +207,25 @@ export function createDuelUI(ctx) {
     if (form.matches('[data-duel-form]')) await mutate('invite', {username: data.get('username')});
     else if (form.dataset.form === 'characters') {
       const entries = Array.from({length: 4}, (_, i) => ({
-        characterValue: data.get('character-' + i), animeValue: data.get('anime-' + i),
+        characterValue: data.get('character-' + i),
+        animeValue: data.get('anime-' + i),
       }));
       await mutate('answer', {entries});
     } else await mutate('answer', {value: data.get('answer')});
   }
 
-  return {active, action, poll, view, submit, tick, clear() {
-    generation++;
-    match = null;
-    queued = false;
-    error = '';
-  }};
+  return {
+    active,
+    action,
+    poll,
+    view,
+    submit,
+    tick,
+    clear() {
+      generation++;
+      match = null;
+      queued = false;
+      error = '';
+    },
+  };
 }
-

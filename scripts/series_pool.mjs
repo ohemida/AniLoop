@@ -5,7 +5,11 @@ const FRANCHISE = new Set(['SPIN_OFF', 'ALTERNATIVE', 'PARENT']);
 const QUALIFIER = /^(?:movie|film|season|ova|special|final|gekijouban|gekijoban)$/;
 
 const titleWords = (title) =>
-  String(title || '').normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu) || [];
+  String(title || '')
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/\p{M}/gu, '')
+    .match(/[\p{L}\p{N}]+/gu) || [];
 
 export function titleStem(title) {
   const words = titleWords(title);
@@ -18,7 +22,8 @@ export function titleStem(title) {
 }
 
 function relatedTitles(left, right) {
-  const a = titleWords(left), b = titleWords(right);
+  const a = titleWords(left),
+    b = titleWords(right);
   let shared = 0;
   while (a[shared] && a[shared] === b[shared]) shared++;
   const stem = titleStem(left);
@@ -36,14 +41,20 @@ export function seriesKeys(media, overrides = {}, existingGroups = []) {
     return parents.get(id);
   }
   const splits = (overrides.split || []).flatMap((ids) =>
-    ids.flatMap((id, i) => ids.slice(i + 1).map((other) => [id, other])));
+    ids.flatMap((id, i) => ids.slice(i + 1).map((other) => [id, other])),
+  );
   function join(a, b) {
-    const rootA = find(a), rootB = find(b);
+    const rootA = find(a),
+      rootB = find(b);
     if (rootA === rootB) return;
-    if (splits.some(([left, right]) => {
-      const x = find(left), y = find(right);
-      return (x === rootA && y === rootB) || (x === rootB && y === rootA);
-    })) return;
+    if (
+      splits.some(([left, right]) => {
+        const x = find(left),
+          y = find(right);
+        return (x === rootA && y === rootB) || (x === rootB && y === rootA);
+      })
+    )
+      return;
     parents.set(Math.max(rootA, rootB), Math.min(rootA, rootB));
   }
   for (const ids of existingGroups) for (const id of ids.slice(1)) join(ids[0], id);
@@ -54,10 +65,15 @@ export function seriesKeys(media, overrides = {}, existingGroups = []) {
       const other = byId.get(node.id);
       find(node.id);
       const short = SHORT_FORMATS.has(m.format) || SHORT_FORMATS.has(other?.format);
-      const matching = other && (relatedTitles(m.title?.romaji, other.title?.romaji) ||
-        relatedTitles(m.title?.english, other.title?.english));
-      if (CONTINUATIONS.has(relationType) || (ATTACHED.has(relationType) && short) ||
-          (FRANCHISE.has(relationType) && matching)) join(m.id, node.id);
+      const matching =
+        other &&
+        (relatedTitles(m.title?.romaji, other.title?.romaji) || relatedTitles(m.title?.english, other.title?.english));
+      if (
+        CONTINUATIONS.has(relationType) ||
+        (ATTACHED.has(relationType) && short) ||
+        (FRANCHISE.has(relationType) && matching)
+      )
+        join(m.id, node.id);
     }
   }
   // An explicit split prevents transitive paths from putting those IDs back together.
@@ -74,13 +90,27 @@ export function mergeMembers(members, preserveStills = false) {
     for (const list of sources) if (list[i] && !shots.includes(list[i]) && shots.length < 9) shots.push(list[i]);
   }
   main.screenshots = shots;
-  main.aliases = [...new Set(members.flatMap((m) =>
-    [m.title, m.englishTitle, m.japaneseTitle, m.romajiTitle, m.alternativeTitle, ...(m.aliases || [])]).filter(Boolean))];
+  main.aliases = [
+    ...new Set(
+      members
+        .flatMap((m) => [
+          m.title,
+          m.englishTitle,
+          m.japaneseTitle,
+          m.romajiTitle,
+          m.alternativeTitle,
+          ...(m.aliases || []),
+        ])
+        .filter(Boolean),
+    ),
+  ];
   main.opening ||= members.find((m) => m.opening)?.opening || null;
   main.ending ||= members.find((m) => m.ending)?.ending || null;
   const seen = new Set();
-  main.characters = members.flatMap((m) => m.characters || [])
-    .filter((c) => !seen.has(c.id) && seen.add(c.id)).slice(0, Math.max(6, main.characters?.length || 0));
+  main.characters = members
+    .flatMap((m) => m.characters || [])
+    .filter((c) => !seen.has(c.id) && seen.add(c.id))
+    .slice(0, Math.max(6, main.characters?.length || 0));
   Object.assign(main, {
     character: main.characters[0]?.name || '',
     characterAliases: main.characters[0]?.aliases || [],

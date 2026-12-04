@@ -8,11 +8,21 @@ import {packRejectReason, themedEntries, packs} from '../assets/themed-packs.js'
 const entries = JSON.parse(readFileSync(new URL('../data/pool.json', import.meta.url))).anime;
 
 test('pack filters identify the first failing constraint and match without regard to case', () => {
-  const entry = {year: 2005, genres: ['Action'], tags: ['Shounen'], studio: 'MADHOUSE', source: 'Manga', season: 'Spring'};
+  const entry = {
+    year: 2005,
+    genres: ['Action'],
+    tags: ['Shounen'],
+    studio: 'MADHOUSE',
+    source: 'Manga',
+    season: 'Spring',
+  };
   const cases = [
-    [{yearMin: 2006}, 'year'], [{yearMax: 2004}, 'year'],
-    [{genres: ['Drama']}, 'genres'], [{tags: ['Isekai']}, 'tags'],
-    [{studios: ['Bones']}, 'studios'], [{sources: ['Original']}, 'sources'],
+    [{yearMin: 2006}, 'year'],
+    [{yearMax: 2004}, 'year'],
+    [{genres: ['Drama']}, 'genres'],
+    [{tags: ['Isekai']}, 'tags'],
+    [{studios: ['Bones']}, 'studios'],
+    [{sources: ['Original']}, 'sources'],
     [{seasons: ['Summer']}, 'seasons'],
   ];
   for (const [filters, reason] of cases) assert.equal(packRejectReason(entry, filters), reason);
@@ -24,10 +34,13 @@ test('pack catalogues omit anime and character suggestions from outside the conf
     const filtered = themedEntries(entries, filters);
     const accepted = catalogIndex(filtered);
     const all = catalogIndex(entries);
-    const outsider = entries.find((entry) => packRejectReason(entry, filters) &&
-      !accepted.matchingTitles(entry.title).length && entry.characters.length);
-    const character = outsider.characters.find((c) => !filtered.some((entry) =>
-      entry.characters.some((candidate) => candidate.name === c.name)));
+    const outsider = entries.find(
+      (entry) =>
+        packRejectReason(entry, filters) && !accepted.matchingTitles(entry.title).length && entry.characters.length,
+    );
+    const character = outsider.characters.find(
+      (c) => !filtered.some((entry) => entry.characters.some((candidate) => candidate.name === c.name)),
+    );
     assert.ok(outsider && character);
     assert.ok(all.matchingTitles(outsider.title).length);
     assert.equal(accepted.matchingTitles(outsider.title).length, 0);
@@ -37,13 +50,39 @@ test('pack catalogues omit anime and character suggestions from outside the conf
 });
 
 test('Anidle groups hits before related values and hides misses plus excess known tags', () => {
-  const tags = [['O', 'miss'], ['Z', 'hit'], ['A', 'near'], ['B', 'hit'], ['M', 'miss'], ['C', 'near'], ['D', 'near']];
+  const tags = [
+    ['O', 'miss'],
+    ['Z', 'hit'],
+    ['A', 'near'],
+    ['B', 'hit'],
+    ['M', 'miss'],
+    ['C', 'near'],
+    ['D', 'near'],
+  ];
   assert.deepEqual(groupAnidleTags(tags), {
-    visible: [['B', 'hit'], ['Z', 'hit'], ['A', 'near'], ['C', 'near'], ['D', 'near']],
-    hidden: [['M', 'miss'], ['O', 'miss']],
+    visible: [
+      ['B', 'hit'],
+      ['Z', 'hit'],
+      ['A', 'near'],
+      ['C', 'near'],
+      ['D', 'near'],
+    ],
+    hidden: [
+      ['M', 'miss'],
+      ['O', 'miss'],
+    ],
   });
   assert.deepEqual(groupAnidleTags(tags, {limit: 4}), {
-    visible: [['B', 'hit'], ['Z', 'hit'], ['A', 'near'], ['C', 'near']],
-    hidden: [['D', 'near'], ['M', 'miss'], ['O', 'miss']],
+    visible: [
+      ['B', 'hit'],
+      ['Z', 'hit'],
+      ['A', 'near'],
+      ['C', 'near'],
+    ],
+    hidden: [
+      ['D', 'near'],
+      ['M', 'miss'],
+      ['O', 'miss'],
+    ],
   });
 });

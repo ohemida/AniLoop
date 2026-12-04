@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {releasedWrappedYear, runningWrappedYear, summarizeWrapped, wrappedPeriod, wrappedSeason} from '../assets/wrapped.js';
+import {
+  releasedWrappedYear,
+  runningWrappedYear,
+  summarizeWrapped,
+  wrappedPeriod,
+  wrappedSeason,
+} from '../assets/wrapped.js';
 
 test('Wrapped is released every 1 December, starting in 2027', () => {
   assert.equal(releasedWrappedYear(new Date('2026-12-04T10:00:00Z')), null);
@@ -24,7 +30,10 @@ test('Wrapped summarizes only the AniLoop year', () => {
     {mode: 'daily', score: 90000, breakdown: full, day: '2027-12-01'}, // next AniLoop year
     {mode: 'duel', score: 10, breakdown: {}, day: '2027-01-01'},
   ];
-  const w = summarizeWrapped(2027, rows, {duel: {quick: {rating: 1016, played: 3, wins: 2}, bullet: null}, achievements: 4});
+  const w = summarizeWrapped(2027, rows, {
+    duel: {quick: {rating: 1016, played: 3, wins: 2}, bullet: null},
+    achievements: 4,
+  });
   assert.equal(w.rounds, 4);
   assert.equal(w.dailies, 2);
   assert.equal(w.points, 220000);

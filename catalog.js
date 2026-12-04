@@ -1,6 +1,25 @@
 import {poolCounts, eligible, animeTitles, animeIndex, normalize} from './core.js';
 const indexes = new WeakMap();
 const lower = (value) => String(value ?? '').toLocaleLowerCase('en');
+
+export function typoDistance(a, b) {
+  const max = 2;
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let twiceBefore;
+  let before = Array.from({length: b.length + 1}, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const row = Array(b.length + 1).fill(max + 1);
+    row[0] = i;
+    for (let j = Math.max(1, i - max); j <= Math.min(b.length, i + max); j++) {
+      row[j] = Math.min(row[j - 1] + 1, before[j] + 1, before[j - 1] + Number(a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        row[j] = Math.min(row[j], twiceBefore[j - 2] + 1);
+    }
+    twiceBefore = before;
+    before = row;
+  }
+  return before[b.length];
+}
 export function catalogIndex(source) {
   if (indexes.has(source)) return indexes.get(source);
   const entries = Array.isArray(source) ? source : source.anime;
@@ -16,6 +35,7 @@ export function catalogIndex(source) {
                 title: a.englishTitle || a.alternativeTitle || a.title,
                 aliases: animeTitles(a),
                 subtitle: a.japaneseTitle || a.title,
+                cover: a.cover || null,
               },
             ],
       )
@@ -24,7 +44,10 @@ export function catalogIndex(source) {
         seen.add(r.title);
         return true;
       })
-      .map((r) => ({...r, normalized: lower(r.title), terms: [r.title, ...r.aliases].map(lower)}));
+      .map((r) => {
+        const values = [r.title, ...r.aliases];
+        return {...r, terms: values.map(lower), fuzzyTerms: [...new Set(values.map(normalize).filter(Boolean))]};
+      });
   };
   let counts;
   const records = {anime: makeRecords(false), character: makeRecords(true)};
@@ -62,12 +85,32 @@ export function catalogIndex(source) {
     suggest(query, type = 'anime', limit = 7) {
       query = lower(query.trim());
       if (!query) return [];
-      const prefix = [],
-        other = [];
+      const exact = [],
+        prefix = [],
+        other = [],
+        unmatched = [];
+      const key = normalize(query);
       for (const r of records[type] || records.anime) {
-        if (r.terms.some((t) => t.includes(query))) (r.normalized.startsWith(query) ? prefix : other).push(r);
+        if (r.terms.includes(query) || (key && r.fuzzyTerms.includes(key))) exact.push(r);
+        else if (r.terms.some((term) => term.startsWith(query))) prefix.push(r);
+        else if (r.terms.some((term) => term.includes(query))) other.push(r);
+        else unmatched.push(r);
       }
-      return [...prefix, ...other].slice(0, limit);
+      const results = [...exact, ...prefix, ...other];
+      if (results.length < limit && key.length >= 5) {
+        const fuzzy = [];
+        for (const r of unmatched) {
+          let distance = 3;
+          for (const term of r.fuzzyTerms) {
+            distance = Math.min(distance, typoDistance(key, term));
+            if (distance === 1) break;
+          }
+          if (distance <= 2) fuzzy.push({r, distance});
+        }
+        fuzzy.sort((a, b) => a.distance - b.distance);
+        results.push(...fuzzy.slice(0, limit - results.length).map(({r}) => r));
+      }
+      return results.slice(0, limit);
     },
     search(query, category = 'all') {
       query = lower(query.trim());
