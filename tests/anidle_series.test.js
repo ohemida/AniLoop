@@ -1,12 +1,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {compareAnime, sameSeries} from '../core.js';
+import {animeIndex, canonicalAnimeId, compareAnime, createSession, sameSeries} from '../core.js';
 import {answerRoom} from '../cloud/engine.js';
+import {CloudService} from '../cloud/service.js';
+import {catalogIndex} from '../catalog.js';
+import {seriesKeys} from '../scripts/series_pool.mjs';
 
 const pack = JSON.parse(readFileSync(new URL('../data/pool.json', import.meta.url)));
 const lite = JSON.parse(readFileSync(new URL('../data/pool-lite.json', import.meta.url)));
 const byTitle = (t) => pack.anime.find((a) => a.title === t);
+
+test('series groups span an unavailable season, ignore character links and respect explicit splits', () => {
+  const entry = (id, relationType, to) => ({
+    id, relations: {edges: [{relationType, node: {type: 'ANIME', id: to}}]},
+  });
+  const media = [entry(1, 'SEQUEL', 3), entry(2, 'PREQUEL', 3), entry(4, 'CHARACTER', 3)];
+  const keys = seriesKeys(media);
+  assert.equal(keys.get(1), keys.get(2));
+  assert.notEqual(keys.get(1), keys.get(4));
+  const override = seriesKeys(media, {split: [[1, 2]], merge: [[2, 4]]});
+  assert.notEqual(override.get(1), override.get(2));
+  assert.equal(override.get(2), override.get(4));
+});
+
+test('Quintuplets and KonoSuba retire duplicates while keeping their old clues and answer aliases', () => {
+  const index = animeIndex(pack), browser = catalogIndex(lite);
+  for (const [retired, canonical] of [['al-131520', 'al-103572'], ['al-150075', 'al-21202']]) {
+    assert.equal(canonicalAnimeId(pack, retired), canonical);
+    assert.equal(lite.redirects[retired], canonical);
+    assert.ok(!pack.anime.some(({id}) => id === retired));
+    assert.deepEqual(browser.byId.get(retired).screenshots, pack.legacy[retired].screenshots);
+    assert.equal(browser.byId.get(retired).canonicalId, canonical);
+    assert.ok(sameSeries(index.get(retired), index.get(canonical)));
+    const game = {questions: [retired], guesses: [], attempt: 1, hints: [], scores: [], answers: []};
+    answerRoom(game, 'anidle', 0, {value: index.get(canonical).title}, pack, false);
+    assert.equal(game.scores[0], 10000);
+  }
+  for (const [id, target] of Object.entries(pack.redirects)) {
+    assert.ok(index.has(id) && pack.anime.some((entry) => entry.id === target), id);
+    assert.ok(!Object.hasOwn(pack.redirects, target), target);
+  }
+});
+
+test('a stored Daily still uses its retired title and keeps the original questions', async () => {
+  const day = '2026-12-01';
+  const session = createSession('daily', day, 'saved', pack.anime, pack.key);
+  session.games.anidle.questions[0] = 'al-131520';
+  const repo = {getRuntime: async (key) => key === 'daily-set:' + day ? {value: {session}} : null};
+  const service = new CloudService(repo, pack);
+  const result = await service.dailySet(day);
+  assert.equal(result.original, true);
+  assert.deepEqual(result.session.games, session.games);
+});
 
 test('studio and source match regardless of capitalisation and punctuation', () => {
   const a = {year: 2020, studio: 'WHITE FOX', source: 'Light Novel', genres: [], tags: []},

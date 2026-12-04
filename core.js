@@ -50,6 +50,24 @@ export function animeTitles(entry) {
   return [entry.title, entry.englishTitle, entry.alternativeTitle, entry.japaneseTitle, entry.romajiTitle,
     ...(entry.aliases || [])].filter(Boolean);
 }
+const animeIndexes = new WeakMap();
+export const canonicalAnimeId = (pack, id) => Object.hasOwn(pack?.redirects || {}, id) ? pack.redirects[id] : id;
+
+/** Retired IDs remain renderable in saved sessions, but never enter new question or suggestion pools. */
+export function animeIndex(pack) {
+  if (animeIndexes.has(pack)) return animeIndexes.get(pack);
+  const index = new Map(pack.anime.map((entry) => [entry.id, entry]));
+  for (const [id, canonicalId] of Object.entries(pack.redirects || {})) {
+    const canonical = index.get(canonicalId);
+    if (!canonical || index.has(id)) continue;
+    const old = Object.hasOwn(pack.legacy || {}, id) ? pack.legacy[id] : null;
+    index.set(id, old ? {
+      ...old, canonicalId, aliases: [...new Set([...animeTitles(old), ...animeTitles(canonical)])],
+    } : canonical);
+  }
+  animeIndexes.set(pack, index);
+  return index;
+}
 /** First archived daily (fresh start with the current anime library); the archive offers every day from here up to yesterday. */
 export const ARCHIVE_START = '2026-12-01';
 export function dayKey(date = new Date()) {
@@ -262,7 +280,7 @@ export function matches(value, options) {
 }
 /** Seasons of one show share a `series` key in the pool; in Anidle, guessing any of them counts. */
 export function sameSeries(a, b) {
-  return !!a && !!b && (a.id === b.id || (!!a.series && a.series === b.series));
+  return !!a && !!b && ((a.canonicalId || a.id) === (b.canonicalId || b.id) || (!!a.series && a.series === b.series));
 }
 export function compareAnime(guess, target) {
   return {
@@ -293,8 +311,7 @@ export function skipAnidle(session) {
   return true;
 }
 
-export function summarizeAnidle(guesses, entries, target) {
-  const byId = new Map(entries.map((a) => [a.id, a]));
+export function summarizeAnidle(guesses, entries, target, byId = new Map(entries.map((a) => [a.id, a]))) {
   const summary = {
     year: {lower: null, upper: null, exact: null},
     score: {lower: null, upper: null, exact: null},

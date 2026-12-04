@@ -11,6 +11,7 @@
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {mergeMembers, seriesKeys} from './series_pool.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cacheDir = path.join(root, '.runtime/pool-build');
@@ -230,31 +231,6 @@ const clean = (text) =>
     .replace(/\(Source:[^)]*\)/gi, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-function seriesKeys(media) {
-  // Union sequel/prequel chains inside the pool: seasons of one show share a key.
-  const parent = new Map(media.map((m) => [m.id, m.id])),
-    find = (x) => (parent.get(x) === x ? x : (parent.set(x, find(parent.get(x))), parent.get(x)));
-  // Films, shorts and recaps linked to a show as side story / parent / summary belong to that show too
-  // (e.g. the Fairy Tail films). Separate TV/ONA spin-offs stay their own entry.
-  const formatOf = new Map(media.map((m) => [m.id, m.format])),
-    short = (id) => ['MOVIE', 'TV_SHORT', 'SPECIAL'].includes(formatOf.get(id));
-  for (const m of media)
-    for (const e of m.relations?.edges || []) {
-      if (e.node.type !== 'ANIME' || !parent.has(e.node.id)) continue;
-      const sequel = ['SEQUEL', 'PREQUEL'].includes(e.relationType),
-        attached = ['SIDE_STORY', 'PARENT', 'SUMMARY'].includes(e.relationType) && (short(m.id) || short(e.node.id));
-      if (sequel || attached) parent.set(find(m.id), find(e.node.id));
-    }
-  const groups = new Map();
-  for (const m of media) groups.set(find(m.id), [...(groups.get(find(m.id)) || []), m]);
-  const keys = new Map();
-  for (const members of groups.values())
-    if (members.length > 1) {
-      const first = [...members].sort((a, b) => (a.startDate?.year || 9999) - (b.startDate?.year || 9999))[0];
-      for (const m of members) keys.set(m.id, 'al-series-' + first.id);
-    }
-  return keys;
-}
 // Anidle tags: plot spoilers (isMediaSpoiler) are dropped, but "general" spoilers stay, since those usually
 // describe the premise (e.g. Time Manipulation). Isekai is not an AniList genre, so it is always a main tag.
 const ALWAYS_MAIN = ['Isekai'];
@@ -263,8 +239,14 @@ function pickTags(list) {
   const pinned = usable.filter((t) => ALWAYS_MAIN.includes(t.name));
   return [...pinned, ...usable.filter((t) => !ALWAYS_MAIN.includes(t.name))];
 }
-function assemble(media, themeMap, stillMap) {
-  const series = seriesKeys(media);
+function assemble(media, themeMap, stillMap, overrides) {
+  const series = seriesKeys(media, overrides);
+  const membersBySeries = new Map();
+  for (const m of media) {
+    const key = series.get(m.id);
+    if (!membersBySeries.has(key)) membersBySeries.set(key, []);
+    membersBySeries.get(key).push(m.id);
+  }
   const characterRank = media
     .flatMap((m) => (m.characters?.edges || []).map((e) => e.node))
     .sort((a, b) => (b.favourites || 0) - (a.favourites || 0))
@@ -333,7 +315,7 @@ function assemble(media, themeMap, stillMap) {
       malLink: m.idMal ? `https://myanimelist.net/anime/${m.idMal}` : '',
       clueSource: 'https://anilist.co/',
     };
-    if (series.has(m.id)) entry.series = series.get(m.id);
+    if (membersBySeries.get(series.get(m.id)).length > 1) entry.series = series.get(m.id);
     entry._pop = m.popularity || 0;
     return entry;
   });
@@ -350,30 +332,8 @@ function mergeSeries(anime) {
   }
   for (const members of groups.values()) {
     members.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || b._pop - a._pop);
-    const main = {...members[0]},
-      lists = members.map((m) => m.screenshots),
-      shots = [];
-    for (let k = 0; shots.length < 9 && lists.some((l) => l[k]); k++)
-      for (const l of lists) if (l[k] && shots.length < 9) shots.push(l[k]);
-    const seen = new Set();
-    main.aliases = [...new Set(members.flatMap((m) => [m.title, m.englishTitle, ...m.aliases]).filter(Boolean))];
-    main.screenshots = shots;
-    main.opening = main.opening || members.find((m) => m.opening)?.opening || null;
-    main.ending = main.ending || members.find((m) => m.ending)?.ending || null;
-    main.characters = members
-      .flatMap((m) => m.characters)
-      .filter((c) => !seen.has(c.id) && seen.add(c.id))
-      .slice(0, 6);
-    Object.assign(main, {
-      character: main.characters[0]?.name || '',
-      characterAliases: main.characters[0]?.aliases || [],
-      characterImage: main.characters[0]?.image || null,
-      popularCharacter: main.characters[0]?.name || '',
-      seasons: members.length,
-      anilistIds: members.map((entry) => entry.anilistId).sort((a, b) => a - b),
-      _pop: Math.max(...members.map((m) => m._pop)),
-    });
-    delete main.series;
+    const main = mergeMembers(members);
+    main._pop = Math.max(...members.map((m) => m._pop));
     out.push(main);
   }
   // Difficulty from popularity after merging (most popular third Easy, middle Medium, rest Hard).
@@ -413,7 +373,8 @@ function packOf(anime) {
   };
 }
 
-const media = await anilist();
+const media = STAGE === 'assemble' ? (await cache('anilist.json', {})).media : await anilist();
+if (!media?.length) throw new Error('Populate .runtime/pool-build/anilist.json before assembling offline.');
 if (STAGE === 'anilist') process.exit(0);
 let themeMap = await cache('themes.json', {});
 if (['themes', 'all'].includes(STAGE)) {
@@ -425,7 +386,8 @@ if (['themes', 'all'].includes(STAGE)) {
 }
 let stillMap = await cache('tmdb.json', {});
 if (['tmdb', 'all'].includes(STAGE)) stillMap = await tmdb(media);
-const pool = assemble(media, themeMap, stillMap);
+const overrides = JSON.parse(await readFile(path.join(root, 'data/series-overrides.json'), 'utf8'));
+const pool = assemble(media, themeMap, stillMap, overrides);
 await writeFile(path.join(root, 'data/pool.open.json'), JSON.stringify(pool));
 const count = (f) => pool.anime.filter(f).length;
 console.log(

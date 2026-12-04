@@ -59,7 +59,14 @@ export function validatePack(pack) {
     ((/^(?:assets|media)\/[a-zA-Z0-9_./-]+$/.test(url) && !url.includes('..')) ||
       /^https:\/\//i.test(url) ||
       /^data:(image\/(png|jpeg|webp|gif)|audio\/(mpeg|mp3|wav|ogg|webm)|video\/(mp4|webm));base64,/i.test(url));
-  for (const a of pack.anime) {
+  const legacy = pack.legacy || {};
+  const redirects = pack.redirects || {};
+  const canonical = new Set(pack.anime.map((a) => a.id));
+  if (Object.entries(redirects).some(([id, target]) => !/^[a-z0-9_-]+$/i.test(id) || canonical.has(id) || !canonical.has(target)) ||
+      Object.entries(legacy).some(([id, entry]) => entry?.id !== id || !Object.hasOwn(redirects, id))) {
+    throw new Error('Invalid anime redirects.');
+  }
+  for (const a of [...pack.anime, ...Object.values(legacy)]) {
     if (!a.id || !/^[a-z0-9_-]+$/i.test(a.id) || ids.has(a.id))
       throw new Error('Anime IDs must be unique and contain letters, numbers, - or _.');
     ids.add(a.id);

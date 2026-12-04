@@ -192,7 +192,7 @@ class Rooms:
             outcomes=[]
             for anime_id,ref,entry in zip(game['questions'][index],game['characterRefs'][index],entries):
                 if not isinstance(entry,dict):raise APIError('Invalid character answer.')
-                anime=service.catalog[anime_id];character=next(c for c in anime['characters'] if c['id']==ref)
+                anime=service.anime[anime_id];character=next(c for c in anime['characters'] if c['id']==ref)
                 name=str(entry.get('characterValue',''))[:200];title=str(entry.get('animeValue',''))[:300]
                 name_ok=service.match(name,[character['name'],*character.get('aliases',[])]);anime_ok=service.title_match(title,anime)
                 score+=(2000 if name_ok else 0)+(500 if anime_ok else 0)
@@ -203,9 +203,9 @@ class Rooms:
             if not isinstance(value,str) or not value.strip() or len(value)>300:raise APIError('Enter an anime title.')
             guess=next((a for a in service.catalog.values() if service.match(value,[a['title']])),None) or next((a for a in service.catalog.values() if service.title_match(value,a)),None)
             if not guess:raise APIError('Choose an anime from the suggestions.')
-            target=service.catalog[game['questions'][index]];correct=service.same_series(guess,target) if category=='anidle' else service.title_match(value,target);answer.update(value=guess['title'],correct=correct)
+            target=service.anime[game['questions'][index]];correct=service.same_series(guess,target) if category=='anidle' else service.title_match(value,target);answer.update(value=guess['title'],correct=correct)
             if category=='anidle':
-                if any(g['id']==guess['id'] for g in game['guesses']):raise APIError('This anime has already been guessed.')
+                if any(service.same_series(service.anime.get(g['id']), guess) for g in game['guesses']):raise APIError('This anime has already been guessed.')
                 game['guesses'].append({'id':guess['id'],'attempt':game['attempt']})
                 if not correct and game['attempt']<22:game['attempt']+=1;return
                 score=max(0,10000-max(0,game['attempt']-3)*500) if correct else 0

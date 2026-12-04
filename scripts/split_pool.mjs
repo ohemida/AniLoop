@@ -12,7 +12,7 @@ export const DROPPED = ['synopsis', 'malLink', 'cmsId'];
 
 export function splitPool(pool) {
   const synopses = {};
-  const anime = pool.anime.map((entry) => {
+  const splitEntry = (entry) => {
     const lite = {...entry};
     if (typeof entry.synopsis === 'string' && entry.synopsis) {
       synopses[entry.id] = entry.synopsis;
@@ -20,8 +20,10 @@ export function splitPool(pool) {
     }
     for (const key of DROPPED) delete lite[key];
     return lite;
-  });
-  return {lite: {...pool, anime, lite: true}, synopses};
+  };
+  const anime = pool.anime.map(splitEntry);
+  const legacy = pool.legacy && Object.fromEntries(Object.entries(pool.legacy).map(([id, entry]) => [id, splitEntry(entry)]));
+  return {lite: {...pool, anime, ...(legacy && {legacy}), lite: true}, synopses};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

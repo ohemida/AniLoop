@@ -1,5 +1,5 @@
 // Trusted game rules shared by the Edge Function and isolated Node tests.
-import {CATEGORIES, createSession, totalScore, roundScore, sameSeries, animeTitles} from '../core.js';
+import {CATEGORIES, createSession, totalScore, roundScore, sameSeries, animeTitles, animeIndex} from '../core.js';
 export class GameError extends Error {
   constructor(message, status = 400) {
     super(message);
@@ -97,7 +97,7 @@ export function recalculate(run, pack) {
       'Only the current daily quiz can be submitted.',
     );
   }
-  const catalog = new Map(pack.anime.map((a) => [a.id, a])),
+  const catalog = animeIndex(pack),
     breakdown = {};
   try {
     for (const {id: category, rounds} of CATEGORIES) {
@@ -261,7 +261,7 @@ export function makeRoom(code, user, mode) {
   };
 }
 export function answerRoom(g, category, index, data, pack, giveup) {
-  const catalog = new Map(pack.anime.map((a) => [a.id, a]));
+  const catalog = animeIndex(pack);
   let score = 0;
   const answer = {value: 'Gave up', hints: [...g.hints], attempt: g.attempt};
   if (category === 'character') {
@@ -289,7 +289,7 @@ export function answerRoom(g, category, index, data, pack, giveup) {
       correct = category === 'anidle' ? sameSeries(guess, target) : titleMatches(value, target);
     Object.assign(answer, {value: guess.title, correct});
     if (category === 'anidle') {
-      check(!g.guesses.some((x) => x.id === guess.id), 'This anime has already been guessed.');
+      check(!g.guesses.some((x) => sameSeries(catalog.get(x.id), guess)), 'This anime has already been guessed.');
       g.guesses.push({id: guess.id, attempt: g.attempt});
       if (!correct && g.attempt < 22) {
         g.attempt++;

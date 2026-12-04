@@ -15,8 +15,19 @@ class Community:
         self.root=Path(root);self.achievements=Achievements();self.path=Path(database) if database else self.root/'.runtime/community.sqlite3'
         self.path.parent.mkdir(parents=True,exist_ok=True)
         self.guard=threading.Lock();self.attempts=defaultdict(deque);self.hash_slots=threading.Semaphore(2)
-        self.catalog={a['id']:a for a in json.loads((self.root/'data/pool.json').read_text(encoding='utf-8'))['anime']}
-        self.pack_key=json.loads((self.root/'data/pool.json').read_text(encoding='utf-8'))['key']
+        pack = json.loads((self.root / 'data/pool.json').read_text(encoding='utf-8'))
+        self.catalog = {entry['id']: entry for entry in pack['anime']}
+        self.redirects = pack.get('redirects', {})
+        self.anime = self.catalog.copy()
+        for old_id, canonical_id in self.redirects.items():
+            canonical = self.catalog[canonical_id]
+            old = pack.get('legacy', {}).get(old_id)
+            self.anime[old_id] = (
+                {**old, 'canonicalId': canonical_id,
+                 'aliases': list(dict.fromkeys([*old['aliases'], *canonical['aliases']]))}
+                if old else canonical
+            )
+        self.pack_key = pack['key']
         with self.db() as db:
             db.executescript('''
             CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,username TEXT NOT NULL COLLATE NOCASE UNIQUE,password TEXT NOT NULL,created INTEGER NOT NULL);
@@ -226,7 +237,8 @@ class Community:
     @staticmethod
     def same_series(a,b):
         # Seasons of one show share a 'series' key in the pool; in Anidle any of them counts (core.js sameSeries).
-        return bool(a and b) and (a['id']==b['id'] or bool(a.get('series')) and a.get('series')==b.get('series'))
+        return bool(a and b) and (a.get('canonicalId', a['id']) == b.get('canonicalId', b['id']) or
+                                  bool(a.get('series')) and a.get('series') == b.get('series'))
     def recalculate(self,run):
         if not isinstance(run,dict) or run.get('packKey')!=self.pack_key:raise APIError('Only complete rounds from the default pool can enter the leaderboard.')
         mode=run.get('mode');seed=run.get('seed')
@@ -251,11 +263,11 @@ class Community:
                         questions=game['questions'][i];refs=game['characterRefs'][i];entries=answer['entries']
                         if len(questions)!=4 or len(refs)!=4 or len(entries)!=4:raise ValueError()
                         for anime_id,ref,entry in zip(questions,refs,entries):
-                            anime=self.catalog[anime_id];character=next(c for c in anime['characters'] if c['id']==ref)
+                            anime=self.anime[anime_id];character=next(c for c in anime['characters'] if c['id']==ref)
                             total+=2000 if self.match(entry.get('characterValue'),[character['name'],*character.get('aliases',[])]) else 0
                             total+=500 if self.title_match(entry.get('animeValue'),anime) else 0
                     else:
-                        anime=self.catalog[game['questions'][i]]
+                        anime=self.anime[game['questions'][i]]
                         if category in {'opening','ending'} and not anime.get(category):raise ValueError()
                         if category=='screenshot' and not anime.get('screenshots'):raise ValueError()
                         if category=='anidle':
@@ -263,7 +275,7 @@ class Community:
                             if type(attempt)!=int or not 1<=attempt<=22:raise ValueError()
                             guesses=game.get('guesses',[])
                             if len(guesses)>attempt or any(type(g.get('attempt'))!=int or not 1<=g['attempt']<=attempt for g in guesses):raise ValueError()
-                            last=self.catalog.get(guesses[-1].get('id')) if guesses else None
+                            last=self.anime.get(guesses[-1].get('id')) if guesses else None
                             correct=self.title_match(answer.get('value'),anime) or bool(last and self.same_series(last,anime) and self.title_match(answer.get('value'),last))
                             if correct and (not last or not self.same_series(last,anime) or guesses[-1]['attempt']!=attempt):raise ValueError()
                             total+=max(0,10000-max(0,attempt-3)*500) if correct else 0

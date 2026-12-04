@@ -23,7 +23,7 @@ import {challengeMode} from '../assets/themed-packs.js';
 import {adjustedDailyStreak, dailyAdjustmentKey, infinityStreak, MAX_STREAK, previousDay, recordInfinityAnswer} from './streaks.js';
 import {fetchAniList, matchAniListIds} from './my-list.js';
 import {answerAchievement, grantAchievements, isPerfect, partyWinner, sameQuestions} from './achievements.js';
-import {CATEGORIES, createSession, totalScore, ARCHIVE_START} from '../core.js';
+import {CATEGORIES, createSession, totalScore, ARCHIVE_START, animeIndex, canonicalAnimeId} from '../core.js';
 
 const validId = (value) => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
 const cleanText = (value, max) =>
@@ -141,7 +141,7 @@ export class CloudService {
   // A stored session is only usable if every anime and character it refers to is still in the current pool
   // (a rebuilt pool can merge films into their show or move a character to another entry).
   playableSession(session) {
-    this.byId ??= new Map(this.pack.anime.map((a) => [a.id, a]));
+    this.byId ??= animeIndex(this.pack);
     return (
       !!session?.games &&
       CATEGORIES.every((c) => {
@@ -395,8 +395,8 @@ export class CloudService {
     const key = 'account:' + actor;
     const existing = (await this.repo.getRuntime(key))?.value?.myList || [];
     if (method === 'GET') {
-      this.byId ??= new Map(this.pack.anime.map((entry) => [entry.id, entry]));
-      return {ids: existing.filter((id) => this.byId.has(id))};
+      this.byId ??= animeIndex(this.pack);
+      return {ids: [...new Set(existing.map((id) => canonicalAnimeId(this.pack, id)).filter((id) => this.byId.has(id)))]};
     }
     check(['import', 'clear'].includes(data.action), 'Choose an AniList import action.');
     const ids = data.action === 'clear' ? [] : matchAniListIds(this.pack.anime, await fetchAniList(
@@ -1075,7 +1075,7 @@ export class CloudService {
     check(await this.repo.isAdmin(actor), 'Administrator access required.', 403);
     const day = today(),
       {session} = await this.dailySet(day),
-      byId = new Map(this.pack.anime.map((a) => [a.id, a]));
+      byId = animeIndex(this.pack);
     const title = (a) => (a ? a.englishTitle || a.alternativeTitle || a.title : 'Unknown anime'),
       song = (m) => (m ? [m.song, m.artist].filter(Boolean).join(' – ') : '');
     // Game order (Screenshots, Characters, Openings, Endings, Anidle); the database does not keep key order.

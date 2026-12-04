@@ -1,9 +1,10 @@
-import {poolCounts, eligible, animeTitles} from './core.js';
+import {poolCounts, eligible, animeTitles, animeIndex} from './core.js';
 const indexes = new WeakMap();
 const lower = (value) => String(value ?? '').toLocaleLowerCase('en');
-export function catalogIndex(entries) {
-  if (indexes.has(entries)) return indexes.get(entries);
-  const byId = new Map(entries.map((a) => [a.id, a]));
+export function catalogIndex(source) {
+  if (indexes.has(source)) return indexes.get(source);
+  const entries = Array.isArray(source) ? source : source.anime;
+  const byId = Array.isArray(source) ? new Map(entries.map((a) => [a.id, a])) : animeIndex(source);
   const makeRecords = (characters) => {
     const seen = new Set();
     return entries
@@ -65,6 +66,6 @@ export function catalogIndex(entries) {
         .map((r) => r.anime);
     },
   };
-  indexes.set(entries, index);
+  indexes.set(source, index);
   return index;
 }

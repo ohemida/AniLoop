@@ -73,7 +73,8 @@ class MyList:
 
     def get(self, user):
         with self.community.db() as db:
-            return {'ids': [item for item in self.saved(db, user['id']) if item in self.community.catalog]}
+            ids = (self.community.redirects.get(item, item) for item in self.saved(db, user['id']))
+            return {'ids': list(dict.fromkeys(item for item in ids if item in self.community.catalog))}
 
     def change(self, user, data):
         uid = user['id']

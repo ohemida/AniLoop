@@ -38,6 +38,7 @@ import {
   roundScore,
   matches,
   animeTitles,
+  canonicalAnimeId,
   compareAnime,
   skipAnidle,
   clueTarget,
@@ -327,7 +328,7 @@ let changingMyList = false;
 let myListNote = '';
 let myListError = '';
 function setMyList(owner, ids) {
-  const found = new Set(ids);
+  const found = new Set(ids.map((id) => canonicalAnimeId(starter, id)));
   const entries = starter.anime.filter(({id}) => found.has(id));
   const signature = Math.floor(rng(entries.map(({id}) => id).join(','))() * 2 ** 32).toString(36);
   myList = {owner, entries, categories: practiceCategories(entries), key: 'my-list:' + signature};
@@ -757,7 +758,11 @@ const isArchive = () => !social.active && state.mode === 'archive' && !!state.pa
 const ids = () => isMyList() ? myList.entries :
   duelUI.active() || challengeUI.active() || social.active || remoteDaily() || remoteInfinity() || (isArchive() && state.pastDay.session.packKey === starter.key)
     ? starter.anime : pack.anime;
-const anime = (id) => catalogIndex(ids()).byId.get(id);
+function animeLookup(entries) {
+  const source = entries === starter?.anime || entries === myList?.entries ? starter : entries === pack?.anime ? pack : entries;
+  return catalogIndex(source).byId;
+}
+const anime = (id) => animeLookup(ids()).get(id);
 const cat = (id) => CATEGORIES.find((c) => c.id === id);
 const isLoop = () => !social.active && state.mode === 'loop';
 // Category loop: endless rounds of a single category (3 questions each, Anidle 1 game).
@@ -972,7 +977,8 @@ function anidleClues(g, target) {
   return `<section class="anidle-clue-panel" aria-label="Anidle clues"><h2>${t('clues')}</h2><div class="clue-panel-content">${cover}<div class="clue-panel-text"><h3>${t('anidle.synopsis')}</h3><p class="synopsis-clue ${g.attempt < 18 ? 'locked' : ''}" data-synopsis-id="${esc(target.id)}">${g.attempt >= 18 ? esc(synopsisText(target)) : `Unlocks in ${18 - g.attempt} guesses`}</p><h3>${t('anidle.popular')}</h3><p class="popular-character-clue ${g.attempt < 22 ? 'locked' : ''}">${g.attempt >= 22 ? esc(target.popularCharacter) : `Unlocks in ${22 - g.attempt} guesses`}</p></div></div></section>`;
 }
 function anidleSummaryView(g, target) {
-  const data = summarizeAnidle(g.guesses, ids(), target);
+  const entries = ids();
+  const data = summarizeAnidle(g.guesses, entries, target, animeLookup(entries));
   const range = (b) =>
     b.exact !== null
       ? [String(b.exact), 'hit']
@@ -1216,15 +1222,15 @@ function dailyGate() {
 }
 /** True when every anime (and character) a session refers to exists in the given library. */
 function sessionAnimeKnown(s, entries) {
-  const index = catalogIndex(entries);
+  const index = animeLookup(entries);
   return CATEGORIES.every((c) => {
     const g = s?.games?.[c.id];
     if (!g || !Array.isArray(g.questions)) return false;
-    if (!g.questions.flat().every((id) => index.byId.has(id))) return false;
+    if (!g.questions.flat().every((id) => index.has(id))) return false;
     return (
       c.id !== 'character' ||
       (g.characterRefs || []).every((refs, r) =>
-        refs.every((ref, i) => index.byId.get(g.questions[r]?.[i])?.characters?.some((x) => x.id === ref)),
+        refs.every((ref, i) => index.get(g.questions[r]?.[i])?.characters?.some((x) => x.id === ref)),
       )
     );
   });
@@ -2542,7 +2548,7 @@ async function submit(form) {
       toast('Choose an anime from the suggestions.');
       return;
     }
-    if (g.guesses.some((x) => x.id === guess.id)) {
+    if (g.guesses.some((x) => sameSeries(anime(x.id), guess))) {
       toast('You have already guessed this anime.');
       return;
     }
@@ -3198,9 +3204,9 @@ const onlineQuestion = {
   user: () => currentUser,
   select: (category) => { selected = category; },
   category: cat,
-  playable: (game, category) => game.questions.flat().every((id) => catalogIndex(starter.anime).byId.has(id)) &&
+  playable: (game, category) => game.questions.flat().every((id) => animeLookup(starter.anime).has(id)) &&
     (category !== 'character' || game.characterRefs[0].every((ref, i) =>
-      catalogIndex(starter.anime).byId.get(game.questions[0][i])?.characters.some((character) => character.id === ref))),
+      animeLookup(starter.anime).get(game.questions[0][i])?.characters?.some((character) => character.id === ref))),
   question: (game, category) => ({screenshot: screenshotView, character: characterView,
     opening: musicView, ending: musicView, anidle: anidleView})[category](game),
   // Correct answer, the player's answer and points of a finished single-question game (end-of-run overviews).
