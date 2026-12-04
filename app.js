@@ -1286,6 +1286,48 @@ function prepareVideo() {
   }
   if (video.readyState >= 1) ready();
 }
+// Top bar: related pages share one entry and switch with tabs on the page, like the Shop's own tabs.
+const NAV_GROUPS = [
+  {label: 'Overview', pages: [['home', 'Overview']]},
+  {label: 'Statistics', pages: [['stats', 'Statistics']]},
+  {
+    label: 'Compete',
+    pages: [
+      ['leaderboard', 'Leaderboards'],
+      ['duel', 'Duels'],
+    ],
+  },
+  {
+    label: 'Social',
+    pages: [
+      ['friends', 'Friends'],
+      ['rooms', 'Party rooms'],
+    ],
+  },
+  {
+    label: 'Shop',
+    pages: [
+      ['appearance', 'Shop'],
+      ['rewards', 'Daily rewards'],
+    ],
+  },
+];
+const navMemory = {};
+function navGroup() {
+  const page = view === 'room' ? 'rooms' : view;
+  return NAV_GROUPS.find(({pages}) => pages.some(([id]) => id === page));
+}
+function subnav() {
+  const group = navGroup();
+  if (!group || group.pages.length < 2) return '';
+  const page = view === 'room' ? 'rooms' : view;
+  navMemory[group.label] = page;
+  return `<nav class="appearance-tabs page-subnav" aria-label="${esc(localize(group.label))}">${group.pages
+    .map(([id, label]) =>
+      button(id, localize(label), id === page ? 'selected' : '', id === page ? 'aria-current="page"' : ''),
+    )
+    .join('')}</nav>`;
+}
 function shell(content) {
   const s = session(),
     count = completedCount(s);
@@ -1309,20 +1351,14 @@ function shell(content) {
         view === 'game' && selected === c.id ? 'active' : '',
       );
     },
-  ).join('')}</nav><div class="sidebar-links">${[
-    ['home', 'Overview'],
-    ['stats', 'Statistics'],
-    ['leaderboard', 'Leaderboards'],
-    ['duel', 'Duels'],
-    ['friends', 'Friends'],
-    ['rooms', 'Party rooms'],
-    ['rewards', 'Daily rewards'],
-    ['appearance', 'Shop'],
-  ]
-    .map(([id, label]) => button(id, label, view === id ? 'active' : ''))
-    .join(
-      '',
-    )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end">${headerStreak()}<button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? esc(t('account.settings', {username: shownUser().username})) : t('sign.in.create')}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}">${avatarMarkup(shownUser()?.username, ownProfileUrl(), esc, ownLook().frame, {variant: 'avatar', initials: shownUser() ? undefined : 'You'})}${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : `<span class="account-signin">${t('sign.in')}</span>`}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${duelUI.active() ? 'Duel progress saved on the server' : social.active ? 'Room progress saved on the server' : remoteDaily() ? 'Daily progress saved on your account' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span></footer>`;
+  ).join('')}</nav><div class="sidebar-links">${NAV_GROUPS.map(({label, pages}) => {
+    const active = navGroup()?.pages === pages;
+    // A group opens the page last visited in it, so "Compete" returns to Duels after a Duel.
+    const target = pages.some(([id]) => id === navMemory[label]) ? navMemory[label] : pages[0][0];
+    return button(target, localize(label), active ? 'active' : '');
+  }).join(
+    '',
+  )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end">${headerStreak()}<button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? esc(t('account.settings', {username: shownUser().username})) : t('sign.in.create')}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}">${avatarMarkup(shownUser()?.username, ownProfileUrl(), esc, ownLook().frame, {variant: 'avatar', initials: shownUser() ? undefined : 'You'})}${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : `<span class="account-signin">${t('sign.in')}</span>`}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${subnav()}${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${duelUI.active() ? 'Duel progress saved on the server' : social.active ? 'Room progress saved on the server' : remoteDaily() ? 'Daily progress saved on your account' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span></footer>`;
 }
 function sidebarProgress(s, count) {
   if (isLoop()) {
@@ -3553,6 +3589,7 @@ const appearance = createAppearance({
   rewards: () => social.rewards,
   setRewards: (value) => social.setRewards(value),
   freezeCount: () => dailyStreak()?.freeze?.owned ?? null,
+  freezeExpires: () => dailyStreak()?.freeze?.expires || [],
   refreshStreaks,
   refreshRewards: () => social.refresh(),
   api: communityAPI,

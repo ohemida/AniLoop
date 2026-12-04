@@ -32,16 +32,30 @@ export function dailyStreak(days, day, adjustment = null, coveredDays = []) {
   return {day, current, best, atRisk: current > 0 && !completedToday, completedToday};
 }
 
-// Freezes only protect days on or after the day they were bought, so a missed day can't be rescued afterwards.
-// `boughtOn` holds one purchase day per owned freeze; older records without it count as bought long ago.
+// Freezes only protect days on or after the day they were bought, so a missed day can't be rescued afterwards,
+// and each one expires `expiresAfterDays` after its purchase. `boughtOn` holds one purchase day per owned freeze.
+// Records from before purchase days were stored count as bought on the release day.
+const LEGACY_PURCHASE = '2026-12-04';
+const addDays = (day, count) => new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
+export const freezeExpiry = (bought) => addDays(bought, freezeItem.expiresAfterDays);
+/** A freeze bought on `bought` covers the days `bought` … expiry - 1. */
+const freezeCovers = (bought, date) => bought <= date && date < freezeExpiry(bought);
 export const freezePurchases = (freeze) =>
-  [...(freeze.boughtOn || []), ...Array(Math.max(0, freeze.owned - (freeze.boughtOn || []).length)).fill('0000-00-00')]
+  [
+    ...(freeze.boughtOn || []),
+    ...Array(Math.max(0, freeze.owned - (freeze.boughtOn || []).length)).fill(LEGACY_PURCHASE),
+  ]
     .sort()
     .slice(0, freeze.owned);
+/** Purchase days of the freezes still usable on `day`. */
+export const activeFreezes = (freeze, day) => freezePurchases(freeze).filter((bought) => freezeExpiry(bought) > day);
+/** Purchase days worth keeping on `day`: active ones plus any that could still cover a recent missed day. */
+export const keptFreezes = (freeze, day) =>
+  freezePurchases(freeze).filter((bought) => freezeExpiry(bought) > addDays(day, -freezeItem.cap));
 
 export function freezeGap(days, day, adjustment, freeze) {
-  if (!freeze.owned || adjustment?.anchor >= day) return {covered: [], boughtOn: freezePurchases(freeze)};
-  const none = {covered: [], boughtOn: freezePurchases(freeze)};
+  const none = {covered: [], boughtOn: activeFreezes(freeze, day)};
+  if (!freeze.owned || adjustment?.anchor >= day) return none;
   const last = days
     .filter((date) => date < day)
     .sort()
@@ -55,15 +69,15 @@ export function freezeGap(days, day, adjustment, freeze) {
   for (let date = nextDay(start); date < day; date = nextDay(date)) {
     if (!freeze.coveredDays.includes(date)) daysToCover.push(date);
   }
-  // Use the oldest eligible freeze for each missed day; if any day can't be covered, the streak breaks and
-  // no freeze is spent.
-  const left = [...none.boughtOn];
+  // Use the oldest freeze that was valid on each missed day (it may have expired since); if any day can't be
+  // covered, the streak breaks and no freeze is spent.
+  const left = freezePurchases(freeze);
   for (const date of daysToCover) {
-    const index = left.findIndex((bought) => bought <= date);
+    const index = left.findIndex((bought) => freezeCovers(bought, date));
     if (index < 0) return none;
     left.splice(index, 1);
   }
-  return {covered: daysToCover, boughtOn: left};
+  return {covered: daysToCover, boughtOn: left.filter((bought) => freezeExpiry(bought) > day)};
 }
 
 export async function adjustedDailyStreak(repository, tx, actor, day, completeToday = false) {
@@ -78,12 +92,12 @@ export async function adjustedDailyStreak(repository, tx, actor, day, completeTo
   const {covered, boughtOn} = freezeGap(days, day, adjustment, freeze);
   const coveredDays = [...freeze.coveredDays, ...covered];
   const streak = dailyStreak(days, day, adjustment, coveredDays);
-  if (covered.length) {
-    const lastUse = {id: covered.at(-1), streak: streak.current};
-    await tx.put(key, {owned: freeze.owned - covered.length, boughtOn, coveredDays, lastUse}, actor);
-    return {...streak, freeze: {owned: freeze.owned - covered.length, lastUse}};
-  }
-  return saved ? {...streak, freeze: {owned: freeze.owned, lastUse: freeze.lastUse}} : streak;
+  const lastUse = covered.length ? {id: covered.at(-1), streak: streak.current} : freeze.lastUse;
+  // Save when a freeze was used or one expired, so the stored count matches what the player sees.
+  if (covered.length || boughtOn.length !== freeze.owned)
+    await tx.put(key, {owned: boughtOn.length, boughtOn, coveredDays, ...(lastUse ? {lastUse} : {})}, actor);
+  if (!saved) return streak;
+  return {...streak, freeze: {owned: boughtOn.length, lastUse, expires: boughtOn.map(freezeExpiry)}};
 }
 
 export function infinityStreak(record) {

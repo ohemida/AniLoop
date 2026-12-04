@@ -24,7 +24,9 @@ import {
   adjustedDailyStreak,
   dailyAdjustmentKey,
   dailyFreezeKey,
-  freezePurchases,
+  activeFreezes,
+  freezeExpiry,
+  keptFreezes,
   emptyFreeze,
   infinityStreak,
   MAX_STREAK,
@@ -695,13 +697,16 @@ export class CloudService {
         const [account, saved] = await Promise.all([tx.get('account:' + actor), tx.get(key)]);
         const a = account || newAccount();
         const freeze = saved || emptyFreeze();
-        check(freeze.owned < freezeItem.cap, 'You can hold at most two streak freezes.', 409);
+        const active = activeFreezes(freeze, today());
+        check(active.length < freezeItem.cap, 'You can hold at most two streak freezes.', 409);
         check(a.shards >= freezeItem.price, 'Not enough Loop Shards.');
         a.shards -= freezeItem.price;
-        const owned = freeze.owned + 1;
-        await tx.put(key, {...freeze, owned, boughtOn: [...freezePurchases(freeze), today()]}, actor);
+        // Keep a freeze that expired today but may still cover yesterday; the next streak check uses or drops it.
+        const boughtOn = [...keptFreezes(freeze, today()), today()];
+        await tx.put(key, {...freeze, owned: boughtOn.length, boughtOn}, actor);
         await tx.put('account:' + actor, a, actor);
-        return {rewards: rewards(a), freeze: {owned}};
+        const usable = [...active, today()];
+        return {rewards: rewards(a), freeze: {owned: usable.length, expires: usable.map(freezeExpiry)}};
       });
     }
     const def = COSMETICS.find((c) => c.id === item),

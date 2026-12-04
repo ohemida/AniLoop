@@ -89,6 +89,17 @@ class DailyTests(unittest.TestCase):
         self.finish()
         self.assertEqual(self.daily.status(self.user)['daily']['current'], 2)
 
+    def test_freeze_expires_after_thirty_days(self):
+        self.finish()
+        with self.community.db() as db:
+            db.execute('UPDATE wallets SET shards=800 WHERE user_id=1')
+        self.daily.rewards.cosmetic(self.user, 'streak-freeze')
+        self.day += timedelta(days=29)
+        self.assertEqual(self.daily.status(self.user)['daily']['freeze']['owned'], 1)
+        self.day += timedelta(days=1)
+        self.assertEqual(self.daily.status(self.user)['daily']['freeze']['owned'], 0)
+        self.assertEqual(self.daily.rewards.cosmetic(self.user, 'streak-freeze')['freeze']['owned'], 1)
+
     def test_freeze_bought_after_a_missed_day_does_not_rescue_it(self):
         self.finish()
         with self.community.db() as db:

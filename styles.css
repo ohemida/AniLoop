@@ -11509,3 +11509,15 @@ dialog.scene-dialog .dialog-head {
     overflow-wrap: anywhere;
   }
 }
+
+/* Tabs that switch between related pages of one top-bar entry (Compete, Social, Shop). */
+.page .page-subnav {
+  justify-content: flex-start;
+  gap: 22px;
+  margin-bottom: 18px;
+}
+.page .page-subnav button {
+  padding: 8px 0 12px;
+  font-weight: 600;
+  box-shadow: none;
+}

@@ -101,15 +101,17 @@ class Rewards:
         with self.community.db() as db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT owned,bought FROM daily_freezes WHERE user_id=?', (uid,)).fetchone()
-            owned = row['owned'] if row else 0
-            bought = json.loads(row['bought']) if row else []
-            # A freeze only protects days from its purchase day on (see daily.freeze_gap).
-            bought = sorted(bought + ['0000-00-00'] * max(0, owned - len(bought)))[:owned] + [self.today().isoformat()]
-            if owned >= self.freeze_offer['cap']:
+            from daily import active_freezes, freeze_expiry
+            # Only unexpired freezes count; each covers days from its purchase day until it expires.
+            bought = active_freezes(row['owned'], json.loads(row['bought']), self.today()) if row else []
+            if len(bought) >= self.freeze_offer['cap']:
                 raise APIError('You can hold at most two streak freezes.', 409)
+            bought.append(self.today().isoformat())
             price = self.freeze_offer['price']
             if db.execute('UPDATE wallets SET shards=shards-? WHERE user_id=? AND shards>=?', (price, uid, price)).rowcount != 1:
                 raise APIError('Not enough Loop Shards.')
-            db.execute('''INSERT INTO daily_freezes(user_id,owned,bought) VALUES(?,1,?)
-                ON CONFLICT(user_id) DO UPDATE SET owned=owned+1,bought=excluded.bought''', (uid, json.dumps(bought)))
-            return {'rewards': self.summary(db, user), 'freeze': {'owned': owned + 1}}
+            db.execute('''INSERT INTO daily_freezes(user_id,owned,bought) VALUES(?,?,?)
+                ON CONFLICT(user_id) DO UPDATE SET owned=excluded.owned,bought=excluded.bought''',
+                       (uid, len(bought), json.dumps(bought)))
+            return {'rewards': self.summary(db, user),
+                    'freeze': {'owned': len(bought), 'expires': [freeze_expiry(value) for value in bought]}}

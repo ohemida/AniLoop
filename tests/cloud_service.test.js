@@ -942,6 +942,35 @@ test('a freeze bought after a missed day cannot rescue that day', async () => {
   assert.deepEqual(repo.docs.get('daily-streak-freeze:' + users.one).value.coveredDays, []);
 });
 
+test('streak freezes expire 30 days after purchase', async () => {
+  const repo = new FakeRepo(),
+    api = new CloudService(repo, pack);
+  const today = new Date().toISOString().slice(0, 10);
+  const back = (days) => new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
+  const freezeDoc = (actor) => repo.docs.get('daily-streak-freeze:' + actor).value;
+  // users.one: one freeze from 31 days ago (expired) and one from 10 days ago, no missed day.
+  repo.scores.push({actor: users.one, mode: 'daily', seed: back(1)});
+  await api.adminAction(users.one, {action: 'set-shards', userId: users.one, shards: 1200});
+  await api.cosmetic(users.one, 'streak-freeze', false);
+  await api.cosmetic(users.one, 'streak-freeze', false);
+  freezeDoc(users.one).boughtOn = [back(31), back(10)];
+  const streak = (await api.accountStreaks(users.one)).daily;
+  assert.equal(streak.freeze.owned, 1);
+  assert.deepEqual(freezeDoc(users.one).boughtOn, [back(10)]);
+  // The expired one no longer counts toward the cap of two.
+  const bought = await api.cosmetic(users.one, 'streak-freeze', false);
+  assert.equal(bought.freeze.owned, 2);
+  // users.two: a freeze that expires today still covers yesterday's missed Daily.
+  repo.scores.push({actor: users.two, mode: 'daily', seed: back(2)});
+  await api.adminAction(users.one, {action: 'set-shards', userId: users.two, shards: 400});
+  await api.cosmetic(users.two, 'streak-freeze', false);
+  freezeDoc(users.two).boughtOn = [back(30)];
+  const saved = (await api.accountStreaks(users.two)).daily;
+  assert.equal(saved.current, 1);
+  assert.equal(saved.freeze.owned, 0);
+  assert.deepEqual(freezeDoc(users.two).coveredDays, [back(1)]);
+});
+
 test('server-scored Infinity streak survives reload and resets on a wrong answer', async () => {
   const repo = new FakeRepo();
   const api = new CloudService(repo, pack);
