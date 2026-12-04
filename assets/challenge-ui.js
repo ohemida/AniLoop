@@ -56,7 +56,7 @@ export function createChallengeUI(ctx) {
     if (!run?.overview) return '';
     return `<section class="run-overview" aria-label="Overview"><h2>Overview</h2><div class="run-overview-scroll"><table class="run-overview-table"><thead><tr><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">You</th></tr></thead><tbody>${run.overview.map((row, i) => {
       const cell = ctx.answerCell(row.game, row.category);
-      return `<tr><th scope="row">${i + 1}. ${esc(localize(ctx.category(row.category).name))}</th><td>${cell.correct}</td><td><strong>${fmt(cell.score)}</strong><small>${cell.given}</small></td></tr>`;
+      return `<tr><th scope="row">${i + 1}. ${esc(localize(ctx.category(row.category).name))}</th><td>${cell.correct}</td><td><strong>${fmt(cell.score)}</strong><div class="ov-given">${cell.given}</div></td></tr>`;
     }).join('')}</tbody><tfoot><tr><th scope="row" colspan="2">Total</th><td><strong>${fmt(run.score)}</strong></td></tr></tfoot></table></div></section>`;
   }
 

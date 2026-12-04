@@ -128,7 +128,7 @@ export function createDuelUI(ctx) {
     return `<section class="run-overview" aria-label="Duel overview"><h2>Overview</h2><div class="run-overview-scroll"><table class="run-overview-table"><thead><tr><th scope="col">Question</th><th scope="col">Answer</th>${players.map((p) => `<th scope="col">${esc(p.username)}${p.id === ctx.user()?.id ? ' <small class="subtle">(you)</small>' : ''}</th>`).join('')}</tr></thead><tbody>${match.review.map((row, i) => {
       const cells = players.map((p) => ctx.answerCell(row.games[p.id], row.category));
       const best = Math.max(...cells.map((c) => c.score));
-      return `<tr><th scope="row">${i + 1}. ${esc(localize(ctx.category(row.category).name))}</th><td>${cells[0].correct}</td>${cells.map((c) => `<td class="${c.score && c.score === best ? 'is-best' : ''}"><strong>${fmt(c.score)}</strong><small>${c.given}</small></td>`).join('')}</tr>`;
+      return `<tr><th scope="row">${i + 1}. ${esc(localize(ctx.category(row.category).name))}</th><td>${cells[0].correct}</td>${cells.map((c) => `<td class="${c.score && c.score === best ? 'is-best' : ''}"><strong>${fmt(c.score)}</strong><div class="ov-given">${c.given}</div></td>`).join('')}</tr>`;
     }).join('')}</tbody><tfoot><tr><th scope="row" colspan="2">Total</th>${players.map((p) => `<td><strong>${fmt(p.score)}</strong></td>`).join('')}</tr></tfoot></table></div></section>`;
   }
 

@@ -3207,19 +3207,29 @@ const onlineQuestion = {
   answerCell: (game, category) => {
     const score = game.scores?.[0] || 0,
       answer = game.answers?.[0] || {};
+    const mark = (ok, text) => `<span class="${ok ? 'ov-ok' : 'ov-miss'}">${ok ? '✓' : '✗'} ${text}</span>`;
     if (category === 'character') {
-      const names = game.questions[0].map((id, i) =>
-        anime(id)?.characters?.find((c) => c.id === game.characterRefs[0][i])?.name || '?');
+      // One line per character, in the same order in every column: name and anime are graded separately.
       const entries = answer.entries || [];
-      const given = entries.map((e, i) => `<span class="${e.character ? 'ok' : 'miss'}">${esc(e.characterValue || '—')}</span>`).join(', ');
-      return {score, correct: esc(names.join(', ')),
-        given: `${entries.filter((e) => e.character).length}/4 · ${given || '—'}`};
+      const correct = game.questions[0].map((id, i) => {
+        const a = anime(id);
+        const name = a?.characters?.find((c) => c.id === game.characterRefs[0][i])?.name || '?';
+        return `<li><strong>${esc(name)}</strong><small>${a ? esc(libraryTitle(a)) : '?'}</small></li>`;
+      });
+      const given = game.questions[0].map((_, i) => {
+        const e = entries[i] || {};
+        return `<li>${mark(e.character, esc(e.characterValue || 'no name'))}${mark(e.anime, esc(e.animeValue || 'no anime'))}</li>`;
+      });
+      const names = entries.filter((e) => e.character).length,
+        titles = entries.filter((e) => e.anime).length;
+      return {score, correct: `<strong class="ov-spacer" aria-hidden="true">&nbsp;</strong><span class="ov-note">Character · anime</span><ol class="ov-characters">${correct.join('')}</ol>`,
+        given: `<span class="ov-note">${names}/4 names · ${titles}/4 anime</span><ol class="ov-characters">${given.join('')}</ol>`};
     }
     const target = anime(game.questions[0]);
     const given = category === 'anidle'
       ? (score ? `Solved in ${game.attempt} ${game.attempt === 1 ? 'guess' : 'guesses'}` : 'Not solved')
       : answer.value ? esc(answer.value) : '—';
-    return {score, correct: target ? titleMarkup(target) : '—', given: `<span class="${score ? 'ok' : 'miss'}">${given}</span>`};
+    return {score, correct: target ? titleMarkup(target) : '—', given: mark(score > 0, given)};
   },
   // Score and answer of a finished single-question game (Packs, Hardcore), with the caller's next button.
   result: (game, category, actions = '') => {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CloudService} from '../cloud/service.js';
 import {CATEGORIES,createSession} from '../core.js';
-import {GameError} from '../cloud/engine.js';
+import {COSMETICS, GameError} from '../cloud/engine.js';
 import {CloudRepository} from '../cloud/store.js';
 import {dailyStreak} from '../cloud/streaks.js';
 
@@ -267,7 +267,7 @@ test('administrators can give and take cosmetics, adjust shards and moderate pic
  assert.equal(repo.docs.get('account:'+users.two).value.pictureStatus,'approved');
  await api.adminAction(users.one,{action:'remove-picture',userId:users.two});assert.equal(repo.docs.get('account:'+users.two).value.picture,null);
  await assert.rejects(api.adminAction(users.two,{action:'grant-item',userId:users.two,item:'galaxy'}),/Administrator access required/);
- await assert.rejects(api.adminAction(users.one,{action:'set-admin',userId:users.one,admin:false}),/your own/);
+ await assert.rejects(api.adminAction(users.one,{action:'set-admin',userId:users.two,admin:true}),/Only the owner/);
 });
 
 test('administrators can see today’s daily answers, players cannot',async()=>{
@@ -561,4 +561,35 @@ test('Duel time settings use separate queues, ratings and an end-of-match overvi
   await api.duel(users.one);
   assert.equal(repo.docs.get('duel-bullet-rating:' + users.one).value.played, 1);
   assert.equal(repo.docs.get('duel-rating:' + users.one).value.played, 1);
+});
+
+test('administrators can give every cosmetic of one type or of all types', async () => {
+  const repo = new FakeRepo(), api = new CloudService(repo, pack);
+  repo.docs.set('account:' + users.two, {value: {shards: 0, equipped: 'classic', owned: ['galaxy'], claims: [], scores: []}, revision: 1, owner: users.two});
+  const frames = COSMETICS.filter((c) => c.type === 'frame').map((c) => c.id);
+  const result = await api.adminAction(users.one, {action: 'grant-all', userId: users.two, type: 'frame'});
+  assert.equal(result.added, frames.length - 1);
+  let owned = repo.docs.get('account:' + users.two).value.owned;
+  assert.deepEqual([...owned].sort(), [...frames].sort());
+  await api.adminAction(users.one, {action: 'grant-all', userId: users.two, type: 'all'});
+  owned = repo.docs.get('account:' + users.two).value.owned;
+  assert.deepEqual([...owned].sort(), COSMETICS.map((c) => c.id).sort());
+  assert.equal((await api.adminAction(users.one, {action: 'grant-all', userId: users.two, type: 'all'})).added, 0);
+  await assert.rejects(api.adminAction(users.one, {action: 'grant-all', userId: users.two, type: 'nope'}), /Unknown cosmetic type/);
+  await assert.rejects(api.adminAction(users.two, {action: 'grant-all', userId: users.two, type: 'all'}), /Administrator access required/);
+});
+
+test('only the owner can promote and demote administrators', async () => {
+  const repo = new FakeRepo(), api = new CloudService(repo, pack, {owners: [users.one, 'not-an-id']});
+  const calls = [];
+  repo.mutate = async (method, path, body) => calls.push([method, path, body]);
+  repo.admins.add(users.two);
+  await api.adminAction(users.one, {action: 'set-admin', userId: users.two, admin: false});
+  assert.deepEqual(calls.at(-1)[0], 'DELETE');
+  await api.adminAction(users.one, {action: 'set-admin', userId: users.two, admin: true});
+  assert.deepEqual(calls.at(-1), ['POST', '/rest/v1/aniloop_admins?on_conflict=user_id', {user_id: users.two}]);
+  await assert.rejects(api.adminAction(users.one, {action: 'set-admin', userId: users.one, admin: false}), /owner always keeps/);
+  // Another admin cannot change roles, not even their own.
+  await assert.rejects(api.adminAction(users.two, {action: 'set-admin', userId: users.one, admin: false}), /Only the owner/);
+  await assert.rejects(api.adminAction(users.two, {action: 'set-admin', userId: users.two, admin: false}), /Only the owner/);
 });

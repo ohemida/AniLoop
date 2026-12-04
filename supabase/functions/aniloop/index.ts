@@ -70,6 +70,7 @@ const service = new CloudService(repository, pool, {
   moderateImage,
   reminders: {publicKey: vapid.publicKey, sender: vapid.privateKey && reminderKey ? sendReminder : null},
   moderationConfigured: !!openaiKey,
+  owners: (Deno.env.get('ANILOOP_OWNER_ID') || '').split(',').map((id) => id.trim()).filter(Boolean),
 });
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), {

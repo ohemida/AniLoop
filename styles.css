@@ -11052,16 +11052,54 @@ dialog.scene-dialog .dialog-head {
 .run-overview-table td strong {
   display: block;
 }
-.run-overview-table td small {
-  display: block;
-  color: var(--muted, #aaa1af);
+.run-overview-table .ov-given {
   margin-top: 2px;
+  font-size: 0.85rem;
 }
-.run-overview-table .ok {
+.run-overview-table .ov-spacer {
+  visibility: hidden;
+}
+.run-overview-table .ov-ok {
   color: #7ee2a8;
 }
-.run-overview-table .miss {
+.run-overview-table .ov-miss {
   color: #ff8a8a;
+}
+.run-overview-table .ov-note {
+  display: block;
+  color: var(--muted, #aaa1af);
+  font-size: 0.75rem;
+  margin-top: 2px;
+}
+/* Character rows line up across the answer and player columns: two lines per character. */
+.ov-characters {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.ov-characters li {
+  display: flex;
+  flex-direction: column;
+  min-height: 2.9em;
+  padding: 4px 0;
+  line-height: 1.35;
+  border-top: 1px dashed var(--line, #2c2530);
+}
+.ov-characters li:first-child {
+  border-top: 0;
+}
+.ov-characters li > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 28ch;
+}
+.ov-characters small {
+  color: var(--muted, #aaa1af);
+  font-size: 0.78rem;
+}
+.run-overview-table td .ov-characters span {
+  font-size: 0.8rem;
 }
 .run-overview-table td.is-best strong {
   color: var(--accent);

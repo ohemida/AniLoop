@@ -134,6 +134,8 @@ function overview() {
     card.append(node('strong', fmt(value)), node('span', label));
     box.append(card);
   }
+  if (!data.ownerConfigured)
+    box.append(node('p', 'Admin roles are locked: set the Edge Function secret ANILOOP_OWNER_ID to the owner’s account id to promote or remove admins here.', 'muted small'));
   const filter = document.querySelector('#filter-state');
   filter.className = 'filter-state ' + (data.moderation === 'configured' ? 'ok' : 'warn');
   filter.textContent =
@@ -225,8 +227,30 @@ function playerCard(player) {
       'ghost',
     ),
   );
+  // Give everything of one type, or everything at once.
+  const bulk = node('div', null, 'row admin-grant-all');
+  const types = data.cosmeticTypes || {};
+  const groups = [
+    ['frame', 'frames'],
+    ['title', 'titles'],
+    ['name', 'name colours'],
+    ['banner', 'banners'],
+    ['effect', 'effects'],
+  ].filter(([type]) => Object.values(types).includes(type));
+  bulk.append(
+    node('label', 'Give all'),
+    ...groups.map(([type, label]) =>
+      btn(label, (b) =>
+        write({action: 'grant-all', userId: player.id, type}, b, (r) => `Gave ${player.username} all ${label} (${fmt(r.added)} new).`),
+      'ghost'),
+    ),
+    btn('Everything', (b) =>
+      write({action: 'grant-all', userId: player.id, type: 'all'}, b, (r) => `Gave ${player.username} every cosmetic (${fmt(r.added)} new).`),
+    ),
+  );
   body.append(
     items,
+    bulk,
     node(
       'p',
       `Owns ${player.owned.length} item(s): ${player.owned.join(', ') || 'none'} · Frame: ${player.frame}`,
@@ -249,7 +273,8 @@ function playerCard(player) {
   body.append(rename);
   const tools = node('div', null, 'row wrap');
   tools.append(node('label', 'Tools'));
-  tools.append(
+  // Only the owner can promote or demote administrators; the owner cannot be demoted.
+  if (data.isOwner && !player.isOwner) tools.append(
     btn(
       player.role === 'admin' ? 'Remove admin' : 'Make admin',
       (b) => {
@@ -260,7 +285,7 @@ function playerCard(player) {
         )
           write({action: 'set-admin', userId: player.id, admin: player.role !== 'admin'}, b);
       },
-      player.isSelf && player.role === 'admin' ? 'ghost hidden' : 'ghost',
+      'ghost',
     ),
   );
   tools.append(

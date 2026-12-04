@@ -95,6 +95,8 @@ export class CloudService {
     this.moderateImage = options.moderateImage || null;
     this.aniListFetch = options.aniListFetch || fetch;
     this.moderationConfigured = options.moderationConfigured ?? !!this.moderateImage;
+    // Owner accounts (by user id, never by username): only they can give or remove administrator access.
+    this.owners = new Set((options.owners || []).filter(validId));
   }
   // The daily seed is an HMAC of the date with a server secret, so nobody can
   // compute today's questions without an account (no private-tab replays).
@@ -1144,7 +1146,10 @@ export class CloudService {
     return {
       accountCount: profiles.length,
       moderation: this.moderationConfigured ? 'configured' : 'not-configured',
+      isOwner: this.owners.has(actor),
+      ownerConfigured: this.owners.size > 0,
       cosmetics: COSMETICS.map((c) => c.id),
+      cosmeticTypes: Object.fromEntries(COSMETICS.map((c) => [c.id, c.type])),
       players: profiles.map((p) => {
         const b = brief.get(p.id) || {};
         return {
@@ -1154,6 +1159,7 @@ export class CloudService {
           shards: balance.get(p.id) || 0,
           role: admins.some((a) => a.user_id === p.id) ? 'admin' : 'none',
           isSelf: p.id === actor,
+          isOwner: this.owners.has(p.id),
           pictureStatus: b.hasPicture ? b.pictureStatus || 'private' : null,
           ...lookOf(b),
           owned: Array.isArray(b.owned) ? b.owned : [],
@@ -1297,6 +1303,18 @@ export class CloudService {
         return result;
       });
     };
+    // Give every cosmetic of one type (frames, titles, …) or of all types at once.
+    if (payload.action === 'grant-all') {
+      const items = COSMETICS.filter((c) => payload.type === 'all' || c.type === payload.type).map((c) => c.id);
+      check(items.length, 'Unknown cosmetic type.');
+      return account((a) => {
+        a.owned = Array.isArray(a.owned) ? a.owned : [];
+        const added = items.filter((id) => !a.owned.includes(id));
+        a.owned.push(...added);
+        a.slots = normalizeSlots(a.slots);
+        return {ok: true, added: added.length};
+      });
+    }
     if (payload.action === 'grant-item' || payload.action === 'revoke-item') {
       const def = COSMETICS.find((c) => c.id === payload.item);
       check(def, 'Unknown cosmetic.');
@@ -1386,7 +1404,8 @@ export class CloudService {
     }
     if (payload.action === 'set-admin') {
       check(validId(target) && typeof payload.admin === 'boolean', 'Choose a player.');
-      check(target !== actor || payload.admin, 'You cannot remove your own administrator access.');
+      check(this.owners.has(actor), 'Only the owner can give or remove administrator access.', 403);
+      check(!this.owners.has(target), 'The owner always keeps administrator access.');
       check(typeof this.repo.mutate === 'function', 'Not available here.');
       if (payload.admin)
         await this.repo.mutate('POST', '/rest/v1/aniloop_admins?on_conflict=user_id', {user_id: target}).catch((e) => {
