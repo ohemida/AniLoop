@@ -44,7 +44,9 @@ test('worker serves the offline shell under /AniLoop/ and shows a push without o
     ANILOOP_SHELL: {version: 'test', files: ['index.html', 'app.js?v=123']},
     registration: {scope, showNotification: async (...args) => { push = args; }},
     addEventListener: (name, callback) => { callbacks[name] = callback; },
+    skipWaiting: async () => { skipped = true; },
   };
+  let skipped = false;
   const source = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   runInNewContext(source, {
     self, importScripts() {}, URL, Request, Response,
@@ -54,6 +56,7 @@ test('worker serves the offline shell under /AniLoop/ and shows a push without o
   let response;
   callbacks.install({waitUntil: (promise) => { response = promise; }});
   await response;
+  assert.equal(skipped, true, 'a new worker takes over without waiting for tabs to close');
   callbacks.fetch({request: {method: 'GET', mode: 'navigate', url: scope, headers: new Headers()},
     respondWith: (promise) => { response = promise; }});
   assert.equal(await (await response).text(), scope + 'index.html');

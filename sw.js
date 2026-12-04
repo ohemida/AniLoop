@@ -16,9 +16,10 @@ const fallback = new Map([...files.keys()].map((file) => {
 const index = new URL('index.html', base).href;
 
 self.addEventListener('install', (event) => {
+  // Take over right away: otherwise an old worker keeps serving the old pool until every AniLoop tab is closed.
   event.waitUntil(caches.open(cacheName).then((cache) =>
     cache.addAll([...files.keys()].map((file) => new Request(file, {cache: 'reload'}))),
-  ));
+  ).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
