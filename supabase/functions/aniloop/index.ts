@@ -197,6 +197,7 @@ Deno.serve(async (request) => {
       '/api/admin/daily',
       '/api/daily',
       '/api/daily/archive',
+      '/api/daily/stats',
       '/api/streaks',
       '/api/wrapped',
       '/api/infinity',
@@ -258,7 +259,8 @@ Deno.serve(async (request) => {
     }
     const {token, user} = await identity(request),
       actor = user?.id || null;
-    const protectedRoute = route !== '/api/config' && route !== '/api/account' && !route.startsWith('/api/leaderboard');
+    const publicRoute = ['/api/config', '/api/account', '/api/daily/archive', '/api/daily/stats'].includes(route);
+    const protectedRoute = !publicRoute && !route.startsWith('/api/leaderboard');
     if (protectedRoute && !actor) throw new GameError('Sign in to continue.', 401);
     if (actor) {
       const profile = await repository.profile(actor);

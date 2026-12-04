@@ -365,5 +365,10 @@
   "anidle.column.tags": "Tags",
   "anidle.help.related": "O âmbar indica uma tag relacionada ou uma dica próxima.",
   "pool.meta.scenes": "{count} cenas",
-  "pool.meta.characters": "{count} personagens"
+  "pool.meta.characters": "{count} personagens",
+  "daily.stats.only": "Só {percent}% acertaram",
+  "daily.stats.got": "{percent}% acertaram",
+  "daily.stats.guesses": "Seus palpites: {yours} · média {average}",
+  "daily.stats.beat": "Você superou {percent}% dos jogadores",
+  "daily.stats.share": "Anidle: {guesses} palpites (média {average})"
 }

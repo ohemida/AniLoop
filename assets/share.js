@@ -35,7 +35,7 @@ function numberOfDay(day) {
   return count >= 1 ? count : null;
 }
 
-export function shareResult(session, {day, streak, practice = false, number = (value) => String(value)} = {}) {
+export function shareResult(session, {day, streak, practice = false, number = (value) => String(value), averageAnidle = null} = {}) {
   const dailyNumber = numberOfDay(day);
   const title = session.mode === 'daily'
     ? (dailyNumber && !practice ? t('share.daily', {day: number(dailyNumber)}) : 'AniLoop · ' + t(practice ? 'daily.practice' : 'daily'))
@@ -55,9 +55,12 @@ export function shareResult(session, {day, streak, practice = false, number = (v
   const maximum = number(categories.reduce((sum, {max}) => sum + max, 0));
   const notes = [t('share.points', {count: points + '/' + maximum})];
   if (session.mode === 'daily' && !practice && Number.isSafeInteger(streak)) notes.push(t('share.streak', {count: number(streak)}));
+  const anidle = rows.find((row) => row.guesses !== null);
+  const comparison = anidle && Number.isFinite(averageAnidle)
+    ? [t('daily.stats.share', {guesses: number(anidle.guesses), average: number(averageAnidle)})] : [];
   const text = [title, ...rows.map(({name, blocks, guesses}) =>
     name + ' ' + blocks.map((value) => GLYPHS[value]).join('') + (guesses === null ? '' : ' ' + t('share.guesses', {count: number(guesses)}))),
-    notes.join(' · ')].join('\n');
+    ...comparison, notes.join(' · ')].join('\n');
   return {title, rows, points: notes[0], streak: notes[1], text, url: URL, copy: text + '\n' + URL};
 }
 

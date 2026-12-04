@@ -365,5 +365,10 @@
   "anidle.column.tags": "Etiquetas",
   "anidle.help.related": "El ámbar indica una etiqueta relacionada o una pista cercana.",
   "pool.meta.scenes": "{count} escenas",
-  "pool.meta.characters": "{count} personajes"
+  "pool.meta.characters": "{count} personajes",
+  "daily.stats.only": "Solo el {percent}% acertó",
+  "daily.stats.got": "El {percent}% acertó",
+  "daily.stats.guesses": "Tus intentos: {yours} · media {average}",
+  "daily.stats.beat": "Superaste al {percent}% de los jugadores",
+  "daily.stats.share": "Anidle: {guesses} intentos (media {average})"
 }

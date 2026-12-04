@@ -80,9 +80,10 @@ class Handler(SimpleHTTPRequestHandler):
                 if picture is None:raise APIError('No profile picture.',404)
                 self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Content-Length',str(len(picture)));self.end_headers();return BytesIO(picture)
             except APIError as error:self.json_error(error.status,error.message);return None
-        if route in {'/api/admin','/api/account','/api/account/export','/api/leaderboard','/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/daily/archive','/api/streaks','/api/infinity','/api/achievements','/api/my-list','/api/duel','/api/reminders','/api/challenge','/api/wrapped'}:
+        if route in {'/api/daily/stats','/api/admin','/api/account','/api/account/export','/api/leaderboard','/api/rooms/current','/api/rooms/view','/api/rewards','/api/friends','/api/daily','/api/daily/archive','/api/streaks','/api/infinity','/api/achievements','/api/my-list','/api/duel','/api/reminders','/api/challenge','/api/wrapped'}:
             try:
-                if route=='/api/admin':result=self.server.community.admin_summary(self.authenticated_user())
+                if route=='/api/daily/stats':result={'stats':None}
+                elif route=='/api/admin':result=self.server.community.admin_summary(self.authenticated_user())
                 elif route=='/api/account':
                     user=self.authenticated_user()
                     result={'user':dict(user,isAdmin=self.server.community.is_admin(user),hasPicture=bool(self.server.community.picture(user))) if user else None}

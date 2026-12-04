@@ -28,14 +28,14 @@ export class CloudRepository {
     return data;
   }
   // PATCH / DELETE / plain INSERT for administrator tools (service role only).
-  async mutate(method, path, payload) {
+  async mutate(method, path, payload, prefer = 'return=minimal') {
     const response = await this.fetcher(this.url + path, {
       method,
       headers: {
         apikey: this.secret,
         Authorization: 'Bearer ' + this.secret,
         'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
+        Prefer: prefer,
       },
       ...(payload === undefined ? {} : {body: JSON.stringify(payload)}),
     });
@@ -106,6 +106,23 @@ export class CloudRepository {
           limit: String(limit),
         }),
     );
+  }
+  async dailyResults(prefix) {
+    const results = [];
+    const params = new URLSearchParams({select: 'key,value', order: 'key.asc', limit: '1000'});
+    let after;
+    for (;;) {
+      const prefixFilter = 'key.like.' + prefix + '*';
+      params.set('and', '(' + prefixFilter + (after ? ',key.gt.' + after : '') + ')');
+      const page = await this.request('/rest/v1/aniloop_runtime?' + params);
+      if (!page.length) return results;
+      for (const row of page) results.push(row.value);
+      after = page.at(-1).key;
+    }
+  }
+  async cacheRuntime(key, value) {
+    return this.mutate('POST', '/rest/v1/aniloop_runtime?on_conflict=key', {key, value},
+      'resolution=merge-duplicates,return=minimal');
   }
   async wrappedRows(actor, from, to) {
     const rows = [];

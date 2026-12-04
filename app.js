@@ -10,6 +10,7 @@ import {renderShareImage, shareResult} from './assets/share.js';
 import {getLanguage, initLanguage, languageOptions, localize, saveLanguage, t} from './assets/i18n.js';
 import {attachShortcuts} from './assets/shortcuts.js';
 import {groupAnidleTags} from './assets/anidle-tags.js';
+import {createDailyStats, percentileBelow} from './assets/daily-stats.js';
 import achievementCatalogue from './assets/achievement-catalogue.json' with {type: 'json'};
 import {createCloudRuntime} from './assets/cloud-runtime.js';
 import {readRoute, routeHash} from './assets/navigation.js';
@@ -495,7 +496,36 @@ function currentShare() {
     streak: dailyStreak()?.current ?? 0,
     practice: s.mode === 'daily' && !remoteDaily(),
     number: fmt,
+    averageAnidle: currentDailyStats()?.anidle.averageGuesses,
   });
+}
+function dailyStatsDay() {
+  if (isArchive()) return state.pastDay.original !== false ? state.pastDay.day : null;
+  return remoteDaily() && cloudDaily.finished ? cloudDaily.day : null;
+}
+const fetchDailyStats = createDailyStats(communityAPI, (day) => {
+  if (day === dailyStatsDay() && ['home', 'game'].includes(view)) render();
+});
+function currentDailyStats() {
+  const day = dailyStatsDay();
+  return day ? fetchDailyStats(day) : null;
+}
+function questionDailyStats(category, index, guesses) {
+  const stats = currentDailyStats();
+  const question = stats?.questions[category]?.[index];
+  if (!question) return '';
+  const got = t(question.any < 25 ? 'daily.stats.only' : 'daily.stats.got', {percent: fmt(question.any)});
+  const average = category === 'anidle' ? stats.anidle.averageGuesses : null;
+  const comparesGuesses = Number.isFinite(average)
+    ? ' · ' + t('daily.stats.guesses', {yours: fmt(guesses || 0), average: fmt(average)}) : '';
+  return '<p class="daily-compare"><span class="daily-compare-meter" aria-hidden="true"><i style="width:' +
+    question.any + '%"></i></span><span>' + esc(got + comparesGuesses) + '</span></p>';
+}
+function dailyOverall(session) {
+  const stats = currentDailyStats();
+  return stats ? '<p class="daily-compare">' + esc(t('daily.stats.beat', {
+    percent: fmt(percentileBelow(stats, totalScore(session))),
+  })) + '</p>' : '';
 }
 function shareActions() {
   return button('share', 'Share result', 'btn') + button('share-image', 'Download image', 'btn secondary small');
@@ -967,7 +997,7 @@ function categorySummary(g) {
                   ? `<audio controls preload="none" src="${esc(m.audio)}" aria-label="${esc(m.song || 'Music clip')}"></audio>`
                   : ''
             }</div></div>`
-      }</article>`;
+      }${questionDailyStats(selected, r, g.guesses.length)}</article>`;
     })
     .join(
       '',
@@ -1322,7 +1352,7 @@ function dashboard() {
     first = CATEGORIES.find((c) => !s.games[c.id].done),
     infinity = state.mode === 'infinity',
     covers = (isMyList() ? myList.entries : pack.anime).filter((a) => a.cover).slice(0, 8);
-  return `${modeToolbar()}${count === 5 ? `<div class="completion"><div><h2>${t("game.finish")}</h2><p>${fmt(totalScore(s))} of 100,000 points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p></div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : shareActions()}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? t('infinity.quiz') : t(remoteDaily() ? 'daily' : 'daily.practice')}</span><h1>${t("hub.head")}</h1><p>${t("hub.copy")}</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : ''}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / 100,000 points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${infinity ? `<div class="summary-actions">${nextButton('btn secondary small')}</div>` : `<span class="subtle">${t("daily.reset")}</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${CATEGORIES.map(
+  return `${modeToolbar()}${count === 5 ? `<div class="completion"><div><h2>${t("game.finish")}</h2><p>${fmt(totalScore(s))} of 100,000 points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p>${dailyOverall(s)}</div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : shareActions()}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? t('infinity.quiz') : t(remoteDaily() ? 'daily' : 'daily.practice')}</span><h1>${t("hub.head")}</h1><p>${t("hub.copy")}</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : ''}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / 100,000 points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${infinity ? `<div class="summary-actions">${nextButton('btn secondary small')}</div>` : `<span class="subtle">${t("daily.reset")}</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${CATEGORIES.map(
     (c, index) => {
       const g = s.games[c.id],
         started = g.scores.length || g.guesses.length || g.hints.length;
@@ -1529,7 +1559,7 @@ function resultView(g) {
   const score = g.scores[g.index],
     a = selected === 'character' ? null : anime(g.questions[g.index]),
     answer = g.answers[g.index];
-  return `<div class="result ${score === 0 ? 'wrong' : ''}" role="status"><strong>${t(score === 0 ? 'game.question.done' : 'game.good')}</strong><div class="result-score">${fmt(score)} points</div>${a ? `<p>The answer: <strong>${titleMarkup(a)}</strong></p>` : ''}${answer?.value ? `<p class="subtle">Your answer: ${esc(answer.value)}</p>` : ''}${g.done ? `<p style="margin-top:8px">Category complete: ${fmt(g.scores.reduce((a, b) => a + b, 0))} / ${fmt(cat(selected).max)} points.</p><div class="result-actions">${button('show-overview', 'Overview')}${isLoop() ? button('loop-next', '⟳ Next loop round', 'btn ghost') : nextCategoryButton('btn ghost')}</div>` : button('continue', 'Next question')}</div>`;
+  return `<div class="result ${score === 0 ? 'wrong' : ''}" role="status"><strong>${t(score === 0 ? 'game.question.done' : 'game.good')}</strong><div class="result-score">${fmt(score)} points</div>${a ? `<p>The answer: <strong>${titleMarkup(a)}</strong></p>` : ''}${answer?.value ? `<p class="subtle">Your answer: ${esc(answer.value)}</p>` : ''}${questionDailyStats(selected, g.index, g.guesses.length)}${g.done ? `<p style="margin-top:8px">Category complete: ${fmt(g.scores.reduce((a, b) => a + b, 0))} / ${fmt(cat(selected).max)} points.</p><div class="result-actions">${button('show-overview', 'Overview')}${isLoop() ? button('loop-next', '⟳ Next loop round', 'btn ghost') : nextCategoryButton('btn ghost')}</div>` : button('continue', 'Next question')}</div>`;
 }
 function statsView() {
   return statistics.view();

@@ -11275,6 +11275,31 @@ dialog.scene-dialog .dialog-head {
   margin: 0;
   border-bottom: 1px solid var(--line);
 }
+.daily-compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin-block: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 16px);
+  padding: 5px 9px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.daily-compare-meter {
+  display: block;
+  width: 52px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+.daily-compare-meter i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
 .anidle-table {
   min-width: 0;
 }

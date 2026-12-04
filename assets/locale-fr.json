@@ -365,5 +365,10 @@
   "anidle.column.tags": "Tags",
   "anidle.help.related": "L’ambre indique une tag associée ou un indice proche.",
   "pool.meta.scenes": "{count} scènes",
-  "pool.meta.characters": "{count} personnages"
+  "pool.meta.characters": "{count} personnages",
+  "daily.stats.only": "Seuls {percent} % ont trouvé",
+  "daily.stats.got": "{percent} % ont trouvé",
+  "daily.stats.guesses": "Vos essais : {yours} · moyenne {average}",
+  "daily.stats.beat": "Vous avez dépassé {percent} % des joueurs",
+  "daily.stats.share": "Anidle : {guesses} essais (moy. {average})"
 }

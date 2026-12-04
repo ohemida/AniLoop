@@ -14,11 +14,12 @@ test('daily share includes results, guesses, number and streak without exposing 
     anidle: {scores: [10000], guesses: [{id: 'secret guess'}], answers: [{attempt: 1, correct: true}]},
     opening: {scores: []}, ending: {scores: []},
   }};
-  const result = shareResult(session, {day: '2026-12-03', streak: 12});
+  const result = shareResult(session, {day: '2026-12-03', streak: 12, averageAnidle: 9.4});
   assert.match(result.copy, /Daily #3/);
   assert.match(result.copy, /Screenshots 🟩🟨⬛/);
   assert.match(result.copy, /Characters 🟩🟩⬛/);
   assert.match(result.copy, /Anidle 🟩 1\/22 guesses/);
+  assert.match(result.copy, /Anidle 1 guesses \(avg 9\.4\)/);
   assert.match(result.copy, /46000\/100000 points/);
   assert.match(result.copy, /Daily streak 12/);
   assert.match(result.copy, /https:\/\/ohemida\.github\.io\/AniLoop\/$/);

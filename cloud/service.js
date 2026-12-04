@@ -22,6 +22,7 @@ import {Challenges} from './challenges.js';
 import {challengeMode} from '../assets/themed-packs.js';
 import {adjustedDailyStreak, dailyAdjustmentKey, infinityStreak, MAX_STREAK, previousDay, recordInfinityAnswer} from './streaks.js';
 import {fetchAniList, matchAniListIds} from './my-list.js';
+import {dailyResult, dailyResultPrefix, summarizeDailyResults} from './daily-stats.js';
 import {answerAchievement, grantAchievements, isPerfect, partyWinner, sameQuestions} from './achievements.js';
 import {CATEGORIES, createSession, totalScore, ARCHIVE_START, animeIndex, canonicalAnimeId} from '../core.js';
 
@@ -124,6 +125,21 @@ export class CloudService {
     session.seed = day;
     return {day, session, original};
   }
+  async dailyStats(actor, day) {
+    const currentDay = today();
+    check(dayDate(day) && day >= ARCHIVE_START && day <= currentDay, 'Choose a valid Daily date.');
+    if (day === currentDay) {
+      const attempt = actor && (await this.repo.getRuntime('daily:' + actor))?.value;
+      check(attempt?.day === day && attempt.scored, 'Finish today’s Daily to see its stats.', 403);
+    }
+    const key = 'daily-stats:' + day;
+    const cached = (await this.repo.getRuntime(key))?.value;
+    const now = timestamp();
+    if (cached && now - cached.cachedAt < (cached.stats ? 300 : 30)) return {stats: cached.stats};
+    const stats = summarizeDailyResults(await this.repo.dailyResults(dailyResultPrefix(day)));
+    await this.repo.cacheRuntime(key, {cachedAt: now, stats});
+    return {stats};
+  }
   dailyView(record, account = null, earned = 0) {
     const finished = CATEGORIES.every((c) => record.session.games[c.id].done);
     return {
@@ -212,7 +228,10 @@ export class CloudService {
           const breakdown = Object.fromEntries(
             CATEGORIES.map((c) => [c.id, record.session.games[c.id].scores.reduce((a, b) => a + b, 0)]),
           );
-          if (!skipScore) tx.score = {mode: 'daily', seed: day, score, breakdown};
+          if (!skipScore) {
+            tx.score = {mode: 'daily', seed: day, score, breakdown};
+            await tx.put(dailyResultPrefix(day) + actor, dailyResult(record.session), actor);
+          }
           const streak = await this.repo.dailyStreak(actor, day);
           daily = Math.max(streak.best, streak.completedToday ? streak.current : streak.current + 1);
           if (score === 100000) metrics.perfect = 1;
@@ -1006,6 +1025,7 @@ export class CloudService {
     if (route === '/api/config') return {supabaseEnabled: true, gameDataStorage: 'supabase'};
     if (route === '/api/leaderboard') return this.leaderboard(query, actor);
     if (route === '/api/daily/archive') return this.dailyArchive(query.get('day'));
+    if (route === '/api/daily/stats') return this.dailyStats(actor, query.get('day'));
     if (route === '/api/account' && !actor) return {user: null};
     if (route === '/api/bugs') throw new GameError('Bug report intake is not configured yet.', 503);
     if (route === '/api/hints')
@@ -1385,6 +1405,7 @@ export class CloudService {
       await transaction(this.repo, actor, async (tx) => {
         tx.admin = true;
         await tx.remove('daily:' + target);
+        await tx.remove(dailyResultPrefix(day) + target);
       });
       if (typeof this.repo.mutate === 'function')
         await this.repo.mutate(
@@ -1400,6 +1421,8 @@ export class CloudService {
       const params = new URLSearchParams({user_id: 'eq.' + target});
       if (payload.mode !== 'all') params.set('mode', 'eq.' + payload.mode);
       await this.repo.mutate('DELETE', '/rest/v1/aniloop_scores?' + params);
+      if (payload.mode !== 'infinity') await this.repo.mutate('DELETE', '/rest/v1/aniloop_runtime?' +
+        new URLSearchParams({owner_id: 'eq.' + target, key: 'like.daily-result:*'}));
       return {ok: true};
     }
     if (payload.action === 'set-admin') {

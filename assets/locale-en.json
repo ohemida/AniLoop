@@ -365,5 +365,10 @@
   "anidle.column.tags": "Tags",
   "anidle.help.related": "Amber marks a related tag or a close clue.",
   "pool.meta.scenes": "{count} scenes",
-  "pool.meta.characters": "{count} characters"
+  "pool.meta.characters": "{count} characters",
+  "daily.stats.only": "Only {percent}% got this",
+  "daily.stats.got": "{percent}% got this",
+  "daily.stats.guesses": "You took {yours} · average {average}",
+  "daily.stats.beat": "You beat {percent}% of players",
+  "daily.stats.share": "Anidle {guesses} guesses (avg {average})"
 }
