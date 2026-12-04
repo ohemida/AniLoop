@@ -81,8 +81,7 @@ class Community:
         if not user:raise APIError('Sign in to continue.',401)
         action = payload.get('action')
         with self.db() as db:
-            if action != 'read-streaks':
-                db.execute('BEGIN IMMEDIATE')
+            db.execute('BEGIN IMMEDIATE')
             if not db.execute("SELECT 1 FROM account_roles WHERE user_id=? AND role='admin'",(user['id'],)).fetchone():raise APIError('Administrator access required.',403)
             if action in ('read-streaks', 'set-streak'):
                 return self.admin_streak_action(db, user['id'], action, payload)

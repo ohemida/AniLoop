@@ -370,5 +370,15 @@
   "daily.stats.got": "El {percent}% acertó",
   "daily.stats.guesses": "Tus intentos: {yours} · media {average}",
   "daily.stats.beat": "Superaste al {percent}% de los jugadores",
-  "daily.stats.share": "Anidle: {guesses} intentos (media {average})"
+  "daily.stats.share": "Anidle: {guesses} intentos (media {average})",
+  "freeze.title": "Congelador de racha",
+  "freeze.description": "Protege tu racha diaria durante un día perdido. Se usa automáticamente.",
+  "freeze.count": "{count} de {cap} en reserva",
+  "freeze.header": "Congeladores de racha: {count}",
+  "freeze.buy": "Comprar · ◇ {price}",
+  "freeze.used": "Un congelador salvó tu racha de {count} días",
+  "freeze.purchased": "Congelador de racha comprado.",
+  "freeze.error.cap": "Puedes guardar hasta dos congeladores de racha.",
+  "freeze.error.equip": "Los congeladores de racha se usan automáticamente.",
+  "freeze.error.shards": "No tienes suficientes fragmentos de bucle."
 }

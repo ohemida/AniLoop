@@ -370,5 +370,15 @@
   "daily.stats.got": "{percent} % ont trouvé",
   "daily.stats.guesses": "Vos essais : {yours} · moyenne {average}",
   "daily.stats.beat": "Vous avez dépassé {percent} % des joueurs",
-  "daily.stats.share": "Anidle : {guesses} essais (moy. {average})"
+  "daily.stats.share": "Anidle : {guesses} essais (moy. {average})",
+  "freeze.title": "Gel de série",
+  "freeze.description": "Protège votre série quotidienne pendant un jour manqué. Utilisation automatique.",
+  "freeze.count": "{count} / {cap} en réserve",
+  "freeze.header": "Gels de série : {count}",
+  "freeze.buy": "Acheter · ◇ {price}",
+  "freeze.used": "Un gel a sauvé votre série de {count} jours",
+  "freeze.purchased": "Gel de série acheté.",
+  "freeze.error.cap": "Vous pouvez garder jusqu’à deux gels de série.",
+  "freeze.error.equip": "Les gels de série s’utilisent automatiquement.",
+  "freeze.error.shards": "Éclats de boucle insuffisants."
 }

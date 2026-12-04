@@ -274,7 +274,18 @@ const utcDay = () => new Date().toISOString().slice(0, 10);
 let streaks = null;
 let streakRequest = 0;
 let streakCheckedDay = '';
+const seenFreezes = new Map();
 const dailyStreak = () => (streaks?.owner === currentUser?.id ? streaks?.daily : null);
+function toastFreeze(owner, lastUse) {
+  if (!lastUse?.id || !lastUse.streak || seenFreezes.get(owner) === lastUse.id) return;
+  const key = 'aniloop-freeze-seen:' + owner;
+  seenFreezes.set(owner, lastUse.id);
+  try {
+    if (localStorage.getItem(key) === lastUse.id) return;
+    localStorage.setItem(key, lastUse.id);
+  } catch {}
+  toast(t('freeze.used', {count: fmt(lastUse.streak)}));
+}
 async function refreshStreaks() {
   const owner = currentUser?.id;
   if (!owner) return false;
@@ -284,6 +295,7 @@ async function refreshStreaks() {
     const data = await communityAPI('/api/streaks');
     if (currentUser?.id !== owner || request !== streakRequest) return false;
     streaks = {...data, owner};
+    toastFreeze(owner, data.daily.freeze?.lastUse);
     return true;
   } catch {
     return false;
@@ -384,8 +396,9 @@ function headerStreak() {
   if (!currentUser) return '';
   const streak = dailyStreak();
   const days = streak?.current ?? 0;
+  const freezes = streak?.freeze?.owned || 0;
   const label = t('daily.streak', {days: fmt(days), unit: t(days === 1 ? 'day.one' : 'day.many'), status: streak?.atRisk ? t('risk') : ''});
-  return `<span class="header-daily-streak${streak?.atRisk ? ' at-risk' : ''}" role="img" aria-label="${label}" title="${label}"><span aria-hidden="true">🔥</span><strong aria-hidden="true">${fmt(days)}</strong></span>`;
+  return `<span class="header-daily-streak${streak?.atRisk ? ' at-risk' : ''}" role="img" aria-label="${esc(label + ' · ' + t('freeze.header', {count: fmt(freezes)}))}" title="${esc(label)}"><span aria-hidden="true">🔥</span><strong aria-hidden="true">${fmt(days)}</strong><span class="header-freeze" aria-hidden="true">❄ ${fmt(freezes)}</span></span>`;
 }
 let accountChecked = false,
   currentUser = null,
@@ -3188,6 +3201,8 @@ const appearance = createAppearance({
   user: () => shownUser(),
   rewards: () => social.rewards,
   setRewards: (value) => social.setRewards(value),
+  freezeCount: () => dailyStreak()?.freeze?.owned ?? null,
+  refreshStreaks,
   refreshRewards: () => social.refresh(),
   api: communityAPI,
   go,

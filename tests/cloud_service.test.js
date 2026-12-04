@@ -5,7 +5,7 @@ import {CloudService} from '../cloud/service.js';
 import {CATEGORIES,createSession} from '../core.js';
 import {COSMETICS, GameError} from '../cloud/engine.js';
 import {CloudRepository} from '../cloud/store.js';
-import {dailyStreak} from '../cloud/streaks.js';
+import {dailyStreak, previousDay} from '../cloud/streaks.js';
 
 const pack=JSON.parse(readFileSync(new URL('../data/pool.json',import.meta.url)));
 const users={one:'8f27a733-7b4a-43c0-9a58-42f8d513df20',two:'b32bfc2c-96e7-4fc8-9b25-c14e20116eab'};
@@ -16,8 +16,11 @@ class FakeRepo{
  isAdmin(id){return Promise.resolve(this.admins.has(id));}
  getRuntime(key){const row=this.docs.get(key);return Promise.resolve(row?{key,...structuredClone(row)}:null);}
  transaction(actor){return new FakeTransaction(this,actor);}
+ async dailyDates(actor,day){
+  return this.scores.filter(r=>r.actor===actor&&r.mode==='daily'&&r.seed<=day).map(r=>r.seed);
+ }
  async dailyStreak(actor,day,adjustment){
-  return dailyStreak(this.scores.filter(r=>r.actor===actor&&r.mode==='daily').map(r=>r.seed),day,adjustment);
+  return dailyStreak(await this.dailyDates(actor,day),day,adjustment);
  }
  async scoreRows(ids,mode,since){return this.scores.filter(x=>ids.includes(x.user||x.actor||x.user_id)&&x.mode===mode).map(x=>({user_id:x.user||x.actor||x.user_id,score:x.score,created_at:x.created||'2026-01-01T00:00:00Z'}));}
  async request(path,payload){if(path.includes('friend_scores')){const ids=payload.p_ids;return ids.map(id=>({id,bestInfinity:null,infinityRounds:0,daily:[]}));}throw new Error('Unexpected repository request: '+path);}
@@ -391,10 +394,12 @@ test('admin daily answers follow the game order even if storage reorders keys',a
 
 test('streak status uses the authenticated account and server day', async () => {
   const repo = new FakeRepo();
-  repo.dailyStreak = async (id, day) => {
+  repo.dailyDates = async (id, day) => {
     assert.equal(id, users.one);
     assert.equal(day, new Date().toISOString().slice(0, 10));
-    return {day, current: 12, best: 15, atRisk: true, completedToday: false};
+    const dates = [];
+    for (let cursor = previousDay(day); dates.length < 12; cursor = previousDay(cursor)) dates.push(cursor);
+    return dates;
   };
   const api = new CloudService(repo, pack);
   const response = await api.handle(users.one, {}, 'GET', '/api/streaks?userId=' + users.two, null, '');
@@ -456,6 +461,46 @@ test('admins can correct both streaks without publishing scores or granting achi
   const fresh = await api.infinity(users.two);
   assert.deepEqual((await act(fresh, 'opening', 'giveup')).streak, {current: 0, best: 4});
   assert.equal(repo.scores.length, 0);
+});
+
+test('streak freezes cost 400 shards, cap at two and cannot be equipped', async () => {
+  const repo = new FakeRepo(), api = new CloudService(repo, pack);
+  const player = users.two, item = 'streak-freeze';
+  await assert.rejects(api.cosmetic(player, item, false), /Not enough/);
+  await api.adminAction(users.one, {action: 'set-shards', userId: player, shards: 1000});
+  const first = await api.cosmetic(player, item, false);
+  assert.equal(first.rewards.balance, 600);
+  assert.equal(first.freeze.owned, 1);
+  const second = await api.cosmetic(player, item, false);
+  assert.equal(second.rewards.balance, 200);
+  assert.equal(second.freeze.owned, 2);
+  await assert.rejects(api.cosmetic(player, item, false), /at most two/);
+  await assert.rejects(api.cosmetic(player, item, true), /automatically/);
+  assert.deepEqual((await api.rewards(player)).rewards.owned, []);
+});
+
+test('freezes bridge missed days only when covered in full, and concurrent reads spend once', async () => {
+  const repo = new FakeRepo(), api = new CloudService(repo, pack);
+  const today = new Date().toISOString().slice(0, 10), yesterday = previousDay(today);
+  const twoAgo = previousDay(yesterday), threeAgo = previousDay(twoAgo);
+  for (const [actor, day] of [[users.one, twoAgo], [users.two, threeAgo]]) {
+    repo.scores.push({actor, mode: 'daily', seed: day});
+    await api.adminAction(users.one, {action: 'set-shards', userId: actor, shards: 800});
+    await api.cosmetic(actor, 'streak-freeze', false);
+  }
+  const bridged = await Promise.all([api.accountStreaks(users.one), api.accountStreaks(users.one)]);
+  assert.ok(bridged.every(({daily}) => daily.current === 1 && daily.freeze.owned === 0));
+  assert.deepEqual(repo.docs.get('daily-streak-freeze:' + users.one).value.coveredDays, [yesterday]);
+  repo.scores.push({actor: users.one, mode: 'daily', seed: today});
+  assert.equal((await api.accountStreaks(users.one)).daily.current, 2, 'the covered day adds no Daily completion');
+  const gap = (await api.accountStreaks(users.two)).daily;
+  assert.equal(gap.current, 0);
+  assert.equal(gap.freeze.owned, 1);
+  assert.deepEqual(repo.docs.get('daily-streak-freeze:' + users.two).value.coveredDays, []);
+  await api.cosmetic(users.two, 'streak-freeze', false);
+  const double = (await api.accountStreaks(users.two)).daily;
+  assert.equal(double.current, 1);
+  assert.equal(double.freeze.owned, 0);
 });
 
 

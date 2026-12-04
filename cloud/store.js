@@ -188,6 +188,9 @@ export class CloudRepository {
     return this.request('/rest/v1/aniloop_scores?' + params);
   }
   async dailyStreak(actor, day, adjustment = null) {
+    return dailyStreak(await this.dailyDates(actor, day), day, adjustment);
+  }
+  async dailyDates(actor, day) {
     const days = [];
     const params = new URLSearchParams({
       user_id: 'eq.' + actor, mode: 'eq.daily', quiz_day: 'lte.' + day,
@@ -200,7 +203,7 @@ export class CloudRepository {
       for (const row of rows) days.push(row.quiz_day);
       params.set('id', 'gt.' + rows.at(-1).id);
     }
-    return dailyStreak(days, day, adjustment);
+    return days;
   }
   async pendingPictures(limit = 50) {
     return this.request(

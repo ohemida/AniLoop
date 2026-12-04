@@ -1,14 +1,25 @@
 """Once-per-day completion rewards, streak history and cosmetic-only purchases."""
 import time
+import json
 from datetime import datetime,timedelta,timezone,date
 from community import APIError
 from cosmetics import COSMETICS, DEFAULT_SLOTS
+
+def freeze_offer(root):
+    return json.loads((root / 'assets/streak-freeze.json').read_text(encoding='utf-8'))
+
 class Rewards:
     def __init__(self,community):
         self.community=community
+        self.freeze_offer = freeze_offer(community.root)
         with community.db() as db:
             db.executescript('''CREATE TABLE IF NOT EXISTS daily_claims(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,day TEXT NOT NULL,seed TEXT NOT NULL,amount INTEGER NOT NULL,score INTEGER NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user_id,day),UNIQUE(user_id,seed));
-            CREATE TABLE IF NOT EXISTS cosmetics(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,item TEXT NOT NULL,PRIMARY KEY(user_id,item));''')
+            CREATE TABLE IF NOT EXISTS cosmetics(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,item TEXT NOT NULL,PRIMARY KEY(user_id,item));
+            CREATE TABLE IF NOT EXISTS daily_freezes(
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                owned INTEGER NOT NULL CHECK(owned BETWEEN 0 AND 2),
+                covered TEXT NOT NULL DEFAULT '[]', last_used TEXT, last_streak INTEGER
+            );''')
     def today(self):return datetime.now(timezone.utc).date()
     def summary(self,db,user):
         today=self.today();rows=[dict(r) for r in db.execute('SELECT day,amount,score FROM daily_claims WHERE user_id=? ORDER BY day',(user['id'],))]
@@ -46,6 +57,8 @@ class Rewards:
     def cosmetic(self,user,item,equip=False):
         if not isinstance(item, str):
             raise APIError('Unknown cosmetic.')
+        if item == self.freeze_offer['id']:
+            return self.buy_freeze(user, equip)
         definition = COSMETICS.get(item)
         slot = item[:-5] if item.endswith('-none') else None
         clear = equip and slot in DEFAULT_SLOTS
@@ -77,3 +90,20 @@ class Rewards:
                     (uid, definition['type'], item),
                 )
             return {'rewards': self.summary(db, user)}
+
+    def buy_freeze(self, user, equip):
+        if equip:
+            raise APIError('Streak freezes are used automatically.')
+        uid = user['id']
+        with self.community.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT owned FROM daily_freezes WHERE user_id=?', (uid,)).fetchone()
+            owned = row['owned'] if row else 0
+            if owned >= self.freeze_offer['cap']:
+                raise APIError('You can hold at most two streak freezes.', 409)
+            price = self.freeze_offer['price']
+            if db.execute('UPDATE wallets SET shards=shards-? WHERE user_id=? AND shards>=?', (price, uid, price)).rowcount != 1:
+                raise APIError('Not enough Loop Shards.')
+            db.execute('''INSERT INTO daily_freezes(user_id,owned) VALUES(?,1)
+                ON CONFLICT(user_id) DO UPDATE SET owned=owned+1''', (uid,))
+            return {'rewards': self.summary(db, user), 'freeze': {'owned': owned + 1}}

@@ -20,7 +20,8 @@ import {releasedWrappedYear, runningWrappedYear, wrappedPeriod} from '../assets/
 import {Reminders} from './reminders.js';
 import {Challenges} from './challenges.js';
 import {challengeMode} from '../assets/themed-packs.js';
-import {adjustedDailyStreak, dailyAdjustmentKey, infinityStreak, MAX_STREAK, previousDay, recordInfinityAnswer} from './streaks.js';
+import {adjustedDailyStreak, dailyAdjustmentKey, dailyFreezeKey, emptyFreeze, infinityStreak, MAX_STREAK, previousDay, recordInfinityAnswer} from './streaks.js';
+import freezeItem from '../assets/streak-freeze.json' with {type: 'json'};
 import {fetchAniList, matchAniListIds} from './my-list.js';
 import {dailyResult, dailyResultPrefix, summarizeDailyResults} from './daily-stats.js';
 import {answerAchievement, grantAchievements, isPerfect, partyWinner, sameQuestions} from './achievements.js';
@@ -232,8 +233,8 @@ export class CloudService {
             tx.score = {mode: 'daily', seed: day, score, breakdown};
             await tx.put(dailyResultPrefix(day) + actor, dailyResult(record.session), actor);
           }
-          const streak = await this.repo.dailyStreak(actor, day);
-          daily = Math.max(streak.best, streak.completedToday ? streak.current : streak.current + 1);
+          const streak = await adjustedDailyStreak(this.repo, tx, actor, day, true);
+          daily = streak.best;
           if (score === 100000) metrics.perfect = 1;
           account = (await tx.get('account:' + actor)) || newAccount();
           if (!account.claims.some((c) => c.day === day)) {
@@ -306,7 +307,7 @@ export class CloudService {
   }
   async accountStreaks(actor) {
     const [daily, infinity] = await Promise.all([
-      adjustedDailyStreak(this.repo, actor, today()),
+      transaction(this.repo, actor, (tx) => adjustedDailyStreak(this.repo, tx, actor, today())),
       this.repo.getRuntime('infinity:' + actor),
     ]);
     return {daily, infinity: infinityStreak(infinity?.value)};
@@ -628,6 +629,22 @@ export class CloudService {
     });
   }
   async cosmetic(actor, item, equip) {
+    if (item === freezeItem.id) {
+      check(!equip, 'Streak freezes are used automatically.');
+      return transaction(this.repo, actor, async (tx) => {
+        const key = dailyFreezeKey(actor);
+        const [account, saved] = await Promise.all([tx.get('account:' + actor), tx.get(key)]);
+        const a = account || newAccount();
+        const freeze = saved || emptyFreeze();
+        check(freeze.owned < freezeItem.cap, 'You can hold at most two streak freezes.', 409);
+        check(a.shards >= freezeItem.price, 'Not enough Loop Shards.');
+        a.shards -= freezeItem.price;
+        const owned = freeze.owned + 1;
+        await tx.put(key, {...freeze, owned}, actor);
+        await tx.put('account:' + actor, a, actor);
+        return {rewards: rewards(a), freeze: {owned}};
+      });
+    }
     const def = COSMETICS.find((c) => c.id === item),
       clear = typeof item === 'string' ? /^(title|name|banner|effect)-none$/.exec(item) : null;
     check(typeof item === 'string' && (item === 'classic' || def || (equip && clear)), 'Unknown cosmetic.');

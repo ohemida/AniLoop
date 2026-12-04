@@ -8,16 +8,20 @@ from achievements import answer_achievement
 from rooms import CATEGORIES
 
 
-def streak(days, today, adjustment=None):
-    days = sorted({day for day in days if day <= today})
-    completed_today = bool(days and days[-1] == today)
+def streak(days, today, adjustment=None, covered=()):
+    completed = {day for day in days if day <= today}
+    completed_today = today in completed
     anchor = datetime.fromisoformat(adjustment['anchor']).date() if adjustment else None
     if anchor and anchor > today:
         anchor = adjustment = None
     previous = anchor
     current, best = (adjustment['current'], adjustment['best']) if adjustment else (0, 0)
-    for day in days:
+    for day in sorted(completed | {day for day in covered if day <= today}):
         if anchor and day <= anchor:
+            continue
+        if day not in completed:
+            if current and previous and (day - previous).days == 1:
+                previous = day
             continue
         current = current + 1 if previous and (day - previous).days == 1 else 1
         best = max(best, current)
@@ -26,6 +30,23 @@ def streak(days, today, adjustment=None):
         current = 0
     return {'day': today.isoformat(), 'current': current, 'best': best,
             'atRisk': bool(current and not completed_today), 'completedToday': completed_today}
+
+def freeze_gap(days, today, adjustment, owned, covered):
+    if not owned:
+        return []
+    start = max((day for day in days if day < today), default=None)
+    if adjustment:
+        anchor = datetime.fromisoformat(adjustment['anchor']).date()
+        if anchor < today and (start is None or anchor > start):
+            start = anchor
+    if start is None or not streak(days, start, adjustment, covered)['current']:
+        return []
+    missed = (today - start).days - 1
+    if not 1 <= missed <= 2:
+        return []
+    needed = [start + timedelta(days=offset) for offset in range(1, missed + 1)
+              if start + timedelta(days=offset) not in covered]
+    return needed if len(needed) <= owned else []
 
 
 class Daily:
@@ -51,20 +72,38 @@ class Daily:
 
     def status(self, user):
         with self.community.db() as db:
+            db.execute('BEGIN IMMEDIATE')
             return {'daily': self.display_streak(db, user['id'], self.today())}
 
     @staticmethod
-    def completed_streak(db, uid, today, adjustment=None):
+    def completed_dates(db, uid, today):
         rows = db.execute("SELECT seed FROM scores WHERE user_id=? AND mode='daily' AND seed<=?",
                           (uid, today.isoformat()))
-        days = [datetime.fromisoformat(row['seed']).date() for row in rows]
-        return streak(days, today, adjustment)
+        return [datetime.fromisoformat(row['seed']).date() for row in rows]
+
+    @staticmethod
+    def completed_streak(db, uid, today, adjustment=None):
+        return streak(Daily.completed_dates(db, uid, today), today, adjustment)
 
     @staticmethod
     def display_streak(db, uid, today):
         adjustment = db.execute("SELECT current,best,anchor FROM streak_adjustments WHERE user_id=? AND mode='daily'",
                                 (uid,)).fetchone()
-        return Daily.completed_streak(db, uid, today, adjustment)
+        days = Daily.completed_dates(db, uid, today)
+        freeze = db.execute('SELECT owned,covered,last_used,last_streak FROM daily_freezes WHERE user_id=?', (uid,)).fetchone()
+        if not freeze:
+            return streak(days, today, adjustment)
+        covered = [datetime.fromisoformat(value).date() for value in json.loads(freeze['covered'])]
+        used = freeze_gap(days, today, adjustment, freeze['owned'], covered)
+        owned = freeze['owned'] - len(used)
+        result = streak(days, today, adjustment, covered + used)
+        last_use = {'id': freeze['last_used'], 'streak': freeze['last_streak']} if freeze['last_used'] else None
+        if used:
+            last_use = {'id': used[-1].isoformat(), 'streak': result['current']}
+            db.execute('UPDATE daily_freezes SET owned=?,covered=?,last_used=?,last_streak=? WHERE user_id=?',
+                       (owned, json.dumps([day.isoformat() for day in covered + used]),
+                        last_use['id'], last_use['streak'], uid))
+        return {**result, 'freeze': {'owned': owned, 'lastUse': last_use}}
 
     def daily_set(self, db, day, original):
         row = db.execute('SELECT session,original FROM daily_sets WHERE day=?', (day,)).fetchone()
@@ -135,7 +174,7 @@ class Daily:
                 breakdown = {category: sum(game['scores']) for category, game in session['games'].items()}
                 db.execute("INSERT INTO scores(user_id,mode,seed,score,breakdown,created) VALUES(?,'daily',?,?,?,?) ON CONFLICT(user_id,mode,seed) DO NOTHING",
                            (uid, day, result['score'], json.dumps(breakdown), int(time.time())))
-                highest['daily'] = self.completed_streak(db, uid, today)['best']
+                highest['daily'] = self.display_streak(db, uid, today)['best']
                 if result['score'] == 100000:
                     metrics['perfect'] = 1
             result['unlocked'] = self.community.achievements.grant(db, uid, add=metrics, highest=highest)

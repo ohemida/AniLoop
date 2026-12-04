@@ -1,3 +1,4 @@
+import freezeOffer from './streak-freeze.json' with {type: 'json'};
 import {t, localize} from './i18n.js';
 import {runtimeConfig} from './runtime-config.js';
 import {FRAMES, avatarMarkup} from './avatar.js';
@@ -723,10 +724,17 @@ export function createAppearance(ctx) {
       : '';
     return `<section class="appearance-section"><div class="appearance-section-head"><div><h2>${t('appearance.scene')}</h2><p>Start with an original backdrop or bring an image of your own.</p></div><span class="appearance-free">${shared ? 'Saved with your account' : t('stats.saved')}</span></div><div class="background-collection">${BACKGROUNDS.map((b) => `<button type="button" class="background-option ${prefs.background === b.id ? 'is-selected' : ''}" data-action="appearance:background:${b.id}" aria-pressed="${prefs.background === b.id}"><span class="background-sample backdrop-${b.id}"></span><strong>${b.name}</strong><small>${prefs.background === b.id ? '✓ Selected' : b.description}</small></button>`).join('')}${upload ? `<button type="button" class="background-option ${prefs.background === 'custom' ? 'is-selected' : ''}" data-action="appearance:background:custom" aria-pressed="${prefs.background === 'custom'}"><span class="background-sample backdrop-custom"></span><strong>Your image</strong><small>${esc(upload.name)}</small></button>` : ''}</div><div class="background-upload"><div><h3>${t('appearance.space')}</h3><p>PNG, JPEG, or WebP, up to 8 MB. Images are resized for faster loading${shared ? ' and saved privately with your account, so they follow you to other devices. Only you can see them.' : ' and stay in this browser.'}</p></div><label class="btn secondary ${busy ? 'is-disabled' : ''}" for="appearance-background-file">${busy ? 'Preparing image…' : upload ? 'Replace image' : 'Upload image'}</label><input type="file" id="appearance-background-file" accept="image/png,image/jpeg,image/webp" ${busy ? 'disabled' : ''}>${upload ? btn('appearance:remove-upload', 'Remove upload', 'btn ghost small', busy ? 'disabled' : '') : ''}</div><div class="background-settings"><div class="background-dim-field"><label for="appearance-dim">Dim background <output id="appearance-dim-value">${prefs.dim}%</output></label><input id="appearance-dim" class="range" type="range" min="35" max="90" step="5" value="${prefs.dim}" style="${dimStyle}"><p>Keep the page readable while letting your background show through.</p></div></div>${fit}</section>`;
   }
+  function freezeView() {
+    const owned = ctx.freezeCount?.() || 0;
+    const disabled = busy || owned >= freezeOffer.cap || !wallet() || wallet().balance < freezeOffer.price;
+    const count = t('freeze.count', {count: fmt(owned), cap: fmt(freezeOffer.cap)});
+    const buy = t('freeze.buy', {price: fmt(freezeOffer.price)});
+    return `<section class="appearance-section freeze-offer"><div><h2><span aria-hidden="true">❄</span> ${t('freeze.title')}</h2><p>${t('freeze.description')}</p></div><div><span class="subtle">${count}</span>${ctx.user() ? btn('appearance:buy:' + freezeOffer.id, buy, 'btn secondary small', disabled ? 'disabled' : '') : btn('login', 'Sign in', 'btn ghost small')}</div></section>`;
+  }
   function view() {
     const selected = itemDef(preview) || {...FRAMES[0], type: 'frame'},
       look = previewLook(selected);
-    return `<section class="appearance-heading"><div><span class="mode-label">${t('shop')}</span><h1>${t('appearance.yours')}</h1><p>Spend Loop Shards on frames, titles, name colours, banners and effects. Your friends see them next to your name.</p></div>${btn('rewards', 'Daily rewards', 'btn ghost small')}</section><div class="appearance-layout"><aside class="appearance-showcase"><div class="profile-showcase${bannerClass(look)}"><span class="showcase-caption">Your profile preview</span><div class="profile-showcase-avatar">${avatar(selected.type === 'frame' ? selected.id : equipped(), 'large')}</div><h2 class="showcase-name">${nameMarkup(ctx.user()?.username || 'Your anime alias', look, esc)}</h2><p>Your next great guess starts here.</p><span class="showcase-frame-name">${esc(selected.name)}</span><div class="showcase-action">${itemAction(selected, false)}</div></div><div class="appearance-wallet"><span>Loop Shards</span><strong>${ctx.user() ? (loading && !wallet() ? '…' : '◇ ' + fmt(wallet()?.balance || 0)) : '◇ 0'}</strong><p>${ctx.user() ? 'Finish daily quizzes and claim your rewards to collect new frames.' : 'Create an account to earn shards through daily play.'}</p>${btn(ctx.user() ? 'rewards' : 'register', ctx.user() ? 'Earn more shards' : 'Create account', 'btn ghost small')}</div><p class="appearance-local-note">${shared ? 'Themes, backdrops, cosmetics and your uploaded background are saved with your account.' : 'Themes and uploaded backgrounds are personal to this browser. Owned frames stay with your account.'}</p></aside><div class="appearance-workspace"><div class="appearance-tabs" role="group" aria-label="Shop sections">${TAB_GROUPS.map((g) => btn('appearance:tab:' + g.id, g.label, tab === g.id ? 'selected' : '', 'aria-pressed="' + (tab === g.id) + '"')).join('')}</div>${error ? `<p class="media-error" role="alert">${esc(error)}</p>` : ''}${status ? `<p class="appearance-status" role="status">${esc(status)}</p>` : ''}${tabGroup(
+    return `<section class="appearance-heading"><div><span class="mode-label">${t('shop')}</span><h1>${t('appearance.yours')}</h1><p>Spend Loop Shards on frames, titles, name colours, banners and effects. Your friends see them next to your name.</p></div>${btn('rewards', 'Daily rewards', 'btn ghost small')}</section><div class="appearance-layout"><aside class="appearance-showcase"><div class="profile-showcase${bannerClass(look)}"><span class="showcase-caption">Your profile preview</span><div class="profile-showcase-avatar">${avatar(selected.type === 'frame' ? selected.id : equipped(), 'large')}</div><h2 class="showcase-name">${nameMarkup(ctx.user()?.username || 'Your anime alias', look, esc)}</h2><p>Your next great guess starts here.</p><span class="showcase-frame-name">${esc(selected.name)}</span><div class="showcase-action">${itemAction(selected, false)}</div></div><div class="appearance-wallet"><span>Loop Shards</span><strong>${ctx.user() ? (loading && !wallet() ? '…' : '◇ ' + fmt(wallet()?.balance || 0)) : '◇ 0'}</strong><p>${ctx.user() ? 'Finish daily quizzes and claim your rewards to collect new frames.' : 'Create an account to earn shards through daily play.'}</p>${btn(ctx.user() ? 'rewards' : 'register', ctx.user() ? 'Earn more shards' : 'Create account', 'btn ghost small')}</div><p class="appearance-local-note">${shared ? 'Themes, backdrops, cosmetics and your uploaded background are saved with your account.' : 'Themes and uploaded backgrounds are personal to this browser. Owned frames stay with your account.'}</p></aside><div class="appearance-workspace"><div class="appearance-tabs" role="group" aria-label="Shop sections">${TAB_GROUPS.map((g) => btn('appearance:tab:' + g.id, g.label, tab === g.id ? 'selected' : '', 'aria-pressed="' + (tab === g.id) + '"')).join('')}</div>${error ? `<p class="media-error" role="alert">${esc(error)}</p>` : ''}${status ? `<p class="appearance-status" role="status">${esc(status)}</p>` : ''}${tab === 'frames' ? freezeView() : ''}${tabGroup(
       tab,
     )
       .views.map((id, i) => sectionView(id, i === 0))
@@ -750,7 +758,7 @@ export function createAppearance(ctx) {
         try {
           await ctx.refreshRewards();
         } catch (cause) {
-          error = cause.message;
+          error = localize(cause.message);
         } finally {
           loading = false;
           preview = equipped();
@@ -919,20 +927,25 @@ export function createAppearance(ctx) {
         try {
           const result = await ctx.api('/api/rewards/' + operation, {item: id});
           setRewards(result.rewards);
-          const def = itemDef(id);
-          if (!/-none$/.test(id)) preview = id;
-          status = /-none$/.test(id)
-            ? 'Removed from your profile.'
-            : operation === 'buy'
-              ? `${def?.name || 'Item'} unlocked and equipped.`
-              : `${def?.name || 'Item'} equipped.`;
+          if (id === freezeOffer.id) {
+            await ctx.refreshStreaks();
+            status = t('freeze.purchased');
+          } else {
+            const def = itemDef(id);
+            if (!/-none$/.test(id)) preview = id;
+            status = /-none$/.test(id)
+              ? 'Removed from your profile.'
+              : operation === 'buy'
+                ? `${def?.name || 'Item'} unlocked and equipped.`
+                : `${def?.name || 'Item'} equipped.`;
+          }
         } finally {
           busy = false;
         }
       }
       refreshPage();
     } catch (cause) {
-      error = cause.message;
+      error = localize(cause.message);
       refreshPage();
     }
     return true;
@@ -1012,7 +1025,7 @@ export function createAppearance(ctx) {
       else setPreferences({inGame: target.checked});
       refreshPage();
     } catch (cause) {
-      error = cause.message;
+      error = localize(cause.message);
       refreshPage();
     }
     return true;

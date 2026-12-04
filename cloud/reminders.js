@@ -1,5 +1,6 @@
 import {check, today} from './engine.js';
 import {adjustedDailyStreak} from './streaks.js';
+import {transaction} from './store.js';
 
 const hosts = /^(?:fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)+push\.apple\.com|(?:[a-z0-9-]+\.)+(?:notify|wns)\.windows\.com)$/i;
 
@@ -58,7 +59,7 @@ export class Reminders {
         id: 'eq.' + row.id, user_id: 'eq.' + row.user_id, lease_until: 'eq.' + row.lease_until,
       });
       try {
-        const daily = await adjustedDailyStreak(this.repo, row.user_id, day);
+        const daily = await transaction(this.repo, row.user_id, (tx) => adjustedDailyStreak(this.repo, tx, row.user_id, day));
         const body = pushBody(daily);
         const status = body ? await this.sender(row.subscription, body) : 204;
         if ([404, 410].includes(status)) await this.repo.mutate('DELETE', rowPath);

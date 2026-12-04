@@ -11275,6 +11275,24 @@ dialog.scene-dialog .dialog-head {
   margin: 0;
   border-bottom: 1px solid var(--line);
 }
+.header-freeze {
+  padding-inline-start: 5px;
+  border-inline-start: 1px solid var(--line);
+  white-space: nowrap;
+}
+.freeze-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+.freeze-offer > :last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .daily-compare {
   display: flex;
   flex-wrap: wrap;

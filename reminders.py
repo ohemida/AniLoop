@@ -111,6 +111,7 @@ class Reminders:
         for row in rows:
             try:
                 with self.community.db() as db:
+                    db.execute('BEGIN IMMEDIATE')
                     body = push_body(self.daily.display_streak(db, row['user_id'], day))
                 status = self.sender(json.loads(row['subscription']), body) if body else 204
                 match = (row['id'], row['user_id'], lease)

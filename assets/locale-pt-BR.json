@@ -370,5 +370,15 @@
   "daily.stats.got": "{percent}% acertaram",
   "daily.stats.guesses": "Seus palpites: {yours} · média {average}",
   "daily.stats.beat": "Você superou {percent}% dos jogadores",
-  "daily.stats.share": "Anidle: {guesses} palpites (média {average})"
+  "daily.stats.share": "Anidle: {guesses} palpites (média {average})",
+  "freeze.title": "Proteção de sequência",
+  "freeze.description": "Protege sua sequência do desafio diário por um dia perdido. Usada automaticamente.",
+  "freeze.count": "{count} de {cap} em reserva",
+  "freeze.header": "Proteções de sequência: {count}",
+  "freeze.buy": "Comprar · ◇ {price}",
+  "freeze.used": "Uma proteção salvou sua sequência de {count} dias",
+  "freeze.purchased": "Proteção de sequência comprada.",
+  "freeze.error.cap": "Você pode guardar até duas proteções de sequência.",
+  "freeze.error.equip": "As proteções de sequência são usadas automaticamente.",
+  "freeze.error.shards": "Fragmentos de Loop insuficientes."
 }

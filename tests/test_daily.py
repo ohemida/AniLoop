@@ -67,11 +67,26 @@ class DailyTests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT COUNT(*) FROM scores').fetchone()[0], 0)
         result = self.finish()
         self.assertEqual(result['earned'], 100)
-        self.assertEqual(result['unlocked'], [])
+        self.assertIn('daily-7', result['unlocked'])
         self.assertEqual(self.daily.status(self.user)['daily']['current'], 9)
         self.day += timedelta(days=2)
         expired = self.daily.status(self.user)['daily']
         self.assertEqual((expired['current'], expired['best']), (0, 12))
+
+    def test_freeze_is_a_consumable_and_does_not_count_as_a_completed_day(self):
+        wallet = self.daily.rewards
+        with self.assertRaisesRegex(APIError, 'Not enough'):
+            wallet.cosmetic(self.user, 'streak-freeze')
+        self.finish()
+        with self.community.db() as db:
+            db.execute('UPDATE wallets SET shards=800 WHERE user_id=1')
+        self.assertEqual(wallet.cosmetic(self.user, 'streak-freeze')['freeze']['owned'], 1)
+        self.day += timedelta(days=2)
+        protected = self.daily.status(self.user)['daily']
+        self.assertEqual((protected['current'], protected['freeze']['owned']), (1, 0))
+        self.assertEqual(self.daily.status(self.user)['daily'], protected)
+        self.finish()
+        self.assertEqual(self.daily.status(self.user)['daily']['current'], 2)
 
     def test_streak_counts_only_completed_daily_results_and_survives_a_gap(self):
         one = self.finish()

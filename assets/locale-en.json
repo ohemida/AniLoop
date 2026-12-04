@@ -370,5 +370,15 @@
   "daily.stats.got": "{percent}% got this",
   "daily.stats.guesses": "You took {yours} · average {average}",
   "daily.stats.beat": "You beat {percent}% of players",
-  "daily.stats.share": "Anidle {guesses} guesses (avg {average})"
+  "daily.stats.share": "Anidle {guesses} guesses (avg {average})",
+  "freeze.title": "Streak freeze",
+  "freeze.description": "Protects your Daily streak for one missed day. Used automatically.",
+  "freeze.count": "{count} / {cap} held",
+  "freeze.header": "Streak freezes held: {count}",
+  "freeze.buy": "Buy · ◇ {price}",
+  "freeze.used": "A streak freeze saved your {count}-day streak",
+  "freeze.purchased": "Streak freeze purchased.",
+  "freeze.error.cap": "You can hold at most two streak freezes.",
+  "freeze.error.equip": "Streak freezes are used automatically.",
+  "freeze.error.shards": "Not enough Loop Shards."
 }
