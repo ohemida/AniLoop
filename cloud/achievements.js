@@ -1,5 +1,5 @@
 import catalogue from '../assets/achievement-catalogue.json' with {type: 'json'};
-import {CATEGORIES, totalScore} from '../core.js';
+import {CATEGORIES, totalScore, sessionCategories, sessionMax} from '../core.js';
 import {newAccount} from './engine.js';
 
 export function answerAchievement(session, payload) {
@@ -15,7 +15,7 @@ export function answerAchievement(session, payload) {
   return {};
 }
 export const isPerfect = (session) =>
-  CATEGORIES.every(({id}) => session.games[id].done) && totalScore(session) === 100000;
+  sessionCategories(session).every(({id}) => session.games[id].done) && totalScore(session) === sessionMax(session);
 
 export function sameQuestions(run, expected) {
   return CATEGORIES.every(

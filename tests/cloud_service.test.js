@@ -216,6 +216,8 @@ test('profile picture accepts browser-prepared PNG data URLs and remains private
   assert.equal((await api.picture(users.one, {image: null})).hasPicture, false);
 });
 
+// The server's own copy of a player's Daily; the API only returns a masked copy (cloud/mask.js).
+const storedDaily = (repo, actor) => repo.docs.get('daily:' + actor).value.session;
 function answerDaily(g, category, index) {
   const catalog = new Map(pack.anime.map((a) => [a.id, a]));
   if (category === 'character')
@@ -235,11 +237,17 @@ test('daily quiz is secret-seeded, the same for everyone and limited to one serv
   const api = new CloudService(repo, pack, {dailySecret: 'test-secret'});
   const first = await api.daily(users.one),
     second = await api.daily(users.two);
+  assert.deepEqual(storedDaily(repo, users.one).games, storedDaily(repo, users.two).games);
   assert.deepEqual(first.session.games, second.session.games);
+  assert.match(first.session.games.screenshot.questions[0], /^masked:/, 'the browser never gets answer ids');
   const publicSeed = createSession('daily', first.day, `${first.day}:${pack.key}`, pack.anime, pack.key);
-  assert.notDeepEqual(publicSeed.games.screenshot.questions, first.session.games.screenshot.questions);
-  const rotated = await new CloudService(new FakeRepo(), pack, {dailySecret: 'another-secret'}).daily(users.one);
-  assert.notDeepEqual(rotated.session.games.screenshot.questions, first.session.games.screenshot.questions);
+  assert.notDeepEqual(publicSeed.games.screenshot.questions, storedDaily(repo, users.one).games.screenshot.questions);
+  const otherRepo = new FakeRepo();
+  await new CloudService(otherRepo, pack, {dailySecret: 'another-secret'}).daily(users.one);
+  assert.notDeepEqual(
+    storedDaily(otherRepo, users.one).games.screenshot.questions,
+    storedDaily(repo, users.one).games.screenshot.questions,
+  );
   assert.equal(first.session.seed, first.day);
 
   await assert.rejects(
@@ -265,10 +273,10 @@ test('daily quiz is secret-seeded, the same for everyone and limited to one serv
   let result;
   for (const {id: category, rounds} of CATEGORIES) {
     for (let i = 0; i < rounds; i++) {
-      let g = (await api.daily(users.one)).session.games[category];
+      let g = storedDaily(repo, users.one).games[category];
       if (g.scores.length <= i)
         result = await api.dailyAct(users.one, {category, index: i, action: 'answer', ...answerDaily(g, category, i)});
-      g = (await api.daily(users.one)).session.games[category];
+      g = storedDaily(repo, users.one).games[category];
       if (category === 'anidle' && !g.done)
         result = await api.dailyAct(users.one, {category, index: 0, action: 'giveup'});
       if (i < rounds - 1) result = await api.dailyAct(users.one, {category, index: i, action: 'continue'});
@@ -290,6 +298,37 @@ test('daily quiz is secret-seeded, the same for everyone and limited to one serv
   await assert.rejects(api.claim(users.one), /already been claimed/);
   const otherPlayer = await api.daily(users.two);
   assert.equal(otherPlayer.session.games.screenshot.scores.length, 0, 'attempts are per account');
+});
+
+test('Dailies with Zoom have six categories, 130,000 points and stay masked until answered', async () => {
+  const repo = new FakeRepo();
+  const api = new CloudService(repo, pack, {dailySecret: 'test-secret', dailyZoomStart: '2000-01-01'});
+  const view = await api.daily(users.one);
+  assert.deepEqual(Object.keys(view.session.games).sort(), [...CATEGORIES.map(({id}) => id), 'zoom'].sort());
+  assert.match(view.session.games.zoom.questions[0], /^masked:daily:zoom:/);
+  await api.dailyAct(users.one, {category: 'zoom', index: 0, action: 'hint', number: 1});
+  await assert.rejects(api.dailyAct(users.one, {category: 'zoom', index: 0, action: 'hint', number: 3}), /in order/);
+  let result;
+  for (const {id: category, rounds} of [...CATEGORIES, {id: 'zoom', rounds: 3}]) {
+    for (let i = 0; i < rounds; i++) {
+      const g = storedDaily(repo, users.one).games[category];
+      if (g.scores.length <= i)
+        result = await api.dailyAct(users.one, {category, index: i, action: 'answer', ...answerDaily(g, category, i)});
+      if (category === 'anidle' && !storedDaily(repo, users.one).games.anidle.done)
+        result = await api.dailyAct(users.one, {category, index: 0, action: 'giveup'});
+      if (i < rounds - 1) result = await api.dailyAct(users.one, {category, index: i, action: 'continue'});
+    }
+  }
+  assert.equal(result.finished, true);
+  assert.deepEqual(storedDaily(repo, users.one).games.zoom.scores, [7500, 10000, 10000]);
+  assert.equal(repo.scores[0].breakdown.zoom, 27500);
+  assert.equal(repo.scores[0].score, result.score);
+  assert.ok(result.score > 100000 || result.score === repo.scores[0].score);
+  // Once answered, the real ids come back so results can show the anime.
+  assert.deepEqual(result.session.games.zoom.questions, storedDaily(repo, users.one).games.zoom.questions);
+  // The day before Zoom started keeps five categories.
+  const before = new CloudService(new FakeRepo(), pack, {dailySecret: 'test-secret', dailyZoomStart: '2999-01-01'});
+  assert.equal((await before.daily(users.one)).session.games.zoom, undefined);
 });
 
 test('profile pictures must pass the safety filter before friends can see them', async () => {
@@ -573,9 +612,9 @@ test('administrators can see today’s daily answers, players cannot', async () 
   const repo = new FakeRepo(),
     api = new CloudService(repo, pack, {dailySecret: 'test-secret'});
   const answers = await api.adminDailyAnswers(users.one);
-  const mine = await api.daily(users.two);
+  await api.daily(users.two);
   assert.equal(answers.categories.find((c) => c.id === 'screenshot').rounds.length, 3);
-  const firstId = mine.session?.games?.screenshot?.questions?.[0];
+  const firstId = storedDaily(repo, users.two).games.screenshot.questions[0];
   if (firstId) {
     const a = pack.anime.find((x) => x.id === firstId);
     assert.equal(
@@ -737,12 +776,14 @@ test('each day keeps the questions everyone got, even after the pool changes', a
   const repo = new FakeRepo(),
     api = new CloudService(repo, pack, {dailySecret: 'test-secret'});
   const todayKey = new Date().toISOString().slice(0, 10);
-  const played = (await api.daily(users.one)).session;
+  await api.daily(users.one);
+  const played = storedDaily(repo, users.one);
   const stored = repo.docs.get('daily-set:' + todayKey);
   assert.ok(stored, 'set stored on first play');
   assert.equal(stored.owner, null);
   // a second player gets the identical set, read from storage
-  assert.deepEqual((await api.daily(users.two)).session.games.anidle.questions, played.games.anidle.questions);
+  await api.daily(users.two);
+  assert.deepEqual(storedDaily(repo, users.two).games.anidle.questions, played.games.anidle.questions);
   // the pool is rebuilt (different order, same anime) and the secret rotates: the stored set still wins
   const shuffled = {...pack, anime: [...pack.anime].reverse()},
     rebuilt = new CloudService(repo, shuffled, {dailySecret: 'other-secret'});
@@ -764,13 +805,15 @@ test('a daily saved with an outdated pool version is rebuilt without granting a 
   const repo = new FakeRepo(),
     api = new CloudService(repo, pack, {dailySecret: 'test-secret'});
   const todayKey = new Date().toISOString().slice(0, 10);
-  const first = (await api.daily(users.one)).session;
+  await api.daily(users.one);
+  const first = structuredClone(storedDaily(repo, users.one));
   // simulate a record from an earlier build: same pack key, but a character that no longer exists
   const doc = repo.docs.get('daily:' + users.one);
   doc.value.session.games.character.characterRefs[0][0] = 'al-gone';
   doc.value.scored = true;
   repo.docs.delete('daily-set:' + todayKey);
-  const again = (await api.daily(users.one)).session;
+  await api.daily(users.one);
+  const again = storedDaily(repo, users.one);
   assert.notEqual(again.games.character.characterRefs[0][0], 'al-gone');
   assert.ok(api.playableSession(again));
   assert.equal(repo.docs.get('daily:' + users.one).value.scored, true);
@@ -781,7 +824,8 @@ test('admin daily answers follow the game order even if storage reorders keys', 
   const repo = new FakeRepo(),
     api = new CloudService(repo, pack, {dailySecret: 'test-secret'});
   const todayKey = new Date().toISOString().slice(0, 10);
-  const session = (await api.daily(users.two)).session;
+  await api.daily(users.two);
+  const session = storedDaily(repo, users.two);
   // like Postgres JSONB: shorter keys first
   const games = Object.fromEntries(
     Object.entries(session.games).sort(([a], [b]) => a.length - b.length || a.localeCompare(b)),
@@ -1047,8 +1091,11 @@ test('ranked Duel has identical questions, server timing, scoped invites, and on
   const two = (await api.duel(users.two, {action: 'quick'})).match;
   const one = (await api.duel(users.one)).match;
   assert.deepEqual(one.game.questions, two.game.questions);
+  assert.match(one.game.questions[0], /^masked:/, 'the browser never gets answer ids');
   assert.equal(one.deadline, time + 30000);
-  const title = pack.anime.find((entry) => entry.id === one.game.questions[0]).title;
+  const stored = [...repo.docs.entries()].find(([key]) => key.startsWith('duel:'))[1].value;
+  assert.deepEqual(stored.answers[users.one][0].questions, stored.answers[users.two][0].questions);
+  const title = pack.anime.find((entry) => entry.id === stored.answers[users.one][0].questions[0]).title;
   const action = {action: 'answer', id: one.id, step: 0, attempt: 1, value: title, score: 100000};
   await api.duel(users.one, action);
   time += 30000;

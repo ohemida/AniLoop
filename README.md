@@ -9,7 +9,7 @@ and find the target in **Anidle** by comparing year, studio, source, rating, gen
 
 - **Infinity:** endless rounds in all five categories. Correct answers extend your streak across rounds. A wrong answer or skip resets it. For Characters, naming all four earns one streak point. Account records use the default pool and are saved on the server. Guest records stay on the device.
 - **Category loop:** endless rounds of a single category.
-- **Daily quiz:** the same questions for signed-in players on each server, one attempt per account, on the leaderboard. Resets at midnight UTC on both backends. The account streak counts consecutive Daily completions. The local server also offers device-only guest practice.
+- **Daily quiz:** the same questions for signed-in players on each server, one attempt per account, on the leaderboard. From 5 December 2026 it includes Zoom as a sixth category (up to 130,000 points). The server only sends what has been unlocked, so answers and full images can't be read from the page. Resets at midnight UTC on both backends. The account streak counts consecutive Daily completions. The local server also offers device-only guest practice.
 - **Archive:** replay earlier daily quizzes (from 1 December 2026) with the questions everyone got that day.
   Practice only: no leaderboard, shards or streak.
 - **Ranked Duels:** challenge an accepted friend or join quick match. Both players get five identical questions with 30 seconds each. Scores and Elo ratings are calculated on the server.

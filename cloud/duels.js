@@ -1,4 +1,5 @@
-import {CATEGORIES, createSession} from '../core.js';
+import {CATEGORIES, animeIndex, createSession} from '../core.js';
+import {maskGame} from './mask.js';
 import {answerRoom, check, dailyAction} from './engine.js';
 import {transaction} from './store.js';
 
@@ -41,7 +42,8 @@ export class Duels {
     return link ? tx.get(matchKey(link.id)) : null;
   }
   start(match, now) {
-    const session = createSession('infinity', 1, match.id, this.pack.anime, this.pack.key);
+    // match.id is public; the questions come from a seed that never leaves the server.
+    const session = createSession('infinity', 1, crypto.randomUUID(), this.pack.anime, this.pack.key);
     const questions = CATEGORIES.map(({id}) => {
       const game = session.games[id];
       const index = id === 'anidle' ? 0 : 1;
@@ -109,6 +111,17 @@ export class Duels {
     await tx.put(matchKey(match.id), match, first.id);
     return match;
   }
+  // The player's current question, masked until answered (see mask.js).
+  maskedGame(match, actor) {
+    if (match.phase !== 'playing' || !match.answers?.[actor]) return {game: null, maskedMedia: {}};
+    this.byId ??= animeIndex(this.pack);
+    const {game, media} = maskGame(match.answers[actor][match.step], CATEGORIES[match.step].id, {
+      byId: this.byId,
+      prefix: 'duel',
+      salt: match.id,
+    });
+    return {game, maskedMedia: media};
+  }
   view(match, actor) {
     if (!match || match.phase === 'cancelled') return null;
     return {
@@ -130,7 +143,7 @@ export class Duels {
             }))
           : null,
       category: match.phase === 'playing' ? CATEGORIES[match.step].id : null,
-      game: match.phase === 'playing' ? match.answers[actor][match.step] : null,
+      ...this.maskedGame(match, actor),
       players: match.players.map((p) => ({...p, score: score(match.answers?.[p.id] || [])})),
     };
   }

@@ -83,7 +83,8 @@ export function summarizeWrapped(year, rows, extras = {}) {
     points: played.reduce((sum, r) => sum + r.score, 0),
     activeDays: days.length,
     longestRun,
-    perfect: played.filter((r) => r.score === 100000).length,
+    // Dailies with Zoom are worth 130,000; everything else 100,000.
+    perfect: played.filter((r) => r.score === (r.breakdown?.zoom === undefined ? 100000 : 130000)).length,
     best,
     busiestMonth: busiest ? {name: MONTHS[Number(busiest[0].slice(5, 7)) - 1], rounds: busiest[1]} : null,
     categories,

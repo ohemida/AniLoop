@@ -70,3 +70,19 @@ export function createZoomSession(number, seed, entries, packKey, {previous = nu
     },
   };
 }
+
+/** Adds a Zoom game to a Daily session: three questions, preferring anime and stills the Screenshots category doesn't use. */
+export function addZoomGame(session, entries) {
+  if (session.games.zoom || !canPlayZoom(entries)) return session;
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const shots = session.games.screenshot || {questions: [], frames: []};
+  const recent = shots.questions.flatMap((id, round) =>
+    (shots.frames?.[round] || []).map((frame) => byId.get(id)?.screenshots?.[frame]).filter(Boolean),
+  );
+  const zoom = createZoomSession(session.number, session.seed + ':daily-zoom', entries, session.packKey, {
+    previous: {games: {zoom: {questions: shots.questions}}},
+    recent,
+  }).games.zoom;
+  session.games.zoom = {...zoom, characterRefs: []};
+  return session;
+}

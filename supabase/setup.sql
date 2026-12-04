@@ -33,7 +33,7 @@ CREATE TABLE public.aniloop_scores (
     mode text NOT NULL CHECK(mode IN ('daily','infinity')),
     seed text NOT NULL CHECK(length(seed) BETWEEN 1 AND 250),
     quiz_day date,
-    score integer NOT NULL CHECK(score BETWEEN 0 AND 100000),
+    score integer NOT NULL CHECK(score BETWEEN 0 AND 130000),
     breakdown jsonb NOT NULL CHECK(jsonb_typeof(breakdown)='object'),
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE(user_id,mode,seed),
@@ -57,7 +57,7 @@ CREATE TABLE public.aniloop_daily_claims (
     claim_day date NOT NULL,
     seed text NOT NULL,
     amount integer NOT NULL CHECK(amount IN (100,150)),
-    score integer NOT NULL CHECK(score BETWEEN 0 AND 100000),
+    score integer NOT NULL CHECK(score BETWEEN 0 AND 130000),
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY(user_id,claim_day),
     UNIQUE(user_id,seed)

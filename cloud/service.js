@@ -37,7 +37,22 @@ import freezeItem from '../assets/streak-freeze.json' with {type: 'json'};
 import {fetchAniList, matchAniListIds} from './my-list.js';
 import {dailyResult, dailyResultPrefix, summarizeDailyResults} from './daily-stats.js';
 import {answerAchievement, grantAchievements, isPerfect, partyWinner, sameQuestions} from './achievements.js';
-import {CATEGORIES, createSession, totalScore, ARCHIVE_START, animeIndex, canonicalAnimeId} from '../core.js';
+import {
+  CATEGORIES,
+  createSession,
+  totalScore,
+  ARCHIVE_START,
+  animeIndex,
+  canonicalAnimeId,
+  sessionCategories,
+  sessionMax,
+} from '../core.js';
+import {addZoomGame} from '../assets/zoom.js';
+import {maskSession} from './mask.js';
+import {mediaResponse, sealMediaLinks} from './media.js';
+
+// Dailies from this day on have Zoom as a sixth category; earlier Dailies and their archive replays stay unchanged.
+export const DAILY_ZOOM_START = '2026-12-05';
 
 const validId = (value) => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
 const cleanText = (value, max) =>
@@ -106,6 +121,9 @@ export class CloudService {
     this.reminders = new Reminders(repository, options.reminders);
     this.challenges = new Challenges(repository, pack, options.challengeClock);
     this.dailySecret = options.dailySecret || '';
+    this.dailyZoomStart = options.dailyZoomStart || DAILY_ZOOM_START;
+    // Public address of this function; wsrv.nl fetches AniList images through it for blurred clues.
+    this.publicUrl = options.publicUrl || '';
     this.moderateImage = options.moderateImage || null;
     this.aniListFetch = options.aniListFetch || fetch;
     this.moderationConfigured = options.moderationConfigured ?? !!this.moderateImage;
@@ -153,11 +171,25 @@ export class CloudService {
     await this.repo.cacheRuntime(key, {cachedAt: now, stats});
     return {stats};
   }
+  // Key for sealed media links; falls back to a fixed value only where no Daily secret exists (local tests).
+  get mediaSecret() {
+    return this.dailySecret || 'aniloop-local-media-key';
+  }
+  /** The browser's copy of a ranked session: unanswered questions are masked (see mask.js). */
+  maskedSession(session, prefix, salt) {
+    this.byId ??= animeIndex(this.pack);
+    return maskSession(session, {byId: this.byId, prefix, salt});
+  }
+  async mediaResponse(token) {
+    return mediaResponse(this.mediaSecret, token, this.fetcher || fetch, {publicUrl: this.publicUrl});
+  }
   dailyView(record, account = null, earned = 0) {
-    const finished = CATEGORIES.every((c) => record.session.games[c.id].done);
+    const finished = sessionCategories(record.session).every((c) => record.session.games[c.id].done);
+    const {session, media} = this.maskedSession(record.session, 'daily', 'daily:' + record.day);
     return {
       day: record.day,
-      session: record.session,
+      session,
+      maskedMedia: media,
       finished,
       score: totalScore(record.session),
       resetAt: new Date(Date.parse(record.day + 'T00:00:00Z') + 86400000).toISOString(),
@@ -173,7 +205,8 @@ export class CloudService {
     this.byId ??= animeIndex(this.pack);
     return (
       !!session?.games &&
-      CATEGORIES.every((c) => {
+      CATEGORIES.every((c) => session.games[c.id]) &&
+      sessionCategories(session).every((c) => {
         const g = session.games[c.id];
         if (!g?.questions?.flat().every((id) => this.byId.has(id))) return false;
         return (
@@ -195,11 +228,9 @@ export class CloudService {
         stored: true,
       };
     // Days before stored sets existed (or whose anime left the pool) are rebuilt from the seed and the current pool.
-    return {
-      session: createSession('daily', day, await this.dailySeed(day), this.pack.anime, this.pack.key),
-      original: false,
-      stored: false,
-    };
+    const session = createSession('daily', day, await this.dailySeed(day), this.pack.anime, this.pack.key);
+    if (day >= this.dailyZoomStart) addZoomGame(session, this.pack.anime);
+    return {session, original: false, stored: false};
   }
   async daily(actor) {
     const day = today();
@@ -238,11 +269,12 @@ export class CloudService {
         let account = null,
           earned = 0,
           daily = 0;
-        if (!record.scored && CATEGORIES.every((c) => record.session.games[c.id].done)) {
+        const categories = sessionCategories(record.session);
+        if (!record.scored && categories.every((c) => record.session.games[c.id].done)) {
           record.scored = true;
           const score = totalScore(record.session);
           const breakdown = Object.fromEntries(
-            CATEGORIES.map((c) => [c.id, record.session.games[c.id].scores.reduce((a, b) => a + b, 0)]),
+            categories.map((c) => [c.id, record.session.games[c.id].scores.reduce((a, b) => a + b, 0)]),
           );
           if (!skipScore) {
             tx.score = {mode: 'daily', seed: day, score, breakdown};
@@ -250,7 +282,7 @@ export class CloudService {
           }
           const streak = await adjustedDailyStreak(this.repo, tx, actor, day, true);
           daily = streak.best;
-          if (score === 100000) metrics.perfect = 1;
+          if (score === sessionMax(record.session)) metrics.perfect = 1;
           account = (await tx.get('account:' + actor)) || newAccount();
           if (!account.claims.some((c) => c.day === day)) {
             const streak = rewards(account).streak;
@@ -675,7 +707,7 @@ export class CloudService {
     return transaction(this.repo, actor, async (tx) => {
       const record = await tx.get('daily:' + actor);
       check(
-        record?.day === day && CATEGORIES.every((c) => record.session.games[c.id].done),
+        record?.day === day && sessionCategories(record.session).every((c) => record.session.games[c.id].done),
         'Complete today’s daily quiz to earn a daily reward.',
       );
       const a = (await tx.get('account:' + actor)) || newAccount();
@@ -1101,6 +1133,10 @@ export class CloudService {
     });
   }
   async handle(actor, user, method, path, payload, jwt) {
+    // Views mark sealed media with placeholders; they become /media/<token> links just before sending.
+    return sealMediaLinks(this.mediaSecret, await this.route(actor, user, method, path, payload, jwt));
+  }
+  async route(actor, user, method, path, payload, jwt) {
     const route = path.split('?')[0],
       query = new URLSearchParams(path.split('?')[1] || '');
     if (route === '/api/config') return {supabaseEnabled: true, gameDataStorage: 'supabase'};
@@ -1181,40 +1217,42 @@ export class CloudService {
     const title = (a) => (a ? a.englishTitle || a.alternativeTitle || a.title : 'Unknown anime'),
       song = (m) => (m ? [m.song, m.artist].filter(Boolean).join(' – ') : '');
     // Game order (Screenshots, Characters, Openings, Endings, Anidle); the database does not keep key order.
-    const categories = CATEGORIES.map((c) => [c.id, session.games[c.id]]).map(([id, g]) => ({
-      id,
-      rounds: g.questions.map((q, r) => {
-        const level = g.levels?.[r] || null;
-        if (id === 'character')
+    const categories = sessionCategories(session)
+      .map((c) => [c.id, session.games[c.id]])
+      .map(([id, g]) => ({
+        id,
+        rounds: g.questions.map((q, r) => {
+          const level = g.levels?.[r] || null;
+          if (id === 'character')
+            return {
+              level,
+              characters: q.map((animeId, i) => {
+                const a = byId.get(animeId),
+                  ref = g.characterRefs?.[r]?.[i],
+                  c = (a?.characters || []).find((x) => String(x.id) === String(ref));
+                return {
+                  name: c?.name || a?.character || 'Unknown',
+                  anime: title(a),
+                  image: c?.image || a?.characterImage || null,
+                };
+              }),
+            };
+          const a = byId.get(q);
           return {
             level,
-            characters: q.map((animeId, i) => {
-              const a = byId.get(animeId),
-                ref = g.characterRefs?.[r]?.[i],
-                c = (a?.characters || []).find((x) => String(x.id) === String(ref));
-              return {
-                name: c?.name || a?.character || 'Unknown',
-                anime: title(a),
-                image: c?.image || a?.characterImage || null,
-              };
-            }),
+            anime: title(a),
+            original: a?.title || '',
+            year: a?.year || null,
+            detail:
+              id === 'opening' || id === 'ending'
+                ? song(a?.[id])
+                : id === 'anidle'
+                  ? [a?.studio, a?.year].filter(Boolean).join(' · ')
+                  : '',
+            image: id === 'screenshot' ? a?.screenshots?.[0] || null : a?.cover || null,
           };
-        const a = byId.get(q);
-        return {
-          level,
-          anime: title(a),
-          original: a?.title || '',
-          year: a?.year || null,
-          detail:
-            id === 'opening' || id === 'ending'
-              ? song(a?.[id])
-              : id === 'anidle'
-                ? [a?.studio, a?.year].filter(Boolean).join(' · ')
-                : '',
-          image: id === 'screenshot' ? a?.screenshots?.[0] || null : a?.cover || null,
-        };
-      }),
-    }));
+        }),
+      }));
     return {day, categories};
   }
   async adminSummary(actor, search = '') {

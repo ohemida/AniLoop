@@ -1,4 +1,4 @@
-import {CATEGORIES} from '../core.js';
+import {LOOP_CATEGORIES, sessionCategories} from '../core.js';
 
 export const dailyResultPrefix = (day) => 'daily-result:' + day + ':';
 export const MIN_DAILY_PLAYERS = 5;
@@ -6,7 +6,7 @@ const guessBuckets = [3, 8, 13, 18, 22];
 const percent = (count, total) => Math.round((100 * count) / total);
 
 export function dailyResult(session) {
-  const scores = Object.fromEntries(CATEGORIES.map(({id}) => [id, [...session.games[id].scores]]));
+  const scores = Object.fromEntries(sessionCategories(session).map(({id}) => [id, [...session.games[id].scores]]));
   const anidle = session.games.anidle;
   return {scores, anidleGuesses: anidle.guesses.length};
 }
@@ -15,7 +15,9 @@ export function summarizeDailyResults(results) {
   const players = results.length;
   if (players < MIN_DAILY_PLAYERS) return null;
   const questions = {};
-  for (const {id, rounds, max} of CATEGORIES) {
+  // Only categories every stored result has (a Daily either has Zoom for everyone or for nobody).
+  const categories = LOOP_CATEGORIES.filter(({id}) => results.every((result) => result.scores[id]));
+  for (const {id, rounds, max} of categories) {
     questions[id] = Array.from({length: rounds}, (_, index) => {
       const points = results.map((result) => result.scores[id][index]);
       return {
@@ -31,7 +33,7 @@ export function summarizeDailyResults(results) {
   let solved = 0,
     guesses = 0;
   for (const result of results) {
-    const total = CATEGORIES.reduce((sum, {id}) => sum + result.scores[id].reduce((a, b) => a + b, 0), 0);
+    const total = categories.reduce((sum, {id}) => sum + result.scores[id].reduce((a, b) => a + b, 0), 0);
     scores.set(total, (scores.get(total) || 0) + 1);
     if (result.scores.anidle[0] > 0) {
       solved++;

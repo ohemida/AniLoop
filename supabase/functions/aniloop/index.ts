@@ -71,6 +71,7 @@ async function moderateImage(dataUrl: string) {
 // computed in the browser. Set ANILOOP_DAILY_SECRET to rotate it independently.
 const service = new CloudService(repository, pool, {
   dailySecret: Deno.env.get('ANILOOP_DAILY_SECRET') || serviceKey,
+  publicUrl: url ? url + '/functions/v1/aniloop' : '',
   moderateImage,
   reminders: {publicKey: vapid.publicKey, sender: vapid.privateKey && reminderKey ? sendReminder : null},
   moderationConfigured: !!openaiKey,
@@ -172,6 +173,13 @@ async function bugDigest(request) {
   return [...bytes].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 Deno.serve(async (request) => {
+  // Sealed quiz images (cloud/media.js) are loaded by <img> tags, which send no Origin header. The token
+  // itself is the permission: only this server can create one, and it never reveals the source image.
+  const mediaPath = new URL(request.url).pathname.match(/\/media\/([A-Za-z0-9_-]+)$/);
+  if (mediaPath) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, {status: 405});
+    return service.mediaResponse(mediaPath[1]);
+  }
   const origin = request.headers.get('Origin') || '';
   const scheduledRequest = !origin && !!reminderKey && request.headers.get('X-AniLoop-Reminder-Key') === reminderKey;
   if (!scheduledRequest && !allowed.has(origin)) return json({error: 'This website origin is not allowed.'}, 403);

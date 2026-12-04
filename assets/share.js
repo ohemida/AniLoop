@@ -1,4 +1,4 @@
-import {ARCHIVE_START, CATEGORIES, LOOP_CATEGORIES, totalScore} from '../core.js';
+import {ARCHIVE_START, LOOP_CATEGORIES, sessionCategories, totalScore} from '../core.js';
 import {localize, t} from './i18n.js';
 import {FRAMES} from './avatar.js';
 import {titleText} from './cosmetics.js';
@@ -62,7 +62,8 @@ export function shareResult(
         : session.mode === 'loop'
           ? 'AniLoop · ' + t('loop') + ' #' + number(session.number)
           : t('share.infinity', {round: number(session.number)});
-  const categories = session.mode === 'loop' ? LOOP_CATEGORIES.filter(({id}) => id === session.category) : CATEGORIES;
+  const categories =
+    session.mode === 'loop' ? LOOP_CATEGORIES.filter(({id}) => id === session.category) : sessionCategories(session);
   const rows = categories.flatMap(({id, name}) => {
     const game = session.games[id];
     if (!game?.scores.length) return [];

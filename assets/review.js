@@ -4,7 +4,10 @@ const LIMIT = 200;
 export const reviewKey = (item) => item.category + ':' + item.id;
 
 export function addMisses(items, misses, now = Date.now()) {
-  const incoming = new Map(misses.filter((item) => item.id).map((item) => [reviewKey(item), item]));
+  // Placeholder ids of masked ranked questions (cloud/mask.js) are never saved; answered ones have real ids.
+  const incoming = new Map(
+    misses.filter((item) => item.id && !String(item.id).startsWith('masked:')).map((item) => [reviewKey(item), item]),
+  );
   return [
     ...items.filter((item) => !incoming.has(reviewKey(item))),
     ...[...incoming.values()].map((item) => ({...item, stage: 0, timestamp: now, due: now + DAY})),

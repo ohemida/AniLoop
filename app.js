@@ -56,6 +56,9 @@ import {
   ARCHIVE_START,
   sameSeries,
   videoBounds,
+  maskTitle,
+  sessionCategories,
+  sessionMax,
 } from './core.js';
 import {
   readState,
@@ -447,6 +450,11 @@ let accountChecked = false,
   board = {scope: 'global', mode: 'infinity', period: 'all', entries: [], loading: false, error: ''},
   boardRequest = 0;
 async function communityAPI(path, data) {
+  const payload = await requestAPI(path, data);
+  registerMasked(payload);
+  return payload;
+}
+async function requestAPI(path, data) {
   if (cloudMode) return cloud.api(path, data);
   const response = await fetch(path, {
     method: data === undefined ? 'GET' : 'POST',
@@ -929,7 +937,27 @@ function animeLookup(entries) {
     entries === starter?.anime || entries === myList?.entries ? starter : entries === pack?.anime ? pack : entries;
   return catalogIndex(source).byId;
 }
-const anime = (id) => animeLookup(ids()).get(id);
+// Ranked questions (hosted Daily, packs, Hardcore, Duels) arrive masked until answered: the server sends a
+// placeholder id plus only the clues unlocked so far (cloud/mask.js). Those entries are looked up here first.
+const maskedEntries = new Map();
+const mediaBase = String(
+  runtimeConfig.functionUrl || (runtimeConfig.supabaseUrl ? runtimeConfig.supabaseUrl + '/functions/v1/aniloop' : ''),
+).replace(/\/$/, '');
+function withMediaBase(value) {
+  if (typeof value === 'string') return value.startsWith('/media/') ? mediaBase + value : value;
+  if (Array.isArray(value)) return value.map(withMediaBase);
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withMediaBase(item)]));
+  return value;
+}
+function registerMasked(payload, depth = 0) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || depth > 3) return;
+  if (payload.maskedMedia && typeof payload.maskedMedia === 'object')
+    for (const [id, entry] of Object.entries(payload.maskedMedia)) maskedEntries.set(id, withMediaBase(entry));
+  for (const [key, value] of Object.entries(payload))
+    if (key !== 'maskedMedia' && value && typeof value === 'object') registerMasked(value, depth + 1);
+}
+const anime = (id) => maskedEntries.get(id) || animeLookup(ids()).get(id);
 const packEntries = new Map();
 function challengeEntries(mode) {
   if (!packEntries.has(mode.id)) packEntries.set(mode.id, themedEntries(starter.anime, mode.filters));
@@ -1169,17 +1197,9 @@ function loopSummary(id) {
 function characterFeedback(a, r) {
   return `<div class="character-feedback"><p class="field-result ${r?.character ? 'correct' : 'incorrect'}"><span aria-label="Name ${r?.character ? 'correct' : 'incorrect'}">${r?.character ? '✓' : '✕'}</span><strong>${esc(a.character)}</strong></p><p class="field-result ${r?.anime ? 'correct' : 'incorrect'}"><span aria-label="Anime ${r?.anime ? 'correct' : 'incorrect'}">${r?.anime ? '✓' : '✕'}</span>${titleMarkup(a)}</p><span class="subtle">${fmt((r?.character ? 2000 : 0) + (r?.anime ? 500 : 0))} / 2,500 points</span></div>`;
 }
-function maskTitle(value) {
-  return String(value || '')
-    .split(/(\s+)/)
-    .map((w) =>
-      /^\s+$/.test(w) ? w : [...w].map((c, i) => (i === 0 ? c : /[\p{L}\p{N}]/u.test(c) ? '_' : c)).join(''),
-    )
-    .join('');
-}
 function anidleClues(g, target) {
   const cover = `<div class="clue-cover"><img id="${hintResource(target.cover, 'cover')}" alt="Blurred anime cover"></div>`;
-  return `<section class="anidle-clue-panel" aria-label="Anidle clues"><h2>${t('clues')}</h2><div class="clue-panel-content">${cover}<div class="clue-panel-text"><h3>${t('anidle.synopsis')}</h3><p class="synopsis-clue ${g.attempt < 18 ? 'locked' : ''}" data-synopsis-id="${esc(target.id)}">${g.attempt >= 18 ? esc(synopsisText(target)) : `Unlocks in ${18 - g.attempt} guesses`}</p><h3>${t('anidle.popular')}</h3><p class="popular-character-clue ${g.attempt < 22 ? 'locked' : ''}">${g.attempt >= 22 ? esc(target.popularCharacter) : `Unlocks in ${22 - g.attempt} guesses`}</p></div></div></section>`;
+  return `<section class="anidle-clue-panel" aria-label="Anidle clues"><h2>${t('clues')}</h2><div class="clue-panel-content">${cover}<div class="clue-panel-text"><h3>${t('anidle.synopsis')}</h3><p class="synopsis-clue ${g.attempt < 18 ? 'locked' : ''}" ${target.masked ? '' : `data-synopsis-id="${esc(target.id)}"`}>${g.attempt >= 18 ? esc(synopsisText(target)) : `Unlocks in ${18 - g.attempt} guesses`}</p><h3>${t('anidle.popular')}</h3><p class="popular-character-clue ${g.attempt < 22 ? 'locked' : ''}">${g.attempt >= 22 ? esc(target.popularCharacter) : `Unlocks in ${22 - g.attempt} guesses`}</p></div></div></section>`;
 }
 function anidleSummaryView(g, target) {
   const entries = ids();
@@ -1331,8 +1351,11 @@ function subnav() {
 function shell(content) {
   const s = session(),
     count = completedCount(s);
-  return `<header class="sidebar" data-view="${view}"><div class="header-inner"><a class="brand" href="#" data-action="home"><img src="assets/mark.svg" alt="">Ani<span>Loop</span></a><span class="sidebar-caption">Your anime quiz</span><nav aria-label="categories">${CATEGORIES.map(
-    (c) => {
+  return `<header class="sidebar" data-view="${view}"><div class="header-inner"><a class="brand" href="#" data-action="home"><img src="assets/mark.svg" alt="">Ani<span>Loop</span></a><span class="sidebar-caption">Your anime quiz</span><nav aria-label="categories">${(isLoop()
+    ? CATEGORIES
+    : sessionCategories(s)
+  )
+    .map((c) => {
       const loop = isLoop(),
         ls = loop ? state.loops?.[c.id] : s,
         g = ls?.games[c.id];
@@ -1350,8 +1373,8 @@ function shell(content) {
         `<span class="nav-icon">${catIcon(c.id)}</span><span>${localize(c.name)}<small>${status}</small></span><span class="nav-check">${loop ? (g ? '⟳' : '') : g.done ? '✓' : ''}</span>`,
         view === 'game' && selected === c.id ? 'active' : '',
       );
-    },
-  ).join('')}</nav><div class="sidebar-links">${NAV_GROUPS.map(({label, pages}) => {
+    })
+    .join('')}</nav><div class="sidebar-links">${NAV_GROUPS.map(({label, pages}) => {
     const active = navGroup()?.pages === pages;
     // A group opens the page last visited in it, so "Compete" returns to Duels after a Duel.
     const target = pages.some(([id]) => id === navMemory[label]) ? navMemory[label] : pages[0][0];
@@ -1369,7 +1392,7 @@ function sidebarProgress(s, count) {
       stats = loopStats(id);
     return `<div class="sidebar-progress"><div><span>⟳ ${esc(localize(c.name))} loop</span><strong>${fmt(points)}</strong></div><div class="progress-track"><i style="width:${Math.round((g.scores.length / c.rounds) * 100)}%"></i></div><p>Round ${s.number} · ${g.scores.length} of ${c.rounds} ${c.rounds === 1 ? 'game' : 'questions'}${stats.rounds ? ` · best ${fmt(stats.best)}` : ''}</p>${nextButton('btn full small')}</div>`;
   }
-  return `<div class="sidebar-progress"><div><span>${social.active ? (social.room.mode === 'coop' ? '∞ Co-op' : '♧ Party') : state.mode === 'infinity' ? '∞ Infinity' : isArchive() ? 'Archive · ' + esc(prettyDay(state.pastDay.day)) : 'Daily quiz'}</span><strong>${fmt(totalScore(s))}</strong></div><div class="progress-track"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${state.mode === 'infinity' ? nextButton('btn full small') : ''}</div>`;
+  return `<div class="sidebar-progress"><div><span>${social.active ? (social.room.mode === 'coop' ? '∞ Co-op' : '♧ Party') : state.mode === 'infinity' ? '∞ Infinity' : isArchive() ? 'Archive · ' + esc(prettyDay(state.pastDay.day)) : 'Daily quiz'}</span><strong>${fmt(totalScore(s))}</strong></div><div class="progress-track"><i style="width:${Math.round((count / sessionCategories(s).length) * 100)}%"></i></div><p>${count} of ${sessionCategories(s).length} categories complete</p>${state.mode === 'infinity' ? nextButton('btn full small') : ''}</div>`;
 }
 function modeToolbar() {
   // Four main modes only. My List (an Infinity/Category filter) and the Archive (past Dailies)
@@ -1484,19 +1507,26 @@ function dailyGate() {
   return `${modeToolbar()}<section class="hero hub-hero daily-gate"><div class="hero-copy"><span class="hub-mode">${t('daily')}</span><h1>${waiting ? t('daily.loading') : signedIn ? t('daily.unavailable') : t('daily.one.try')}</h1><p>${waiting ? t('daily.loading.questions') : signedIn ? esc(cloudDaily.error) : t('daily.gate.note')}</p><div class="hero-actions">${waiting ? '' : signedIn ? button('daily-retry', 'Try again') : button('login', 'Sign in to play') + button('register', 'Create account', 'btn ghost')}${button('mode-infinity', 'Play Infinity', 'btn ghost')}${button('mode-loop', 'Category loop', 'btn ghost')}</div></div></section>`;
 }
 /** True when every anime (and character) a session refers to exists in the given library. */
+// Masked ranked questions (see maskedEntries) count as known once the server has sent their placeholder.
+function knownEntry(index, id) {
+  return maskedEntries.get(id) || index.get(id);
+}
 function sessionAnimeKnown(s, entries) {
   const index = animeLookup(entries);
-  return CATEGORIES.every((c) => {
-    const g = s?.games?.[c.id];
-    if (!g || !Array.isArray(g.questions)) return false;
-    if (!g.questions.flat().every((id) => index.has(id))) return false;
-    return (
-      c.id !== 'character' ||
-      (g.characterRefs || []).every((refs, r) =>
-        refs.every((ref, i) => index.get(g.questions[r]?.[i])?.characters?.some((x) => x.id === ref)),
-      )
-    );
-  });
+  return (
+    CATEGORIES.every((c) => s?.games?.[c.id]) &&
+    sessionCategories(s).every((c) => {
+      const g = s.games[c.id];
+      if (!Array.isArray(g.questions)) return false;
+      if (!g.questions.flat().every((id) => knownEntry(index, id))) return false;
+      return (
+        c.id !== 'character' ||
+        (g.characterRefs || []).every((refs, r) =>
+          refs.every((ref, i) => knownEntry(index, g.questions[r]?.[i])?.characters?.some((x) => x.id === ref)),
+        )
+      );
+    })
+  );
 }
 // ===== Archive: replay past daily quizzes as practice (no leaderboard, shards or streaks) =====
 const validPastDay = (p) =>
@@ -1626,6 +1656,8 @@ function reviewView() {
 function reviewHubCard() {
   const count = dueReviews(readReviews()).length;
   const symbol = '<span class="hub-create-symbol" aria-hidden="true">↺</span>';
+  // Only shown when something is due; an empty card was confusing.
+  if (!count) return '';
   return count
     ? `<button type="button" class="hub-create-card" data-action="review">${symbol}<h3>${t('review.card', {count: fmt(count)})}</h3><p>${t('review.note')}</p><strong>${t('review.start')} <span aria-hidden="true">↗</span></strong></button>`
     : `<button type="button" class="hub-create-card is-empty" disabled>${symbol}<h3>${t('review.none')}</h3><p>${t('review.none.note')}</p></button>`;
@@ -1634,18 +1666,19 @@ function dashboard() {
   if (isLoop()) return loopDashboard();
   const s = session(),
     count = completedCount(s),
-    first = CATEGORIES.find((c) => !s.games[c.id].done),
+    categories = sessionCategories(s),
+    first = categories.find((c) => !s.games[c.id].done),
     infinity = state.mode === 'infinity',
     covers = (isMyList() ? myList.entries : pack.anime).filter((a) => a.cover).slice(0, 8);
-  return `${modeToolbar()}${count === 5 ? `<div class="completion"><div><h2>${t('game.finish')}</h2><p>${fmt(totalScore(s))} of 100,000 points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p>${dailyOverall(s)}</div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : shareActions()}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? t('infinity.quiz') : t(remoteDaily() ? 'daily' : 'daily.practice')}</span><h1>${t('hub.head')}</h1><p>${t('hub.copy')}</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : ''}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / 100,000 points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><i style="width:${count * 20}%"></i></div><p>${count} of 5 categories complete</p>${infinity ? `<div class="summary-actions">${nextButton('btn secondary small')}</div>` : `<span class="subtle">${t('daily.reset')}</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${CATEGORIES.map(
-    (c, index) => {
+  return `${modeToolbar()}${count === categories.length ? `<div class="completion"><div><h2>${t('game.finish')}</h2><p>${fmt(totalScore(s))} of ${fmt(sessionMax(s))} points. ${infinity ? 'Ready for five new challenges?' : isArchive() ? 'Practice round from the archive · not on the leaderboard.' : 'A new daily quiz arrives tomorrow.'}</p>${dailyOverall(s)}</div><div class="completion-buttons">${scoreButton()}${infinity ? nextButton() : shareActions()}</div></div>` : ''}<section class="hero hub-hero"><div class="hero-copy"><span class="hub-mode">${infinity ? t('infinity.quiz') : t(remoteDaily() ? 'daily' : 'daily.practice')}</span><h1>${t('hub.head')}</h1><p>${t('hub.copy')}</p><div class="hero-actions">${first ? button(`play:${first.id}`, count ? 'Keep playing' : 'Start playing') : ''}${button('help', 'How to play', 'btn ghost')}</div></div><div class="hub-round-summary"><span>${infinity ? 'Your current loop' : 'Today’s progress'}</span><strong>${fmt(totalScore(s))}<small> / ${fmt(sessionMax(s))} points</small></strong><div class="progress-track" role="progressbar" aria-label="Completed categories" aria-valuemin="0" aria-valuemax="${categories.length}" aria-valuenow="${count}"><i style="width:${Math.round((count / categories.length) * 100)}%"></i></div><p>${count} of ${categories.length} categories complete</p>${infinity ? `<div class="summary-actions">${nextButton('btn secondary small')}</div>` : `<span class="subtle">${t('daily.reset')}</span>`}</div></section><section class="hub-picker" aria-label="Choose your challenge"><div class="category-grid">${categories
+    .map((c, index) => {
       const g = s.games[c.id],
         started = g.scores.length || g.guesses.length || g.hints.length;
       return `<button class="category-card hub-game-card" data-category="${c.id}" data-action="play:${c.id}">${covers[index] ? `<img class="hub-card-art" ${fastSrc(covers[index].cover, 640, esc)} alt="" loading="lazy" decoding="async">` : ''}<div class="card-top"><span class="category-icon">${catIcon(c.id)}</span><span class="badge ${g.done ? 'done' : ''}">${g.done ? '✓ Complete' : started ? 'In progress' : c.id === 'anidle' ? '22 guesses' : '3 questions'}</span></div><div class="hub-card-copy"><h3>${localize(c.name)}</h3><p>${localize(c.description)}</p><div class="card-bottom"><span>${g.done ? fmt(g.scores.reduce((a, b) => a + b, 0)) : 'Up to ' + fmt(c.max)} points</span><strong>${g.done ? 'View result' : started ? 'Continue' : 'Play'} <span aria-hidden="true">↗</span></strong></div></div></button>`;
-    },
-  ).join(
-    '',
-  )}${zoomHubCard()}<button type="button" class="hub-create-card" data-action="mode-loop"><span class="hub-create-symbol" aria-hidden="true">⟳</span><h3>Category loop</h3><p>Only screenshots? Only openings? Loop a single category with endless three-question rounds.</p><strong>Start looping <span aria-hidden="true">↗</span></strong></button>${reviewHubCard()}</div></section>${wrappedBanner()}<section class="hub-community"><div><h2>Same anime. Your people.</h2><p>Compare your daily scores or take on the next loop together.</p></div><div>${button('friends', 'Friends', 'btn secondary')}${button('rooms', 'Party & Co-op', 'btn ghost')}</div></section>${social.dailyPanel()}${mediaNotice()}`;
+    })
+    .join(
+      '',
+    )}${s.games.zoom ? '' : zoomHubCard()}<button type="button" class="hub-create-card" data-action="mode-loop"><span class="hub-create-symbol" aria-hidden="true">⟳</span><h3>Category loop</h3><p>Only screenshots? Only openings? Loop a single category with endless three-question rounds.</p><strong>Start looping <span aria-hidden="true">↗</span></strong></button>${reviewHubCard()}</div></section>${wrappedBanner()}<section class="hub-community"><div><h2>Same anime. Your people.</h2><p>Compare your daily scores or take on the next loop together.</p></div><div>${button('friends', 'Friends', 'btn secondary')}${button('rooms', 'Party & Co-op', 'btn ghost')}</div></section>${social.dailyPanel()}${mediaNotice()}`;
 }
 
 function mediaNotice() {
@@ -1692,8 +1725,14 @@ function zoomView(game) {
   const {seed} = session();
   const submitted = game.scores.length > game.index;
   const [x, y] = zoomPoint(seed, game.index);
-  const scale = zoomScale(game.hints.length, submitted);
-  const transition = zoomAnimation?.seed === seed && zoomAnimation.index === game.index ? zoomAnimation.from : scale;
+  // Ranked Zoom images arrive already cut to the current level by the server, so CSS must not zoom again.
+  const cropped = !!anime(game.questions[game.index])?.zoomCropped;
+  const scale = cropped ? 1 : zoomScale(game.hints.length, submitted);
+  const transition = cropped
+    ? 1
+    : zoomAnimation?.seed === seed && zoomAnimation.index === game.index
+      ? zoomAnimation.from
+      : scale;
   zoomAnimation = null;
   const src = questionFrames(game)[0];
   const hints = [1, 2, 3]
@@ -1864,7 +1903,7 @@ function anidleView(g) {
 }
 function nextCategory() {
   const s = session(),
-    ids = CATEGORIES.map((c) => c.id),
+    ids = sessionCategories(s).map((c) => c.id),
     at = ids.indexOf(selected);
   for (let k = 1; k < ids.length; k++) {
     const id = ids[(at + k) % ids.length];
@@ -2564,7 +2603,8 @@ async function handleAction(action) {
   if (action.startsWith('play:')) {
     const id = action.slice(5);
     if (!cat(id) || !loopCategoryAvailable(id)) return;
-    if (id === ZOOM.id) state.mode = 'loop';
+    // Zoom is part of new Dailies; elsewhere it opens the Zoom Category loop.
+    if (id === ZOOM.id && !session()?.games?.zoom) state.mode = 'loop';
     selected = id;
     if (state.mode === 'loop') {
       state.loopCategory = id;
@@ -3702,12 +3742,12 @@ const onlineQuestion = {
   },
   category: cat,
   playable: (game, category) =>
-    game.questions.flat().every((id) => animeLookup(starter.anime).has(id)) &&
+    game.questions.flat().every((id) => knownEntry(animeLookup(starter.anime), id)) &&
     (category !== 'character' ||
       game.characterRefs[0].every((ref, i) =>
-        animeLookup(starter.anime)
-          .get(game.questions[0][i])
-          ?.characters?.some((character) => character.id === ref),
+        knownEntry(animeLookup(starter.anime), game.questions[0][i])?.characters?.some(
+          (character) => character.id === ref,
+        ),
       )),
   question: (game, category) =>
     ({screenshot: screenshotView, character: characterView, opening: musicView, ending: musicView, anidle: anidleView})[

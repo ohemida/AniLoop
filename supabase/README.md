@@ -57,3 +57,17 @@ Pages provides the quiz UI and catalog. Supabase provides account authentication
 ## Verification status
 
 The SQL migration and cloud service tests pass against a disposable local PostgreSQL fixture. This does not verify the user's live Supabase settings, Auth email delivery, SMTP, project backup settings or production function deployment. After deploying, test signup and confirmation, login/logout, private save sync, export/deletion, friends, leaderboard, rewards and Party/Co-op with two accounts. Do not announce the service as fully operational until those remote checks pass.
+
+## Daily Zoom (from 5 December 2026)
+
+Dailies gain Zoom as a sixth category and are worth up to 130,000 points. Run `daily_zoom.sql` once in the
+SQL Editor **before** deploying the Edge Function with Zoom; it raises the score limits of `aniloop_scores` and
+`aniloop_daily_claims` from 100,000 to 130,000. Without it, a Daily above 100,000 points cannot be saved.
+
+## Masked ranked questions
+
+The hosted Daily, ranked packs, Hardcore and Duels never send unanswered anime ids to the browser
+(`cloud/mask.js`). Their images are served by the same function at `/functions/v1/aniloop/media/<token>`,
+where the token is an encrypted request (`cloud/media.js`, key derived from `ANILOOP_DAILY_SECRET`). Images
+are resized, cropped (Zoom) or blurred by wsrv.nl; AniList images are fetched by the function itself.
+Openings and endings still stream from AnimeThemes, so their file names remain visible in the Network tab.

@@ -1,10 +1,10 @@
 import {t, localize, getLanguage} from './i18n.js';
-import {CATEGORIES, dayKey, totalScore, completedCount} from '../core.js';
+import {LOOP_CATEGORIES, dayKey, totalScore, completedCount} from '../core.js';
 export const STAT_SERIES = [
-  ...CATEGORIES.map((c, i) => ({
+  ...LOOP_CATEGORIES.map((c, i) => ({
     id: c.id,
     name: c.name,
-    color: ['#90aacf', '#83b7ae', '#bac791', '#c5a49c', '#aaa5ce'][i],
+    color: ['#90aacf', '#83b7ae', '#bac791', '#c5a49c', '#aaa5ce', '#cdb48c'][i],
   })),
   {id: 'total', name: 'Total', color: '#c4a0d0'},
 ];
@@ -26,7 +26,10 @@ function storage(state) {
 export function snapshotRound(round, packName = '') {
   if (!round?.games || !Object.values(round.games).some((g) => g.scores?.length)) return null;
   const breakdown = Object.fromEntries(
-    CATEGORIES.map((c) => [c.id, (round.games[c.id]?.scores || []).reduce((sum, n) => sum + n, 0)]),
+    LOOP_CATEGORIES.filter((c) => round.games[c.id]).map((c) => [
+      c.id,
+      (round.games[c.id]?.scores || []).reduce((sum, n) => sum + n, 0),
+    ]),
   );
   const quizDay = round.mode === 'daily' ? String(round.seed || round.number).split(':')[0] : null;
   return {
@@ -165,7 +168,7 @@ export function createStatistics(ctx) {
     ]).filter(Number.isFinite);
     const ceiling =
       visible.has('total') || averages.has('total')
-        ? 100000
+        ? Math.max(100000, Math.ceil(Math.max(0, ...values) / 10000) * 10000)
         : Math.max(10000, Math.ceil(Math.max(0, ...values) / 10000) * 10000);
     const y = (n) => bottom - (n / ceiling) * (bottom - top);
     let drawing = '';

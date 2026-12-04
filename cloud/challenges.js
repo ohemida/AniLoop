@@ -1,4 +1,5 @@
-import {CATEGORIES, createSession, practiceCategories} from '../core.js';
+import {CATEGORIES, animeIndex, createSession, practiceCategories} from '../core.js';
+import {maskGame} from './mask.js';
 import {challengeMode, themedEntries} from '../assets/themed-packs.js';
 import {answerRoom, check, dailyAction} from './engine.js';
 import {transaction} from './store.js';
@@ -24,8 +25,9 @@ export class Challenges {
       practiceCategories(entries).length === CATEGORIES.length,
       'This pack needs more questions in the media pool.',
     );
+    // The run id is sent to the browser; the questions come from a separate seed that never leaves the server.
     const seed = crypto.randomUUID();
-    const session = createSession('infinity', 1, seed, entries, this.pack.key, null, true);
+    const session = createSession('infinity', 1, crypto.randomUUID(), entries, this.pack.key, null, true);
     const hardcore = id === 'hardcore';
     const questions = CATEGORIES.map(({id: category}) => {
       const game = session.games[category];
@@ -59,6 +61,14 @@ export class Challenges {
     if (!run) return {run: null, now};
     const finished = completed(run);
     const score = scoreTotal(run.questions);
+    this.byId ??= animeIndex(this.pack);
+    const masked = finished
+      ? null
+      : maskGame(run.questions[run.step], CATEGORIES[run.step].id, {
+          byId: this.byId,
+          prefix: 'challenge',
+          salt: run.seed,
+        });
     return {
       run: {
         seed: run.seed,
@@ -71,7 +81,8 @@ export class Challenges {
         review: !finished && !!run.review,
         last: !finished && run.step === CATEGORIES.length - 1,
         category: finished ? null : CATEGORIES[run.step].id,
-        game: finished ? null : run.questions[run.step],
+        game: finished ? null : masked.game,
+        maskedMedia: finished ? {} : masked.media,
         // End-of-run overview: every question with its answer, only once the run is over.
         overview: finished ? run.questions.map((game, i) => ({category: CATEGORIES[i].id, game})) : null,
       },

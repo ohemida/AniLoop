@@ -1,5 +1,17 @@
 // Trusted game rules shared by the Edge Function and isolated Node tests.
-import {CATEGORIES, createSession, totalScore, roundScore, sameSeries, animeTitles, animeIndex} from '../core.js';
+import {
+  CATEGORIES,
+  ZOOM,
+  DAILY_MAX,
+  MAX_SCORE,
+  createSession,
+  totalScore,
+  roundScore,
+  sameSeries,
+  animeTitles,
+  animeIndex,
+  sessionCategories,
+} from '../core.js';
 export class GameError extends Error {
   constructor(message, status = 400) {
     super(message);
@@ -100,7 +112,9 @@ export function recalculate(run, pack) {
   const catalog = animeIndex(pack),
     breakdown = {};
   try {
-    for (const {id: category, rounds} of CATEGORIES) {
+    // Every Daily and Infinity round has the five main categories; new Dailies add Zoom.
+    const categories = run.games?.zoom ? [...CATEGORIES, ZOOM] : CATEGORIES;
+    for (const {id: category, rounds} of categories) {
       const g = run.games[category];
       check(
         g?.done === true && g.questions.length === rounds && g.answers.length === rounds,
@@ -127,7 +141,9 @@ export function recalculate(run, pack) {
         } else {
           const a = catalog.get(g.questions[i]);
           check(
-            a && (category === 'anidle' || (category === 'screenshot' ? a.screenshots?.length : a[category])),
+            a &&
+              (category === 'anidle' ||
+                (['screenshot', 'zoom'].includes(category) ? a.screenshots?.length : a[category])),
             'Invalid question reference.',
           );
           if (category === 'anidle') {
@@ -150,7 +166,7 @@ export function recalculate(run, pack) {
             );
             sum += roundScore(category, {correct, attempt: answer.attempt});
           } else {
-            const allowed = category === 'screenshot' ? [[], [1], [1, 2], [1, 2, 3]] : [[], [1]];
+            const allowed = ['screenshot', 'zoom'].includes(category) ? [[], [1], [1, 2], [1, 2, 3]] : [[], [1]];
             check(
               allowed.some((h) => JSON.stringify(h) === JSON.stringify(answer.hints)),
               'Invalid hint history.',
@@ -166,7 +182,7 @@ export function recalculate(run, pack) {
     throw new GameError('This round is incomplete or uses an older save format. Complete a new round.');
   }
   const score = Object.values(breakdown).reduce((a, b) => a + b, 0);
-  check(score >= 0 && score <= 100000, 'Invalid score.');
+  check(score >= 0 && score <= (run.games?.zoom ? DAILY_MAX : MAX_SCORE), 'Invalid score.');
   return {mode, seed, score, breakdown, created: timestamp()};
 }
 export function newAccount() {
@@ -307,7 +323,7 @@ export function answerRoom(g, category, index, data, pack, giveup) {
 // double click can never answer the next question.
 export function dailyAction(session, category, data, pack) {
   check(
-    CATEGORIES.some((c) => c.id === category),
+    sessionCategories(session).some((c) => c.id === category),
     'Choose a quiz category.',
   );
   const g = session.games[category],
@@ -328,11 +344,16 @@ export function dailyAction(session, category, data, pack) {
     const n = data.number;
     check(
       Number.isInteger(n) &&
-        (category === 'screenshot' ? [1, 2, 3] : ['opening', 'ending'].includes(category) ? [1] : []).includes(n),
+        (['screenshot', 'zoom'].includes(category)
+          ? [1, 2, 3]
+          : ['opening', 'ending'].includes(category)
+            ? [1]
+            : []
+        ).includes(n),
       'Invalid clue.',
     );
     if (g.hints.includes(n)) return;
-    check(category !== 'screenshot' || n === 1 || g.hints.includes(n - 1), 'Unlock clues in order.');
+    check(!['screenshot', 'zoom'].includes(category) || n === 1 || g.hints.includes(n - 1), 'Unlock clues in order.');
     g.hints.push(n);
     return;
   }

@@ -56,6 +56,25 @@ export const ZOOM = {
   loopOnly: true,
 };
 export const LOOP_CATEGORIES = [...CATEGORIES, ZOOM];
+// New Dailies have Zoom as a sixth category (3 × 10,000), so a perfect Daily is worth 130,000.
+export const DAILY_MAX = MAX_SCORE + ZOOM.max;
+/** The categories a session actually contains, in display order (older Dailies have no Zoom). */
+export function sessionCategories(session) {
+  return LOOP_CATEGORIES.filter((c) => session?.games?.[c.id]);
+}
+/** Highest possible score of a session. */
+export function sessionMax(session) {
+  return sessionCategories(session).reduce((sum, c) => sum + c.max, 0);
+}
+/** Keeps the first character of every word and hides the remaining letters and digits ("Attack" → "A_____"). */
+export function maskTitle(value) {
+  return String(value || '')
+    .split(/(\s+)/)
+    .map((w) =>
+      /^\s+$/.test(w) ? w : [...w].map((c, i) => (i === 0 ? c : /[\p{L}\p{N}]/u.test(c) ? '_' : c)).join(''),
+    )
+    .join('');
+}
 export function animeTitles(entry) {
   return [
     entry.title,
@@ -265,7 +284,7 @@ export function totalScore(session) {
   return Object.values(session.games).reduce((s, g) => s + g.scores.reduce((a, b) => a + b, 0), 0);
 }
 export function completedCount(session) {
-  return CATEGORIES.filter((c) => session.games[c.id]?.done).length;
+  return sessionCategories(session).filter((c) => session.games[c.id]?.done).length;
 }
 export function canAdvance(session) {
   return session.mode === 'infinity' && completedCount(session) === CATEGORIES.length;
@@ -306,7 +325,19 @@ export function matches(value, options) {
 export function sameSeries(a, b) {
   return !!a && !!b && ((a.canonicalId || a.id) === (b.canonicalId || b.id) || (!!a.series && a.series === b.series));
 }
+function unknownComparison(guess) {
+  return {
+    year: null,
+    studio: false,
+    source: false,
+    score: null,
+    genres: (guess.genres || []).map((value) => ({value, match: false})),
+    tags: (guess.tags || []).map((value) => ({value, match: 'none'})),
+  };
+}
 export function compareAnime(guess, target) {
+  // A masked target (hosted Daily, packs, Duels) carries the server's feedback instead of its own data.
+  if (target?.masked) return target.feedback?.[guess.id] || unknownComparison(guess);
   return {
     year: Math.sign(target.year - guess.year),
     // Spelling/case can differ between sources ("WHITE FOX" vs "White Fox"); compare the normalised name.

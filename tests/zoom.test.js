@@ -39,7 +39,8 @@ test('Zoom is playable, shareable and excluded from the five-category Daily and 
   }
   assert.deepEqual(loop.games.zoom.scores, [10000, 7500, 2500]);
   assert.match(shareResult(loop).text, /Zoom 🟩🟨🟨/);
-  assert.equal(readRoute('#game/zoom?mode=daily').mode, 'loop');
+  assert.equal(readRoute('#game/zoom?mode=daily').mode, 'daily');
+  assert.equal(readRoute('#game/zoom?mode=infinity').mode, 'loop');
   for (const mode of ['daily', 'infinity']) {
     const game = createSession(mode, 1, 'seed', pool);
     assert.deepEqual(
