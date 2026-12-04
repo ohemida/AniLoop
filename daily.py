@@ -31,24 +31,32 @@ def streak(days, today, adjustment=None, covered=()):
     return {'day': today.isoformat(), 'current': current, 'best': best,
             'atRisk': bool(current and not completed_today), 'completedToday': completed_today}
 
-def freeze_gap(days, today, adjustment, owned, covered):
+def freeze_gap(days, today, adjustment, owned, covered, bought=()):
+    """Missed days to cover and the purchase days left. A freeze covers only days on or after its purchase day."""
+    bought = sorted(list(bought) + ['0000-00-00'] * max(0, owned - len(bought)))[:owned]
     if not owned:
-        return []
+        return [], bought
     start = max((day for day in days if day < today), default=None)
     if adjustment:
         anchor = datetime.fromisoformat(adjustment['anchor']).date()
         if anchor >= today:
-            return []
+            return [], bought
         if anchor < today and (start is None or anchor > start):
             start = anchor
     if start is None or not streak(days, start, adjustment, covered)['current']:
-        return []
+        return [], bought
     missed = (today - start).days - 1
     if not 1 <= missed <= 2:
-        return []
+        return [], bought
     needed = [start + timedelta(days=offset) for offset in range(1, missed + 1)
               if start + timedelta(days=offset) not in covered]
-    return needed if len(needed) <= owned else []
+    left = list(bought)
+    for day in needed:
+        index = next((i for i, value in enumerate(left) if value <= day.isoformat()), None)
+        if index is None:
+            return [], bought
+        left.pop(index)
+    return needed, left
 
 
 class Daily:
@@ -92,19 +100,20 @@ class Daily:
         adjustment = db.execute("SELECT current,best,anchor FROM streak_adjustments WHERE user_id=? AND mode='daily'",
                                 (uid,)).fetchone()
         days = Daily.completed_dates(db, uid, today)
-        freeze = db.execute('SELECT owned,covered,last_used,last_streak FROM daily_freezes WHERE user_id=?', (uid,)).fetchone()
+        freeze = db.execute('SELECT owned,covered,last_used,last_streak,bought FROM daily_freezes WHERE user_id=?',
+                            (uid,)).fetchone()
         if not freeze:
             return streak(days, today, adjustment)
         covered = [datetime.fromisoformat(value).date() for value in json.loads(freeze['covered'])]
-        used = freeze_gap(days, today, adjustment, freeze['owned'], covered)
+        used, bought = freeze_gap(days, today, adjustment, freeze['owned'], covered, json.loads(freeze['bought']))
         owned = freeze['owned'] - len(used)
         result = streak(days, today, adjustment, covered + used)
         last_use = {'id': freeze['last_used'], 'streak': freeze['last_streak']} if freeze['last_used'] else None
         if used:
             last_use = {'id': used[-1].isoformat(), 'streak': result['current']}
-            db.execute('UPDATE daily_freezes SET owned=?,covered=?,last_used=?,last_streak=? WHERE user_id=?',
+            db.execute('UPDATE daily_freezes SET owned=?,covered=?,last_used=?,last_streak=?,bought=? WHERE user_id=?',
                        (owned, json.dumps([day.isoformat() for day in covered + used]),
-                        last_use['id'], last_use['streak'], uid))
+                        last_use['id'], last_use['streak'], json.dumps(bought), uid))
         return {**result, 'freeze': {'owned': owned, 'lastUse': last_use}}
 
     def daily_set(self, db, day, original):

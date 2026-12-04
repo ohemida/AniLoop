@@ -18,6 +18,7 @@ class DailyTests(unittest.TestCase):
         self.daily = Daily(self.community, Rooms(self.community), Rewards(self.community))
         self.day = date(2026, 12, 3)
         self.daily.today = lambda: self.day
+        self.daily.rewards.today = lambda: self.day
         self.user = {'id': 1, 'username': 'One'}
         with self.community.db() as db:
             db.executemany('INSERT INTO users VALUES(?,?,?,0)', [(1, 'One', 'x'), (2, 'Two', 'x')])
@@ -87,6 +88,15 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(self.daily.status(self.user)['daily'], protected)
         self.finish()
         self.assertEqual(self.daily.status(self.user)['daily']['current'], 2)
+
+    def test_freeze_bought_after_a_missed_day_does_not_rescue_it(self):
+        self.finish()
+        with self.community.db() as db:
+            db.execute('UPDATE wallets SET shards=400 WHERE user_id=1')
+        self.day += timedelta(days=2)
+        self.daily.rewards.cosmetic(self.user, 'streak-freeze')
+        late = self.daily.status(self.user)['daily']
+        self.assertEqual((late['current'], late['freeze']['owned']), (0, 1))
 
     def test_streak_counts_only_completed_daily_results_and_survives_a_gap(self):
         one = self.finish()

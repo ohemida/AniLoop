@@ -24,6 +24,7 @@ import {
   adjustedDailyStreak,
   dailyAdjustmentKey,
   dailyFreezeKey,
+  freezePurchases,
   emptyFreeze,
   infinityStreak,
   MAX_STREAK,
@@ -698,7 +699,7 @@ export class CloudService {
         check(a.shards >= freezeItem.price, 'Not enough Loop Shards.');
         a.shards -= freezeItem.price;
         const owned = freeze.owned + 1;
-        await tx.put(key, {...freeze, owned}, actor);
+        await tx.put(key, {...freeze, owned, boughtOn: [...freezePurchases(freeze), today()]}, actor);
         await tx.put('account:' + actor, a, actor);
         return {rewards: rewards(a), freeze: {owned}};
       });

@@ -32,22 +32,38 @@ export function dailyStreak(days, day, adjustment = null, coveredDays = []) {
   return {day, current, best, atRisk: current > 0 && !completedToday, completedToday};
 }
 
+// Freezes only protect days on or after the day they were bought, so a missed day can't be rescued afterwards.
+// `boughtOn` holds one purchase day per owned freeze; older records without it count as bought long ago.
+export const freezePurchases = (freeze) =>
+  [...(freeze.boughtOn || []), ...Array(Math.max(0, freeze.owned - (freeze.boughtOn || []).length)).fill('0000-00-00')]
+    .sort()
+    .slice(0, freeze.owned);
+
 export function freezeGap(days, day, adjustment, freeze) {
-  if (!freeze.owned || adjustment?.anchor >= day) return [];
+  if (!freeze.owned || adjustment?.anchor >= day) return {covered: [], boughtOn: freezePurchases(freeze)};
+  const none = {covered: [], boughtOn: freezePurchases(freeze)};
   const last = days
     .filter((date) => date < day)
     .sort()
     .at(-1);
   const anchor = adjustment?.anchor < day ? adjustment.anchor : null;
   const start = anchor && (!last || anchor > last) ? anchor : last;
-  if (!start || !dailyStreak(days, start, adjustment, freeze.coveredDays).current) return [];
+  if (!start || !dailyStreak(days, start, adjustment, freeze.coveredDays).current) return none;
   const missing = (Date.parse(day) - Date.parse(start)) / 86_400_000 - 1;
-  if (missing < 1 || missing > freezeItem.cap) return [];
+  if (missing < 1 || missing > freezeItem.cap) return none;
   const daysToCover = [];
   for (let date = nextDay(start); date < day; date = nextDay(date)) {
     if (!freeze.coveredDays.includes(date)) daysToCover.push(date);
   }
-  return daysToCover.length <= freeze.owned ? daysToCover : [];
+  // Use the oldest eligible freeze for each missed day; if any day can't be covered, the streak breaks and
+  // no freeze is spent.
+  const left = [...none.boughtOn];
+  for (const date of daysToCover) {
+    const index = left.findIndex((bought) => bought <= date);
+    if (index < 0) return none;
+    left.splice(index, 1);
+  }
+  return {covered: daysToCover, boughtOn: left};
 }
 
 export async function adjustedDailyStreak(repository, tx, actor, day, completeToday = false) {
@@ -59,12 +75,12 @@ export async function adjustedDailyStreak(repository, tx, actor, day, completeTo
   ]);
   if (completeToday) days.push(day);
   const freeze = saved || emptyFreeze();
-  const covered = freezeGap(days, day, adjustment, freeze);
+  const {covered, boughtOn} = freezeGap(days, day, adjustment, freeze);
   const coveredDays = [...freeze.coveredDays, ...covered];
   const streak = dailyStreak(days, day, adjustment, coveredDays);
   if (covered.length) {
     const lastUse = {id: covered.at(-1), streak: streak.current};
-    await tx.put(key, {owned: freeze.owned - covered.length, coveredDays, lastUse}, actor);
+    await tx.put(key, {owned: freeze.owned - covered.length, boughtOn, coveredDays, lastUse}, actor);
     return {...streak, freeze: {owned: freeze.owned - covered.length, lastUse}};
   }
   return saved ? {...streak, freeze: {owned: freeze.owned, lastUse: freeze.lastUse}} : streak;

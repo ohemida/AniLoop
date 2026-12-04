@@ -899,6 +899,7 @@ test('freezes bridge missed days only when covered in full, and concurrent reads
     yesterday = previousDay(today);
   const twoAgo = previousDay(yesterday),
     threeAgo = previousDay(twoAgo);
+  const freezeDoc = (actor) => repo.docs.get('daily-streak-freeze:' + actor).value;
   for (const [actor, day] of [
     [users.one, twoAgo],
     [users.two, threeAgo],
@@ -906,20 +907,39 @@ test('freezes bridge missed days only when covered in full, and concurrent reads
     repo.scores.push({actor, mode: 'daily', seed: day});
     await api.adminAction(users.one, {action: 'set-shards', userId: actor, shards: 800});
     await api.cosmetic(actor, 'streak-freeze', false);
+    assert.deepEqual(freezeDoc(actor).boughtOn, [today]);
+    freezeDoc(actor).boughtOn = [day]; // bought on the day of the last Daily, before the missed days
   }
   const bridged = await Promise.all([api.accountStreaks(users.one), api.accountStreaks(users.one)]);
   assert.ok(bridged.every(({daily}) => daily.current === 1 && daily.freeze.owned === 0));
-  assert.deepEqual(repo.docs.get('daily-streak-freeze:' + users.one).value.coveredDays, [yesterday]);
+  assert.deepEqual(freezeDoc(users.one).coveredDays, [yesterday]);
+  assert.deepEqual(freezeDoc(users.one).boughtOn, []);
   repo.scores.push({actor: users.one, mode: 'daily', seed: today});
   assert.equal((await api.accountStreaks(users.one)).daily.current, 2, 'the covered day adds no Daily completion');
   const gap = (await api.accountStreaks(users.two)).daily;
   assert.equal(gap.current, 0);
   assert.equal(gap.freeze.owned, 1);
-  assert.deepEqual(repo.docs.get('daily-streak-freeze:' + users.two).value.coveredDays, []);
+  assert.deepEqual(freezeDoc(users.two).coveredDays, []);
   await api.cosmetic(users.two, 'streak-freeze', false);
+  freezeDoc(users.two).boughtOn = [threeAgo, threeAgo];
   const double = (await api.accountStreaks(users.two)).daily;
   assert.equal(double.current, 1);
   assert.equal(double.freeze.owned, 0);
+});
+
+test('a freeze bought after a missed day cannot rescue that day', async () => {
+  const repo = new FakeRepo(),
+    api = new CloudService(repo, pack);
+  const today = new Date().toISOString().slice(0, 10),
+    yesterday = previousDay(today),
+    twoAgo = previousDay(yesterday);
+  repo.scores.push({actor: users.one, mode: 'daily', seed: twoAgo});
+  await api.adminAction(users.one, {action: 'set-shards', userId: users.one, shards: 400});
+  await api.cosmetic(users.one, 'streak-freeze', false);
+  const late = (await api.accountStreaks(users.one)).daily;
+  assert.equal(late.current, 0);
+  assert.equal(late.freeze.owned, 1, 'the freeze stays unused for a later miss');
+  assert.deepEqual(repo.docs.get('daily-streak-freeze:' + users.one).value.coveredDays, []);
 });
 
 test('server-scored Infinity streak survives reload and resets on a wrong answer', async () => {
