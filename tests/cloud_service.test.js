@@ -195,7 +195,7 @@ test('Infinity rounds are scored by the server, never from a round the browser s
   assert.equal((await api.save(users.two, {}, true)).state, null);
 });
 
-test('a saved five-category Infinity finishes unranked and advances into Zoom', async () => {
+test('a saved five-category Infinity gets Zoom, finishes unranked and advances', async () => {
   const repo = new FakeRepo();
   const api = new CloudService(repo, pack);
   const seed = 'legacy-public-seed';
@@ -213,8 +213,10 @@ test('a saved five-category Infinity finishes unranked and advances into Zoom', 
   });
   const resumed = await api.infinity(users.one);
   assert.equal(resumed.session.seed, seed);
-  assert.equal(resumed.session.games.zoom, undefined);
-  const finished = await api.infinity(users.one, {
+  assert.ok(resumed.session.games.zoom);
+  assert.ok(!resumed.session.ranked);
+  assert.ok(repo.docs.get('infinity:' + users.one).value.session.games.zoom, 'the upgrade is saved');
+  const answered = await api.infinity(users.one, {
     ...answerDaily(game, 'screenshot', 2),
     seed,
     revision: resumed.revision,
@@ -222,7 +224,11 @@ test('a saved five-category Infinity finishes unranked and advances into Zoom', 
     category: 'screenshot',
     index: 2,
   });
-  assert.equal(finished.session.games.screenshot.done, true);
+  assert.equal(answered.session.games.screenshot.done, true);
+  const saved = repo.docs.get('infinity:' + users.one).value;
+  const zoom = saved.session.games.zoom;
+  Object.assign(zoom, {index: 2, done: true, scores: [0, 0, 0]});
+  const finished = await api.infinity(users.one);
   assert.equal(repo.scores.length, 0);
   await assert.rejects(api.submit(users.one, {mode: 'infinity', seed}), /saved automatically/);
   const next = await api.infinity(users.one, {seed, revision: finished.revision, action: 'next-round'});

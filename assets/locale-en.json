@@ -356,8 +356,6 @@
   "anidle.mark.near": "Related or close",
   "anidle.mark.miss": "No match",
   "anidle.mark.unknown": "Unknown",
-  "anidle.more": "+{count} more",
-  "anidle.more.label": "{count} more values",
   "anidle.column.anime": "Anime",
   "anidle.column.year": "Year",
   "anidle.column.studio": "Studio",

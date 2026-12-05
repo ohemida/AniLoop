@@ -910,7 +910,9 @@ function createLoopSession(id, number, previous) {
 }
 function practiceInfinity() {
   const saved = practiceSaves();
-  return (saved.infinity ??= newInfinity(1, myList.entries, myList.key, null, true));
+  saved.infinity ??= newInfinity(1, myList.entries, myList.key, null, true);
+  // Rounds started before Zoom joined Infinity get it too.
+  return addZoomGame(saved.infinity, myList.entries);
 }
 const infinityBest = () =>
   currentUser
@@ -1136,6 +1138,8 @@ function ensureSessions() {
   }
   if (state.infinity && !validSession(state.infinity)) archive(state.infinity);
   if (!validSession(state.infinity)) state.infinity = newInfinity(1, pack.anime, packKey());
+  // Rounds started before Zoom joined Infinity get it too.
+  else addZoomGame(state.infinity, pack.anime);
   persist();
 }
 function stopAudio() {
@@ -1227,7 +1231,6 @@ function anidleSummaryView(g, target) {
   const cell = ([value, stateName], key) => `<td>${anidleCellLabel(key)}${anidlePill(value, stateName)}</td>`;
   return `<tbody id="anidle-summary" class="anidle-known-row" ${state.showSummary === false ? 'hidden' : ''}><tr><th scope="row"><span class="known-label">${t('anidle.known')}</span></th>${cell(range(data.year), 'year')}${cell(one(data.studios), 'studio')}${cell(one(data.sources), 'source')}${cell(range(data.score), 'rating')}<td>${anidleCellLabel('genres')}${anidleChipList(data.genres.map((t) => [t, 'hit']))}</td><td>${anidleCellLabel('tags')}${anidleChipList(
     data.tags.map((t) => [t.value, t.match === 'primary' ? 'hit' : 'near']),
-    {limit: 4, summary: true},
   )}</td></tr></tbody>`;
 }
 /** Paints the played / chosen part of a range slider (read by CSS as --fill). */
@@ -1869,20 +1872,16 @@ function anidlePill(value, state, hint = '', said = '') {
 function anidleCellLabel(key) {
   return `<span class="anidle-cell-label" aria-hidden="true">${t('anidle.column.' + key)}</span>`;
 }
-function anidleChipList(items, {limit, summary = false} = {}) {
+function anidleChipList(items) {
   if (!items.length) return '<span class="anidle-none">—</span>';
-  const {visible, hidden} = groupAnidleTags(items, {limit, locale: getLanguage()});
-  const chips = (items) =>
-    items
-      .map(
-        ([text, state]) =>
-          `<span class="anidle-pill small is-${state}">${esc(text)}<span class="sr-only"> ${t('anidle.mark.' + state)}</span></span>`,
-      )
-      .join('');
-  const more = hidden.length
-    ? `<details class="anidle-more"><summary class="anidle-pill small"><span aria-hidden="true">${summary ? t('anidle.more', {count: hidden.length}) : '+' + hidden.length}</span><span class="sr-only">${t('anidle.more.label', {count: hidden.length})}</span></summary><div class="anidle-chip-list">${chips(hidden)}</div></details>`
-    : '';
-  return `<div class="anidle-chip-list">${chips(visible)}${more}</div>`;
+  // Every value is shown: matches first, then close, then the rest.
+  const {visible, hidden} = groupAnidleTags(items, {locale: getLanguage()});
+  return `<div class="anidle-chip-list">${[...visible, ...hidden]
+    .map(
+      ([text, state]) =>
+        `<span class="anidle-pill small is-${state}">${esc(text)}<span class="sr-only"> ${t('anidle.mark.' + state)}</span></span>`,
+    )
+    .join('')}</div>`;
 }
 function anidleGuessRow(guess, target) {
   const a = anime(guess.id),
@@ -1904,7 +1903,7 @@ function anidleView(g) {
   const head = ['anime', 'year', 'studio', 'source', 'rating', 'genres', 'tags']
     .map((key) => `<th scope="col">${t('anidle.column.' + key)}</th>`)
     .join('');
-  return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<div class="anidle-table-head"><div class="anidle-legend" aria-label="Colour key"><span><i class="is-hit"></i>${t('anidle.match')}</span><span><i class="is-near"></i>${t('anidle.close')}</span><span><i class="is-miss"></i>${t('anidle.no.match')}</span><span>▲ later · higher&nbsp;&nbsp;▼ earlier · lower</span></div><div class="summary-toggle">${anidleSymbolsButton()}<button type="button" data-action="toggle-summary" role="switch" aria-checked="${state.showSummary !== false}" aria-controls="anidle-summary">${t('anidle.known')} <span class="switch ${state.showSummary !== false ? 'on' : ''}"></span></button></div></div><div class="anidle-table-wrap"><table class="anidle-table" role="table"><caption class="sr-only">Your guesses compared with the target anime</caption><thead><tr>${head}</tr></thead>${anidleSummaryView(g, target)}<tbody>${[
+  return `${track}${!hardcore && g.attempt >= 13 ? anidleClues(g, target) : ''}${form}<div class="anidle-table-head"><div class="anidle-legend" aria-label="Colour key"><span><i class="is-hit"></i>${t('anidle.match')}</span><span><i class="is-near"></i>${t('anidle.close')}</span><span><i class="is-miss"></i>${t('anidle.no.match')}</span><span>▲ later · higher&nbsp;&nbsp;▼ earlier · lower</span></div><div class="summary-toggle"><button type="button" data-action="toggle-summary" role="switch" aria-checked="${state.showSummary !== false}" aria-controls="anidle-summary">${t('anidle.known')} <span class="switch ${state.showSummary !== false ? 'on' : ''}"></span></button></div></div><div class="anidle-table-wrap"><table class="anidle-table" role="table"><caption class="sr-only">Your guesses compared with the target anime</caption><thead><tr>${head}</tr></thead>${anidleSummaryView(g, target)}<tbody>${[
     ...g.guesses,
   ]
     .reverse()

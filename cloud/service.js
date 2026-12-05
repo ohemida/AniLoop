@@ -326,6 +326,8 @@ export class CloudService {
         record.session = makeSession(record.session?.number || 1);
         record.revision++;
       }
+      // A round started before Zoom joined Infinity gets Zoom too. Its seed is public, so it stays unranked.
+      const upgraded = !record.session.games.zoom && !!addZoomGame(record.session, this.pack.anime).games.zoom;
       let unlocked = [];
       if (data) {
         check(
@@ -373,7 +375,7 @@ export class CloudService {
         }
         record.revision++;
       }
-      if (!saved || data || saved.session?.seed !== record.session.seed) await tx.put(key, record, actor);
+      if (!saved || data || upgraded || saved.session?.seed !== record.session.seed) await tx.put(key, record, actor);
       const {revision} = record;
       const {session, media} = this.maskedSession(record.session, 'infinity', 'infinity:' + record.session.seed);
       return {session, maskedMedia: media, revision, streak: infinityStreak(record), unlocked};

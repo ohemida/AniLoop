@@ -356,8 +356,6 @@
   "anidle.mark.near": "Associé ou proche",
   "anidle.mark.miss": "Aucune correspondance",
   "anidle.mark.unknown": "Inconnu",
-  "anidle.more": "+{count} de plus",
-  "anidle.more.label": "{count} valeurs supplémentaires",
   "anidle.column.anime": "Anime",
   "anidle.column.year": "Année",
   "anidle.column.studio": "Studio",
