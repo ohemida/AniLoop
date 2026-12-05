@@ -287,10 +287,10 @@ export function completedCount(session) {
   return sessionCategories(session).filter((c) => session.games[c.id]?.done).length;
 }
 export function canAdvance(session) {
-  return session.mode === 'infinity' && completedCount(session) === CATEGORIES.length;
+  return session.mode === 'infinity' && completedCount(session) === sessionCategories(session).length;
 }
 export function nextInfinity(session, ids, seed) {
-  if (!canAdvance(session)) throw new Error('Complete all five categories first.');
+  if (!canAdvance(session)) throw new Error('Complete every category first.');
   return createSession('infinity', session.number + 1, seed, ids, session.packKey, session);
 }
 export function commitRound(session, category, score, answer) {

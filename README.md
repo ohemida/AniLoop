@@ -7,7 +7,7 @@ and find the target in **Anidle** by comparing year, studio, source, rating, gen
 
 ## Modes
 
-- **Infinity:** endless rounds in all five categories. Correct answers extend your streak across rounds. A wrong answer or skip resets it. For Characters, naming all four earns one streak point. Account records use the default pool and are saved on the server. Guest records stay on the device.
+- **Infinity:** endless rounds in six categories, including Zoom, worth up to 130,000 points. The hosted Infinity leaderboard restarted on 5 December 2026 with server-scored rounds. Correct answers extend your streak across rounds. A wrong answer or skip resets it. For Characters, naming all four earns one streak point. Account records use the default pool and are saved on the server. Guest records stay on the device.
 - **Category loop:** endless rounds of a single category.
 - **Daily quiz:** the same questions for signed-in players on each server, one attempt per account, on the leaderboard. From 5 December 2026 it includes Zoom as a sixth category (up to 130,000 points). The server only sends what has been unlocked, so answers and full images can't be read from the page. Resets at midnight UTC on both backends. The account streak counts consecutive Daily completions. The local server also offers device-only guest practice.
 - **Archive:** replay earlier daily quizzes (from 1 December 2026) with the questions everyone got that day.
@@ -22,15 +22,16 @@ and find the target in **Anidle** by comparing year, studio, source, rating, gen
 
 ## Categories and scoring
 
-A round is worth up to 100,000 points.
+A round is worth up to 100,000 points. Dailies from 5 December 2026 and Infinity rounds add Zoom, for up to 130,000.
 
-| Category    | Questions                     | Scoring                                         |
-| ----------- | ----------------------------- | ----------------------------------------------- |
-| Screenshots | Easy, Medium, Hard            | 10,000 each; each of three clues costs 2,500    |
-| Characters  | Three sets of four characters | 2,000 per name plus 500 per anime               |
-| Openings    | Easy, Medium, Hard            | 5,000 each; the video clue costs 2,500          |
-| Endings     | Easy, Medium, Hard            | 5,000 each; the video and cover clue cost 2,500 |
-| Anidle      | Up to 22 guesses              | 10,000 on guesses 1–3, then minus 500 per guess |
+| Category    | Questions                     | Scoring                                          |
+| ----------- | ----------------------------- | ------------------------------------------------ |
+| Screenshots | Easy, Medium, Hard            | 10,000 each; each of three clues costs 2,500     |
+| Characters  | Three sets of four characters | 2,000 per name plus 500 per anime                |
+| Openings    | Easy, Medium, Hard            | 5,000 each; the video clue costs 2,500           |
+| Endings     | Easy, Medium, Hard            | 5,000 each; the video and cover clue cost 2,500  |
+| Anidle      | Up to 22 guesses              | 10,000 on guesses 1–3, then minus 500 per guess  |
+| Zoom        | Easy, Medium, Hard            | 10,000 each; each of three zoom-outs costs 2,500 |
 
 Seasons, sequels, films and recaps of a show count as one anime: any of their titles is accepted.
 

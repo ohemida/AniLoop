@@ -47,3 +47,12 @@ test('Wrapped summarizes only the AniLoop year', () => {
   assert.deepEqual([w.duel.time, w.duel.played, w.duel.wins], ['quick', 3, 2]);
   assert.equal(w.achievements, 4);
 });
+
+test('Wrapped keeps the perfect score specific to each Infinity round format', () => {
+  const rows = [
+    {mode: 'infinity', score: 100000, breakdown: {screenshot: 30000}, day: '2026-12-03'},
+    {mode: 'infinity', score: 130000, breakdown: {screenshot: 30000, zoom: 30000}, day: '2026-12-05'},
+    {mode: 'infinity', score: 100000, breakdown: {screenshot: 30000, zoom: 0}, day: '2026-12-06'},
+  ];
+  assert.equal(summarizeWrapped(2027, rows).perfect, 2);
+});

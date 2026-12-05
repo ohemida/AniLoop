@@ -49,6 +49,32 @@ class InfinityTests(unittest.TestCase):
         self.assertEqual(self.infinity.status({'id': 2}), {'current': 0, 'best': 0})
         self.assertEqual(self.daily.status(self.user)['daily']['best'], 0)
 
+    def test_zoom_is_required_for_new_infinity_rounds(self):
+        snapshot = self.infinity.play(self.user)
+        self.assertEqual([len(frames) for frames in snapshot['session']['games']['zoom']['frames']], [1, 1, 1])
+        with self.assertRaisesRegex(APIError, 'Unlock clues in order'):
+            self.act(snapshot, 'zoom', 'hint', number=2)
+        for category, game in snapshot['session']['games'].items():
+            if category == 'zoom':
+                continue
+            for index in range(len(game['questions'])):
+                snapshot = self.act(snapshot, category, 'giveup')
+                if index + 1 < len(game['questions']):
+                    snapshot = self.act(snapshot, category, 'continue')
+        with self.assertRaisesRegex(APIError, 'another tab'):
+            self.act(snapshot, None, 'next-round')
+
+        snapshot = self.act(snapshot, 'zoom', 'hint', number=1)
+        snapshot = self.correct(snapshot, 'zoom')
+        self.assertEqual(snapshot['session']['games']['zoom']['scores'], [7500])
+        self.assertEqual(snapshot['streak']['current'], 1)
+        for _ in range(2):
+            snapshot = self.act(snapshot, 'zoom', 'continue')
+            snapshot = self.correct(snapshot, 'zoom')
+        result = self.community.submit(self.user, snapshot['session'])
+        self.assertEqual(result['breakdown']['zoom'], 27500)
+        self.assertEqual(self.act(snapshot, None, 'next-round')['session']['number'], 2)
+
     def test_anidle_wrong_guesses_and_skips_reset_the_live_streak(self):
         first = self.correct(self.infinity.play(self.user), 'screenshot')
         target = self.community.catalog[first['session']['games']['anidle']['questions'][0]]

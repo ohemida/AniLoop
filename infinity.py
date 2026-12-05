@@ -52,9 +52,9 @@ class Infinity:
             row = db.execute('SELECT revision,current,best,session FROM infinity_runs WHERE user_id=?', (uid,)).fetchone()
             revision, current, best = (row['revision'], row['current'], row['best']) if row else (0, 0, 0)
             adjustment = self.streak_adjustment(db, uid)
-            session = json.loads(row['session']) if row else self.daily.rooms.fresh_session()
+            session = json.loads(row['session']) if row else self.daily.rooms.fresh_session(include_zoom=True)
             if session['packKey'] != self.community.pack_key:
-                session = self.daily.rooms.fresh_session(number=session['number'])
+                session = self.daily.rooms.fresh_session(number=session['number'], include_zoom=True)
                 revision += 1
                 current = 0
                 if adjustment is not None:
@@ -70,7 +70,7 @@ class Infinity:
                     complete = all(game['done'] for game in session['games'].values())
                     if complete != (action == 'next-round'):
                         raise APIError('Infinity changed in another tab. Reload and try again.', 409)
-                    session = self.daily.rooms.fresh_session(session['number'] + int(complete), session)
+                    session = self.daily.rooms.fresh_session(session['number'] + int(complete), session, include_zoom=True)
                     if not complete:
                         current = 0
                         if adjustment is not None:
@@ -85,8 +85,9 @@ class Infinity:
                         adjusted_current = update_streak(adjustment['current'], category, action, game)
                         adjustment.update(current=adjusted_current, best=max(adjustment['best'], adjusted_current))
                     metrics = answer_achievement(session, data)
-                    games = session['games'].values()
-                    if all(game['done'] for game in games) and sum(sum(game['scores']) for game in games) == 100000:
+                    games = session['games']
+                    max_score = 130000 if 'zoom' in games else 100000
+                    if all(game['done'] for game in games.values()) and sum(sum(game['scores']) for game in games.values()) == max_score:
                         metrics['perfect'] = 1
                     unlocked = self.community.achievements.grant(
                         db, uid, add=metrics, highest={'infinity': best} if current >= 10 else {},

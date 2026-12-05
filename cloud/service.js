@@ -53,6 +53,8 @@ import {mediaResponse, sealMediaLinks} from './media.js';
 
 // Dailies from this day on have Zoom as a sixth category; earlier Dailies and their archive replays stay unchanged.
 export const DAILY_ZOOM_START = '2026-12-05';
+// The Infinity leaderboard restarts with six-category, server-scored rounds (see supabase/infinity_season.sql).
+export const INFINITY_SEASON_START = '2026-12-05T00:00:00Z';
 
 const validId = (value) => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
 const cleanText = (value, max) =>
@@ -309,8 +311,16 @@ export class CloudService {
       const key = 'infinity:' + actor;
       const saved = await tx.get(key);
       const record = saved ? {...saved} : {current: 0, best: 0, revision: 0};
-      const makeSession = (number, old) =>
-        createSession('infinity', number, crypto.randomUUID(), this.pack.anime, this.pack.key, old);
+      // Rounds include Zoom. The questions come from a seed that never leaves the server; the browser only
+      // gets an unrelated round id, so it can't rebuild the round from the public pool. Only these rounds
+      // ("ranked") are scored on the leaderboard.
+      const makeSession = (number, old) => {
+        const session = addZoomGame(
+          createSession('infinity', number, crypto.randomUUID(), this.pack.anime, this.pack.key, old),
+          this.pack.anime,
+        );
+        return {...session, seed: crypto.randomUUID(), ranked: true};
+      };
       if (!this.playableSession(record.session) || record.session.packKey !== this.pack.key) {
         if (record.session) recordInfinityAnswer(record, false);
         record.session = makeSession(record.session?.number || 1);
@@ -325,7 +335,7 @@ export class CloudService {
         );
         const {action, category} = data;
         if (['next-round', 'restart'].includes(action)) {
-          const finished = CATEGORIES.every(({id}) => record.session.games[id].done);
+          const finished = sessionCategories(record.session).every(({id}) => record.session.games[id].done);
           check(finished === (action === 'next-round'), 'Infinity changed in another tab. Reload and try again.', 409);
           record.session = makeSession(record.session.number + Number(finished), record.session);
           if (!finished) recordInfinityAnswer(record, false);
@@ -345,12 +355,28 @@ export class CloudService {
             add,
             max: record.current >= 10 ? {infinity: record.best} : {},
           });
+          // A finished ranked round goes on the leaderboard straight from the server's own record.
+          const categories = sessionCategories(record.session);
+          if (
+            record.session.ranked &&
+            record.scoredSeed !== record.session.seed &&
+            categories.every(({id}) => record.session.games[id].done)
+          ) {
+            const breakdown = Object.fromEntries(
+              categories.map(({id}) => [id, record.session.games[id].scores.reduce((a, b) => a + b, 0)]),
+            );
+            const score = totalScore(record.session);
+            tx.score = {mode: 'infinity', seed: record.session.seed, score, breakdown};
+            record.scoredSeed = record.session.seed;
+            record.scored = {score, breakdown};
+          }
         }
         record.revision++;
       }
       if (!saved || data || saved.session?.seed !== record.session.seed) await tx.put(key, record, actor);
-      const {session, revision} = record;
-      return {session, revision, streak: infinityStreak(record), unlocked};
+      const {revision} = record;
+      const {session, media} = this.maskedSession(record.session, 'infinity', 'infinity:' + record.session.seed);
+      return {session, maskedMedia: media, revision, streak: infinityStreak(record), unlocked};
     });
   }
   async accountStreaks(actor) {
@@ -390,8 +416,12 @@ export class CloudService {
           : period === 'week'
             ? new Date(Date.now() - 7 * 86400000).toISOString()
             : today() + 'T00:00:00Z';
+    const from =
+      mode === 'infinity' && (!since || Date.parse(since) < Date.parse(INFINITY_SEASON_START))
+        ? INFINITY_SEASON_START
+        : since;
     const [rows, profiles, looks] = await Promise.all([
-      typeof this.repo.scoreRows === 'function' ? this.repo.scoreRows(ids, mode, since) : [],
+      typeof this.repo.scoreRows === 'function' ? this.repo.scoreRows(ids, mode, from) : [],
       Promise.all(ids.map((id) => this.repo.profile(id))),
       this.looksFor(ids).catch(() => new Map()),
     ]);
@@ -689,6 +719,20 @@ export class CloudService {
     };
   }
   async submit(actor, round) {
+    // Infinity rounds on an account are scored by the server when they finish (see infinity()); rounds
+    // built in the browser can't be checked against questions the server chose, so they don't count.
+    if (round?.mode === 'infinity') {
+      const record = (await this.repo.getRuntime('infinity:' + actor))?.value;
+      check(
+        record?.session?.ranked &&
+          record.scored &&
+          record.scoredSeed === record.session.seed &&
+          round.seed === record.session.seed &&
+          sessionCategories(record.session).every(({id}) => record.session.games[id].done),
+        'Infinity rounds are saved automatically when you finish them while signed in.',
+      );
+      return record.scored;
+    }
     const score = recalculate(round, this.pack);
     check(score.mode !== 'daily', 'Daily results are saved automatically when you finish the daily quiz.');
     const result = await transaction(this.repo, actor, async (tx) => {

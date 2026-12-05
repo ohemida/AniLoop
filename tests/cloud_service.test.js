@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CloudService} from '../cloud/service.js';
-import {CATEGORIES, createSession} from '../core.js';
+import {CloudService, INFINITY_SEASON_START} from '../cloud/service.js';
+import {CATEGORIES, createSession, sessionCategories, totalScore} from '../core.js';
 import {COSMETICS, GameError} from '../cloud/engine.js';
+import {sealMediaLinks} from '../cloud/media.js';
 import {CloudRepository} from '../cloud/store.js';
 import {dailyStreak, previousDay} from '../cloud/streaks.js';
 
@@ -135,18 +136,116 @@ function validRun() {
   return {mode: 'infinity', seed: 'cloud-test-' + crypto.randomUUID(), packKey: pack.key, games};
 }
 
-test('scores are recalculated, deduplicated, and account save rows stay private', async () => {
+test('Infinity rounds are scored by the server, never from a round the browser sends', async () => {
   const repo = new FakeRepo(),
-    api = new CloudService(repo, pack),
-    run = validRun();
-  for (const g of Object.values(run.games)) g.scores = [999999999];
-  const result = await api.submit(users.one, run);
-  assert.equal(result.score, 100000);
-  assert.equal(repo.scores[0].score, 100000);
-  await assert.rejects(api.submit(users.one, run), /already|exists/i);
+    api = new CloudService(repo, pack);
+  await assert.rejects(api.submit(users.one, validRun()), /saved automatically/);
+  let view = await api.infinity(users.one);
+  assert.match(view.session.games.screenshot.questions[0], /^masked:infinity:/);
+  const zoomId = view.session.games.zoom.questions[0];
+  assert.match(zoomId, /^masked:infinity:zoom:/);
+  assert.equal(view.maskedMedia[zoomId].zoomCropped, true);
+  assert.equal(view.maskedMedia[zoomId].title, '');
+  const media = await sealMediaLinks(api.mediaSecret, view.maskedMedia[zoomId]);
+  assert.ok(media.screenshots.some((url) => url?.startsWith('/media/')));
+  const real = storedInfinity(repo, users.one);
+  const replay = createSession('infinity', 1, view.session.seed, pack.anime, pack.key);
+  assert.notDeepEqual(
+    replay.games.screenshot.questions,
+    real.games.screenshot.questions,
+    'the round id is not the seed',
+  );
+  for (const {id: category, rounds} of [...CATEGORIES, {id: 'zoom', rounds: 3}])
+    for (let i = 0; i < rounds; i++) {
+      const g = storedInfinity(repo, users.one).games[category];
+      const act = (action, extra = {}) =>
+        api.infinity(users.one, {
+          seed: view.session.seed,
+          revision: view.revision,
+          category,
+          index: i,
+          action,
+          ...extra,
+        });
+      if (category === 'zoom' && i === 0) {
+        const {seed} = view.session;
+        const {revision} = view;
+        assert.equal(repo.scores.length, 0);
+        await assert.rejects(api.infinity(users.one, {seed, revision, action: 'next-round'}), /another tab/);
+        await assert.rejects(api.submit(users.one, {mode: 'infinity', seed}), /saved automatically/);
+      }
+      const previousStreak = view.streak.current;
+      if (g.scores.length <= i) view = await act('answer', answerDaily(g, category, i));
+      if (category === 'zoom') assert.equal(view.streak.current, previousStreak + 1);
+      if (category === 'anidle' && !storedInfinity(repo, users.one).games.anidle.done) view = await act('giveup');
+      if (i < rounds - 1) view = await act('continue');
+    }
+  assert.equal(repo.scores.length, 1);
+  assert.equal(repo.scores[0].mode, 'infinity');
+  assert.equal(repo.scores[0].breakdown.zoom, 30000);
+  assert.equal(repo.scores[0].score, totalScore(storedInfinity(repo, users.one)));
+  const saved = await api.submit(users.one, {mode: 'infinity', seed: view.session.seed});
+  assert.equal(saved.score, 130000);
+  assert.ok(view.unlocked.includes('perfect-round'));
+  // Starting the next round keeps exactly one score for the finished one.
+  await api.infinity(users.one, {seed: view.session.seed, revision: view.revision, action: 'next-round'});
+  assert.equal(repo.scores.length, 1);
   await api.save(users.one, {state: {version: 1, infinity: {seed: 'private'}}}, false);
   assert.equal((await api.save(users.one, {}, true)).state.infinity.seed, 'private');
   assert.equal((await api.save(users.two, {}, true)).state, null);
+});
+
+test('a saved five-category Infinity finishes unranked and advances into Zoom', async () => {
+  const repo = new FakeRepo();
+  const api = new CloudService(repo, pack);
+  const seed = 'legacy-public-seed';
+  const session = createSession('infinity', 7, seed, pack.anime, pack.key);
+  for (const {id, rounds} of CATEGORIES) {
+    Object.assign(session.games[id], {index: rounds - 1, done: true, scores: Array(rounds).fill(0)});
+  }
+  const game = session.games.screenshot;
+  game.done = false;
+  game.scores.pop();
+  repo.docs.set('infinity:' + users.one, {
+    owner: users.one,
+    revision: 1,
+    value: {session, revision: 12, current: 0, best: 0},
+  });
+  const resumed = await api.infinity(users.one);
+  assert.equal(resumed.session.seed, seed);
+  assert.equal(resumed.session.games.zoom, undefined);
+  const finished = await api.infinity(users.one, {
+    ...answerDaily(game, 'screenshot', 2),
+    seed,
+    revision: resumed.revision,
+    action: 'answer',
+    category: 'screenshot',
+    index: 2,
+  });
+  assert.equal(finished.session.games.screenshot.done, true);
+  assert.equal(repo.scores.length, 0);
+  await assert.rejects(api.submit(users.one, {mode: 'infinity', seed}), /saved automatically/);
+  const next = await api.infinity(users.one, {seed, revision: finished.revision, action: 'next-round'});
+  assert.equal(next.session.number, 8);
+  assert.equal(next.session.ranked, true);
+  assert.ok(next.session.games.zoom);
+});
+
+test('the Infinity friends leaderboard starts at midnight UTC on 5 December', async () => {
+  const repo = new FakeRepo();
+  const api = new CloudService(repo, pack);
+  const before = {user_id: users.one, score: 100000, created_at: '2026-12-04T23:59:59Z'};
+  const first = {user_id: users.one, score: 90000, created_at: '2026-12-05T00:00:00Z'};
+  repo.scoreRows = async (ids, mode, since) => {
+    assert.deepEqual(ids, [users.one]);
+    assert.equal(since, mode === 'infinity' ? INFINITY_SEASON_START : null);
+    return [before, first].filter((row) => !since || Date.parse(row.created_at) >= Date.parse(since));
+  };
+  const infinity = await api.friendsLeaderboard(users.one, 'infinity', 'all');
+  assert.equal(infinity.entries[0].score, 90000);
+  assert.equal(infinity.entries[0].rounds, 1);
+  const daily = await api.friendsLeaderboard(users.one, 'daily', 'all');
+  assert.equal(daily.entries[0].rounds, 2);
 });
 
 test('shard purchases run on the trusted service and cannot go below zero', async () => {
@@ -216,8 +315,9 @@ test('profile picture accepts browser-prepared PNG data URLs and remains private
   assert.equal((await api.picture(users.one, {image: null})).hasPicture, false);
 });
 
-// The server's own copy of a player's Daily; the API only returns a masked copy (cloud/mask.js).
+// The server's own copy of a player's Daily / Infinity round; the API only returns a masked copy (cloud/mask.js).
 const storedDaily = (repo, actor) => repo.docs.get('daily:' + actor).value.session;
+const storedInfinity = (repo, actor) => repo.docs.get('infinity:' + actor).value.session;
 function answerDaily(g, category, index) {
   const catalog = new Map(pack.anime.map((a) => [a.id, a]));
   if (category === 'character')
@@ -271,7 +371,7 @@ test('daily quiz is secret-seeded, the same for everyone and limited to one serv
   await assert.rejects(api.submit(users.one, {...validRun(), mode: 'daily', seed: first.day}), /saved automatically/);
 
   let result;
-  for (const {id: category, rounds} of CATEGORIES) {
+  for (const {id: category, rounds} of sessionCategories(first.session)) {
     for (let i = 0; i < rounds; i++) {
       let g = storedDaily(repo, users.one).games[category];
       if (g.scores.length <= i)
@@ -411,8 +511,7 @@ test('friends leaderboard ranks only you and accepted friends, with frames and a
     'pending friends are not on the board',
   );
   await api.friendChange(users.two, 'accept', {userId: users.one});
-  const run = validRun();
-  await api.submit(users.two, run);
+  repo.scores.push({actor: users.two, mode: 'infinity', seed: 'round', score: 90000, created: '2026-12-06T00:00:00Z'});
   repo.docs.set('account:' + users.two, {
     value: {
       ...repo.docs.get('account:' + users.two)?.value,
@@ -822,7 +921,7 @@ test('a daily saved with an outdated pool version is rebuilt without granting a 
 
 test('admin daily answers follow the game order even if storage reorders keys', async () => {
   const repo = new FakeRepo(),
-    api = new CloudService(repo, pack, {dailySecret: 'test-secret'});
+    api = new CloudService(repo, pack, {dailySecret: 'test-secret', dailyZoomStart: '2000-01-01'});
   const todayKey = new Date().toISOString().slice(0, 10);
   await api.daily(users.two);
   const session = storedDaily(repo, users.two);
@@ -838,7 +937,7 @@ test('admin daily answers follow the game order even if storage reorders keys', 
   const answers = await api.adminDailyAnswers(users.one);
   assert.deepEqual(
     answers.categories.map((c) => c.id),
-    ['screenshot', 'character', 'opening', 'ending', 'anidle'],
+    ['screenshot', 'character', 'opening', 'ending', 'anidle', 'zoom'],
   );
 });
 
@@ -907,7 +1006,7 @@ test('admins can correct both streaks without publishing scores or granting achi
       action,
       ...extra,
     });
-  const anime = pack.anime.find((entry) => entry.id === initial.session.games.screenshot.questions[0]);
+  const anime = pack.anime.find((entry) => entry.id === storedInfinity(repo, users.two).games.screenshot.questions[0]);
   const next = await act(initial, 'screenshot', 'answer', {value: anime.title});
   assert.deepEqual(next.streak, {current: 25, best: 25});
   assert.deepEqual(next.unlocked, []);
@@ -1029,7 +1128,9 @@ test('server-scored Infinity streak survives reload and resets on a wrong answer
     });
   const first = await api.infinity(users.one);
   const hit = async (snapshot, category) => {
-    const target = pack.anime.find((entry) => entry.id === snapshot.session.games[category].questions[0]);
+    const target = pack.anime.find(
+      (entry) => entry.id === storedInfinity(repo, users.one).games[category].questions[0],
+    );
     return act(snapshot, category, 'answer', {value: target.title});
   };
   const answered = await hit(first, 'screenshot');
@@ -1070,7 +1171,7 @@ test('achievement grants are idempotent and only qualifying results pay shards',
     1,
   );
   const run = await api.infinity(users.one);
-  const target = pack.anime.find((anime) => anime.id === run.session.games.anidle.questions[0]);
+  const target = pack.anime.find((anime) => anime.id === storedInfinity(repo, users.one).games.anidle.questions[0]);
   const answer = await api.infinity(users.one, {
     category: 'anidle',
     index: 0,

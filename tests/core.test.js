@@ -25,11 +25,11 @@ function complete(s, c) {
     continueCategory(s, c.id);
   }
 }
-test('Infinity stays locked until all five categories finish', () => {
+test('Legacy Infinity stays locked until all five categories finish', () => {
   const s = make();
   for (const c of CATEGORIES) {
     assert.equal(canAdvance(s), false);
-    assert.throws(() => nextInfinity(s, ids, 'next'), /five/);
+    assert.throws(() => nextInfinity(s, ids, 'next'), /every category/);
     complete(s, c);
   }
   assert.equal(canAdvance(s), true);

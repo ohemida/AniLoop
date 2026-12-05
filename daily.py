@@ -229,7 +229,9 @@ class Daily:
 
     def apply(self, session, data):
         category, index, action = data.get('category'), data.get('index'), data.get('action')
-        if category not in CATEGORIES:
+        # Infinity also uses this action handler. Daily continues to use its original categories.
+        infinity_zoom = category == 'zoom' and session['mode'] == 'infinity' and 'zoom' in session['games']
+        if category not in CATEGORIES and not infinity_zoom:
             raise APIError('Choose a quiz category.')
         game = session['games'][category]
         if type(index) is not int or index != game['index']:
@@ -244,7 +246,7 @@ class Daily:
             raise APIError('This question is already finished.', 409)
         if action == 'hint':
             number = data.get('number')
-            allowed = {'screenshot': (1, 2, 3), 'opening': (1,), 'ending': (1,)}
+            allowed = {'screenshot': (1, 2, 3), 'zoom': (1, 2, 3), 'opening': (1,), 'ending': (1,)}
             if type(number) is not int or number not in allowed.get(category, ()):
                 raise APIError('Invalid clue.')
             if number in game['hints']:

@@ -32,9 +32,9 @@ export function readRoute(hash, defaultMode = 'infinity') {
   const requested = new URLSearchParams(query).get('mode');
   const MODES = ['daily', 'infinity', 'loop', 'archive'];
   const mode = MODES.includes(requested) ? requested : MODES.includes(defaultMode) ? defaultMode : 'infinity';
-  // Zoom is a Daily category from 5 December 2026 and a Category loop everywhere else.
+  // Zoom is a category of new Dailies and Infinity rounds, and a Category loop of its own.
   if (page === 'game' && category === 'zoom')
-    return {view: 'game', selected: 'zoom', mode: requested === 'daily' ? 'daily' : 'loop'};
+    return {view: 'game', selected: 'zoom', mode: ['daily', 'infinity'].includes(requested) ? requested : 'loop'};
   if (page === 'game' && CATEGORIES.has(category)) return {view: 'game', selected: category, mode};
   if (page === 'shop' || page === 'appearance')
     return {view: 'appearance', selected: null, mode, tab: SHOP_TABS.includes(category) ? category : 'frames'};

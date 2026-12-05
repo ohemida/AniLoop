@@ -12,12 +12,13 @@ class Rooms:
         with community.db() as db:
             db.executescript('''CREATE TABLE IF NOT EXISTS rooms(code TEXT PRIMARY KEY,owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,mode TEXT NOT NULL,state TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS room_members(code TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,joined INTEGER NOT NULL,PRIMARY KEY(code,user_id));''')
-    def fresh_session(self,number=1,previous=None,items=None):
+    def fresh_session(self,number=1,previous=None,items=None,*,include_zoom=False):
         randomizer=random.SystemRandom();entries=list(self.community.catalog.values()) if items is None else list(items);games={}
         def choose(pool,avoid=()):
             if not pool:raise APIError('This pack needs more questions in the media pool.')
             fresh=[a for a in pool if a['id'] not in avoid];return randomizer.choice(fresh or pool)
-        for category in CATEGORIES:
+        categories = [*CATEGORIES, "zoom"] if include_zoom else CATEGORIES
+        for category in categories:
             old=(previous or {}).get('games',{}).get(category,{});avoid=old.get('questions',[]);questions=[];refs=[];frames=[]
             if category=='character':
                 for level in LEVELS:
@@ -35,12 +36,22 @@ class Rooms:
                 pool=[a for a in entries if a.get('year') and a.get('score') is not None and all(a.get(k) for k in ['studio','source','genres','cover','synopsis','popularCharacter'])]
                 questions=[choose(pool,avoid)['id']]
             else:
+                scene = category in {'screenshot', 'zoom'}
+                media = 'screenshots' if scene else category
+                difficulty = 'screenshot' if scene else category
+                candidates = [a for a in entries if a.get(media)]
                 for level in LEVELS:
-                    pool=[a for a in entries if (a.get('screenshots') if category=='screenshot' else a.get(category)) and ((a.get(category) or {}).get('difficulty',(a.get('difficulty') or {}).get(category)) if category!='screenshot' else (a.get('difficulty') or {}).get(category))==level]
+                    pool = [
+                        a for a in candidates
+                        if ({} if scene else a[media]).get('difficulty', (a.get('difficulty') or {}).get(difficulty)) == level
+                    ]
                     if items is not None and not pool:
-                        pool=[a for a in entries if a['id'] not in questions and (a.get('screenshots') if category=='screenshot' else a.get(category))]
-                    anime=choose(pool,avoid);questions.append(anime['id'])
-                    if category=='screenshot':frames.append(randomizer.sample(range(len(anime['screenshots'])),min(3,len(anime['screenshots']))))
+                        pool = [a for a in candidates if a['id'] not in questions]
+                    anime = choose(pool, avoid)
+                    questions.append(anime['id'])
+                    if scene:
+                        count = len(anime['screenshots'])
+                        frames.append(randomizer.sample(range(count), 1 if category == 'zoom' else min(3, count)))
             games[category]={'questions':questions,'characterRefs':refs,'frames':frames,'levels':LEVELS if category!='anidle' else ['Mixed'],'index':0,'scores':[],'answers':[],'hints':[],'guesses':[],'attempt':1,'done':False}
         return {'version':2,'mode':'infinity','number':number,'seed':secrets.token_hex(16),'packKey':self.community.pack_key,'games':games}
     def cleanup(self,db):db.execute('DELETE FROM rooms WHERE updated<?',(int(time.time())-86400,))
@@ -209,5 +220,5 @@ class Rooms:
                 game['guesses'].append({'id':guess['id'],'attempt':game['attempt']})
                 if not correct and game['attempt']<22:game['attempt']+=1;return
                 score=max(0,10000-max(0,game['attempt']-3)*500) if correct else 0
-            else:score=max(0,(10000 if category=='screenshot' else 5000)-2500*len(game['hints'])) if correct else 0
+            else:score=max(0,(10000 if category in {'screenshot', 'zoom'} else 5000)-2500*len(game['hints'])) if correct else 0
         game['scores'].append(score);game['answers'].append(answer);game['done']=len(game['scores'])==len(game['questions'])

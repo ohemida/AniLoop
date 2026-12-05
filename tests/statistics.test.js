@@ -5,10 +5,11 @@ import {
   recordActivity,
   snapshotRound,
   collectStatistics,
+  createStatistics,
   historySeries,
   seriesAverage,
 } from '../assets/statistics.js';
-import {CATEGORIES} from '../core.js';
+import {CATEGORIES, ZOOM, dayKey} from '../core.js';
 const makeRound = (mode = 'daily', day = '2026-11-16') => ({
   mode,
   seed: day + ':pack',
@@ -95,4 +96,61 @@ test('Daily graphs use quiz dates while activity follows the day actually played
   const result = collectStatistics(state, '2026-11-16');
   assert.equal(result.rounds[0].day, '2026-11-15');
   assert.deepEqual(result.days, ['2026-11-16']);
+});
+
+test('Infinity history waits for Zoom and charts a completed 130,000 point round', () => {
+  const today = dayKey();
+  const round = makeRound('infinity', today);
+  round.games.zoom = {done: false, scores: [], questions: []};
+  assert.equal(snapshotRound(round).complete, false);
+
+  round.games.zoom = {done: true, scores: [ZOOM.max], questions: []};
+  const state = {infinity: round};
+  captureRound(state, round);
+  const rows = historySeries(collectStatistics(state).rounds, {mode: 'infinity', today});
+  assert.equal(rows[0].score, 130000);
+  assert.equal(rows[0].breakdown.zoom, 30000);
+
+  const stats = createStatistics({
+    state: () => state,
+    session: () => round,
+    dailyStreak: () => null,
+    infinityBest: () => 0,
+    achievementsView: () => '',
+    esc: String,
+    fmt: String,
+    button: () => '',
+    render: () => {},
+  });
+  const html = stats.view();
+  assert.match(html, /130k<\/text>/);
+  assert.match(html, /data-stats-series="zoom"/);
+  assert.match(html, /6 of 6 categories complete/);
+});
+
+test('Statistics opens while the active round is loading and skips invalid saved history', () => {
+  const day = dayKey();
+  const legacy = makeRound('daily', day);
+  const state = {
+    history: [snapshotRound(legacy)],
+    statistics: {version: 1, rounds: {old: null}, activityDays: {day}},
+  };
+  const stats = createStatistics({
+    state: () => state,
+    session: () => null,
+    dailyStreak: () => null,
+    infinityBest: () => 0,
+    achievementsView: () => '',
+    esc: String,
+    fmt: String,
+    button: () => '',
+    render: () => {},
+  });
+  const html = stats.view();
+  assert.match(html, /100k<\/text>/);
+  assert.match(html, /1 recorded day/);
+  assert.doesNotMatch(html, /stats-current-round/);
+  recordActivity(state, legacy);
+  captureRound(state, legacy);
+  assert.equal(collectStatistics(state).completed, 1);
 });

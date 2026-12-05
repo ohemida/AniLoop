@@ -7,6 +7,20 @@ from contextlib import contextmanager
 from cosmetics import COSMETICS, DEFAULT_LOOK
 from achievements import Achievements
 
+SCORE_COLUMNS = 'id,user_id,mode,seed,score,breakdown,created'
+SCORE_TABLE = """CREATE TABLE IF NOT EXISTS {table}(
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL,
+    seed TEXT NOT NULL,
+    score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 130000),
+    breakdown TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    UNIQUE(user_id,mode,seed)
+)"""
+SCORE_INDEX = 'CREATE INDEX IF NOT EXISTS scores_ranking ON scores(mode,created,score)'
+
+
 class APIError(Exception):
     def __init__(self,message,status=400):self.message=message;self.status=status
 
@@ -29,11 +43,11 @@ class Community:
             )
         self.pack_key = pack['key']
         with self.db() as db:
-            db.executescript('''
+            db.executescript(f'''
             CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,username TEXT NOT NULL COLLATE NOCASE UNIQUE,password TEXT NOT NULL,created INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires INTEGER NOT NULL);
-            CREATE TABLE IF NOT EXISTS scores(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,mode TEXT NOT NULL,seed TEXT NOT NULL,score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 100000),breakdown TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(user_id,mode,seed));
-            CREATE INDEX IF NOT EXISTS scores_ranking ON scores(mode,created,score);
+            {SCORE_TABLE.format(table="scores")};
+            {SCORE_INDEX};
             CREATE TABLE IF NOT EXISTS account_roles(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,role TEXT NOT NULL CHECK(role='admin'));
             CREATE TABLE IF NOT EXISTS wallets(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,shards INTEGER NOT NULL DEFAULT 0 CHECK(shards>=0),equipped TEXT NOT NULL DEFAULT 'classic');
             CREATE TABLE IF NOT EXISTS equipped_cosmetics(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,slot TEXT NOT NULL,item TEXT NOT NULL,PRIMARY KEY(user_id,slot));
@@ -47,6 +61,21 @@ class Community:
             );
             CREATE TABLE IF NOT EXISTS profile_pictures(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,image BLOB NOT NULL);
             ''')
+            self.migrate_scores(db)
+
+    @staticmethod
+    def migrate_scores(db):
+        legacy_limit = re.compile(r'CHECK\s*\(\s*score\s+BETWEEN\s+0\s+AND\s+100000\s*\)', re.IGNORECASE)
+        # Recheck under the write lock so simultaneous starts cannot migrate the table twice.
+        db.execute('BEGIN IMMEDIATE')
+        schema = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='scores'").fetchone()[0]
+        if legacy_limit.search(schema):
+            db.execute(SCORE_TABLE.format(table='scores_with_zoom'))
+            db.execute(f'INSERT INTO scores_with_zoom({SCORE_COLUMNS}) SELECT {SCORE_COLUMNS} FROM scores')
+            db.execute('DROP TABLE scores')
+            db.execute('ALTER TABLE scores_with_zoom RENAME TO scores')
+            db.execute(SCORE_INDEX)
+
     @staticmethod
     def add_public_looks(db, players, id_field='id'):
         if not players:
@@ -252,8 +281,12 @@ class Community:
             seed=prefix
         breakdown={}
         try:
-            for category in ['screenshot','character','opening','ending','anidle']:
-                game=run['games'][category];count=1 if category=='anidle' else 3
+            games = run['games']
+            categories = ['screenshot', 'character', 'opening', 'ending', 'anidle']
+            if mode == 'infinity' and 'zoom' in games:
+                categories.append('zoom')
+            for category in categories:
+                game=games[category];count=1 if category=='anidle' else 3
                 if game.get('done') is not True or len(game['questions'])!=count or len(game['answers'])!=count:raise ValueError()
                 total=0
                 for i,answer in enumerate(game['answers']):
@@ -268,7 +301,8 @@ class Community:
                     else:
                         anime=self.anime[game['questions'][i]]
                         if category in {'opening','ending'} and not anime.get(category):raise ValueError()
-                        if category=='screenshot' and not anime.get('screenshots'):raise ValueError()
+                        scene = category in {'screenshot', 'zoom'}
+                        if scene and not anime.get('screenshots'):raise ValueError()
                         if category=='anidle':
                             attempt=answer['attempt']
                             if type(attempt)!=int or not 1<=attempt<=22:raise ValueError()
@@ -280,12 +314,12 @@ class Community:
                             total+=max(0,10000-max(0,attempt-3)*500) if correct else 0
                         else:
                             hints=answer['hints']
-                            if not isinstance(hints,list) or any(type(n)!=int for n in hints) or hints not in ([[],[1],[1,2],[1,2,3]] if category=='screenshot' else [[],[1]]):raise ValueError()
-                            total+=max(0,(10000 if category=='screenshot' else 5000)-2500*len(hints)) if self.title_match(answer.get('value'),anime) else 0
+                            if not isinstance(hints,list) or any(type(n)!=int for n in hints) or hints not in ([[],[1],[1,2],[1,2,3]] if scene else [[],[1]]):raise ValueError()
+                            total+=max(0,(10000 if scene else 5000)-2500*len(hints)) if self.title_match(answer.get('value'),anime) else 0
                 breakdown[category]=total
         except (KeyError,TypeError,ValueError,StopIteration,IndexError):raise APIError('This round is incomplete or uses an older save format. Complete a new round before submitting.')
         score=sum(breakdown.values())
-        if not 0<=score<=100000:raise APIError('Invalid score.')
+        if not 0 <= score <= (130000 if 'zoom' in breakdown else 100000):raise APIError('Invalid score.')
         return mode,seed,score,breakdown
     def submit(self,user,run):
         mode,seed,score,breakdown=self.recalculate(run)

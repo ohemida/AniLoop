@@ -96,7 +96,7 @@ export function createWrappedUI(ctx) {
             `${w.best.mode === 'daily' ? 'Daily' : 'Infinity'} · ${esc(pretty(w.best.day))}`,
           )
         : '',
-      w.perfect ? card('Perfect rounds', fmt(w.perfect), '100,000 points') : '',
+      w.perfect ? card('Perfect rounds', fmt(w.perfect), 'Every point in the round') : '',
       w.busiestMonth ? card('Busiest month', esc(w.busiestMonth.name), `${fmt(w.busiestMonth.rounds)} rounds`) : '',
       w.strongest
         ? card(

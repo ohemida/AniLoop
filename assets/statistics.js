@@ -1,5 +1,5 @@
 import {t, localize, getLanguage} from './i18n.js';
-import {LOOP_CATEGORIES, dayKey, totalScore, completedCount} from '../core.js';
+import {LOOP_CATEGORIES, dayKey, completedCount, sessionCategories} from '../core.js';
 export const STAT_SERIES = [
   ...LOOP_CATEGORIES.map((c, i) => ({
     id: c.id,
@@ -19,18 +19,18 @@ const localDay = (value) => {
   return Number.isFinite(date.getTime()) ? dayKey(date) : null;
 };
 const keyOf = (round) => round.key || `${round.mode}:${round.seed}`;
+const list = (value) => (Array.isArray(value) ? value : []);
+const gameScore = (game) => list(game.scores).reduce((sum, score) => (Number.isFinite(score) ? sum + score : sum), 0);
 function storage(state) {
   if (state.statistics?.version !== 1) state.statistics = {version: 1, rounds: [], activityDays: []};
+  state.statistics.rounds = list(state.statistics.rounds).filter(Boolean);
+  state.statistics.activityDays = list(state.statistics.activityDays);
   return state.statistics;
 }
 export function snapshotRound(round, packName = '') {
-  if (!round?.games || !Object.values(round.games).some((g) => g.scores?.length)) return null;
-  const breakdown = Object.fromEntries(
-    LOOP_CATEGORIES.filter((c) => round.games[c.id]).map((c) => [
-      c.id,
-      (round.games[c.id]?.scores || []).reduce((sum, n) => sum + n, 0),
-    ]),
-  );
+  const categories = sessionCategories(round);
+  if (!categories.some(({id}) => list(round.games[id].scores).some(Number.isFinite))) return null;
+  const breakdown = Object.fromEntries(categories.map(({id}) => [id, gameScore(round.games[id])]));
   const quizDay = round.mode === 'daily' ? String(round.seed || round.number).split(':')[0] : null;
   return {
     key: keyOf(round),
@@ -38,11 +38,11 @@ export function snapshotRound(round, packName = '') {
     number: round.number,
     date: round.lastPlayedAt || round.createdAt,
     day: validDay(quizDay) ? quizDay : localDay(round.lastPlayedAt || round.createdAt),
-    score: totalScore(round),
-    complete: completedCount(round) === 5,
+    score: Object.values(breakdown).reduce((sum, score) => sum + score, 0),
+    complete: completedCount(round) === categories.length,
     breakdown,
     packName,
-    activityDays: round.activityDays || [],
+    activityDays: list(round.activityDays),
   };
 }
 export function captureRound(state, round, packName = '') {
@@ -58,16 +58,17 @@ export function recordActivity(state, round, now = new Date()) {
   const day = dayKey(now),
     stats = storage(state);
   round.lastPlayedAt = now.toISOString();
-  round.activityDays = [...new Set([...(round.activityDays || []), day])];
+  round.activityDays = [...new Set([...list(round.activityDays), day])];
   stats.activityDays = [...new Set([...stats.activityDays, day])].sort();
 }
-export function collectStatistics(state, today = dayKey()) {
+export function collectStatistics(state, today = dayKey(), current) {
   const records = new Map();
   for (const item of [
-    ...(state.history || []),
-    ...(state.statistics?.rounds || []),
+    ...list(state.history),
+    ...list(state.statistics?.rounds),
     snapshotRound(state.daily),
     snapshotRound(state.infinity),
+    snapshotRound(current),
   ].filter(Boolean)) {
     if (!['daily', 'infinity'].includes(item.mode) || !Number.isFinite(item.score)) continue;
     const day = validDay(item.day)
@@ -83,8 +84,8 @@ export function collectStatistics(state, today = dayKey()) {
   const rounds = [...records.values()].sort((a, b) => a.day.localeCompare(b.day));
   const days = [
     ...new Set([
-      ...(state.statistics?.activityDays || []),
-      ...rounds.flatMap((r) => (r.activityDays?.length ? r.activityDays : [r.day])),
+      ...list(state.statistics?.activityDays),
+      ...rounds.flatMap((r) => (list(r.activityDays).length ? r.activityDays : [r.day])),
     ]),
   ]
     .filter((d) => validDay(d) && d <= today)
@@ -136,7 +137,7 @@ export function seriesAverage(rows, id) {
 }
 export function createStatistics(ctx) {
   const {esc, fmt, button: btn} = ctx;
-  let mode = 'daily',
+  let mode,
     range = '30',
     visible = new Set(STAT_SERIES.map((s) => s.id)),
     averages = new Set(),
@@ -218,11 +219,20 @@ export function createStatistics(ctx) {
       : '';
   }
   function view() {
-    const stats = collectStatistics(ctx.state());
+    const current = ctx.session();
+    const stats = collectStatistics(ctx.state(), dayKey(), current);
     const daily = ctx.dailyStreak();
+    mode ??= current?.mode === 'infinity' ? 'infinity' : 'daily';
     rows = historySeries(stats.rounds, {mode, range});
-    const current = ctx.session(),
-      progress = completedCount(current);
+    const categories = sessionCategories(current);
+    const currentRound = categories.length
+      ? `<section class="stats-current-round"><div><h2>Your current ${current.mode === 'daily' ? 'daily quiz' : 'Infinity round'}</h2><p>${completedCount(current)} of ${categories.length} categories complete</p></div><div class="stats-current-categories">${categories
+          .map((c) => {
+            const game = current.games[c.id];
+            return `<div><span>${esc(localize(c.name))}${game.done ? ' ✓' : ''}</span><strong>${fmt(gameScore(game))}<small> / ${fmt(c.max)}</small></strong></div>`;
+          })
+          .join('')}</div>${btn('home', 'Continue playing', 'btn secondary small')}</section>`
+      : '';
     selected = rows.find((r) => r.day === selected?.day) || rows.at(-1) || null;
     return `<section class="statistics-heading"><div><h1>${t('stats.title')}</h1><p>${t('stats.intro')}</p></div><span class="stats-local-label">${t('stats.saved')}</span>${ctx.wrappedButton?.() || ''}</section><div class="stats-metrics">${[
       {label: 'Recorded active days', value: fmt(stats.activeDays), note: 'Days with recorded solo play'},
@@ -271,7 +281,7 @@ export function createStatistics(ctx) {
             )
             .join('')}</tbody></table></div></details>`
         : `<div class="stats-empty"><span>◈</span><h3>${stats.rounds.some((r) => r.mode === mode && r.complete) ? t('stats.no.range') : t('stats.no.history')}</h3><p>${stats.rounds.some((r) => r.mode === mode && r.complete) ? t('stats.no.range.note') : t('stats.play.note')}</p>${btn('stats-play:' + mode, mode === 'daily' ? 'Play the daily quiz' : 'Play Infinity', 'btn secondary')}</div>`
-    }<p class="stats-source-note">Solo activity is saved on this device. Daily streaks come from completed quizzes on your account. Older archives retain totals and their saved dates; category lines start where detailed scores are available.</p></section>${ctx.achievementsView()}<div class="stats-footer-summary"><span><strong>${fmt(stats.completed)}</strong> completed rounds</span><span><strong>${stats.average === null ? '—' : fmt(stats.average)}</strong> average completed round</span><span><strong>${fmt(stats.totalPoints)}</strong> recorded points</span></div><section class="stats-current-round"><div><h2>Your current ${current.mode === 'daily' ? 'daily quiz' : 'Infinity round'}</h2><p>${progress} of 5 categories complete</p></div><div class="stats-current-categories">${CATEGORIES.map((c) => `<div><span>${esc(localize(c.name))}${current.games[c.id].done ? ' ✓' : ''}</span><strong>${fmt(current.games[c.id].scores.reduce((a, b) => a + b, 0))}<small> / ${fmt(c.max)}</small></strong></div>`).join('')}</div>${btn('home', 'Continue playing', 'btn secondary small')}</section><details class="stats-archive"><summary>Round archive <span>${stats.rounds.length} recorded rounds</span></summary>${
+    }<p class="stats-source-note">Solo activity is saved on this device. Daily streaks come from completed quizzes on your account. Older archives retain totals and their saved dates; category lines start where detailed scores are available.</p></section>${ctx.achievementsView()}<div class="stats-footer-summary"><span><strong>${fmt(stats.completed)}</strong> completed rounds</span><span><strong>${stats.average === null ? '—' : fmt(stats.average)}</strong> average completed round</span><span><strong>${fmt(stats.totalPoints)}</strong> recorded points</span></div>${currentRound}<details class="stats-archive"><summary>Round archive <span>${stats.rounds.length} recorded rounds</span></summary>${
       stats.rounds.length
         ? `<div class="stats-table-scroll"><table><thead><tr><th scope="col">Round</th><th scope="col">${t('stats.date')}</th><th scope="col">Status</th><th scope="col">Score</th></tr></thead><tbody>${[
             ...stats.rounds,
