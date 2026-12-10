@@ -88,6 +88,18 @@ export const COSMETIC_ITEMS = [
     price: 5500,
     description: 'Bursts of light for big moments.',
   },
+  {id: 'al-title-believe', type: 'title', name: 'Believe It!', price: 400, description: 'Said with full confidence.'},
+  {id: 'al-title-ultra', type: 'title', name: 'Plus Ultra', price: 900, description: 'Go beyond.'},
+  {id: 'al-title-pirate', type: 'title', name: 'Future Pirate King', price: 1500, description: 'The sea is waiting.'},
+  {id: 'al-title-9000', type: 'title', name: 'Over 9000', price: 2200, description: 'The scouter could not handle it.'},
+  {id: 'al-name-chakra', type: 'name', name: 'Chakra blue', price: 400, description: 'A calm blue glow.'},
+  {id: 'al-name-super', type: 'name', name: 'Super gold', price: 800, description: 'Golden and powered up.'},
+  {id: 'al-banner-sea', type: 'banner', name: 'Grand voyage', price: 1800, description: 'Evening sun over endless waves.'},
+  {id: 'al-banner-aura', type: 'banner', name: 'Power-up aura', price: 2600, description: 'A golden aura rising from below.'},
+  {id: 'al-banner-village', type: 'banner', name: 'Hidden village', price: 3400, description: 'Mountains at dusk above a quiet village.'},
+  {id: 'al-effect-ki', type: 'effect', name: 'Ki blast', price: 1800, description: 'A golden burst of energy.'},
+  {id: 'al-effect-leaves', type: 'effect', name: 'Leaf whirl', price: 2600, description: 'Green leaves swirl past.'},
+  {id: 'al-effect-stars', type: 'effect', name: 'Seven stars', price: 3800, description: 'Orange orbs with stars rain down.'},
 ];
 
 const byId = new Map(COSMETIC_ITEMS.map((item) => [item.id, item]));
@@ -106,6 +118,9 @@ export function nameMarkup(username, look = {}, esc) {
 export const bannerClass = (look) => (valid(look?.banner, 'banner') ? ` has-banner ${look.banner}` : '');
 
 const PARTICLES = {
+  'al-effect-ki': {count: 30, glyphs: ['✺', '✹', '✦'], colors: ['#fff6b0', '#ffd21f', '#ff9d00']},
+  'al-effect-leaves': {count: 26, glyphs: ['❦', '❧'], colors: ['#7dcf6b', '#a6e38f', '#4f9a3c']},
+  'al-effect-stars': {count: 21, glyphs: ['★'], colors: ['#ff8c1a', '#ffb347', '#d61a1a']},
   'effect-sparkle': {count: 22, glyphs: ['✦', '✧', '⋆'], colors: ['#fff6c9', '#ffe08a', '#ffffff']},
   'effect-sakura': {count: 26, glyphs: ['✿', '❀'], colors: ['#ffc6dc', '#ff9fc4', '#ffe3ee']},
   'effect-confetti': {

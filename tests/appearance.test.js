@@ -57,7 +57,7 @@ test('palettes, original presets and frames have unique stable IDs', () => {
     ],
   );
   assert.equal(THEMES.length, 9);
-  assert.equal(FRAMES.length, 13);
+  assert.equal(FRAMES.length, 19);
 });
 test('blocked or corrupted browser storage returns defaults', () => {
   globalThis.localStorage = {

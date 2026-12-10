@@ -7,6 +7,12 @@ const URL = 'https://ohemida.github.io/AniLoop/';
 const GLYPHS = {correct: '🟩', clue: '🟨', wrong: '⬛'};
 const BLOCKS = {correct: '#49ac77', clue: '#e8b74e', wrong: '#383541'};
 const FRAME_COLOURS = {
+  'al-orbs': ['#ff8c1a', '#d61a1a'],
+  'al-plate': ['#c9ced8', '#1d2f6f'],
+  'al-straw': ['#f2d27a', '#c1121f'],
+  'al-eye': ['#c1121f', '#111111'],
+  'al-wall': ['#a09f96', '#4f4f4a'],
+  'al-note': ['#111111', '#e8e8e8'],
   classic: ['#65516f'],
   silver: ['#c5c6d3', '#7d828d'],
   orbit: ['#a78bb5', '#705c7c'],
@@ -21,7 +27,7 @@ const FRAME_COLOURS = {
   holo: ['#9affe1', '#9af5c2', '#f4bbff'],
   galaxy: ['#5b4bd6', '#8e7cff'],
 };
-const FRAME_GLYPHS = {starlit: '✦', fern: '❧', lunar: '☾', sakura: '✿', ember: '♛', galaxy: '✦'};
+const FRAME_GLYPHS = {starlit: '✦', fern: '❧', lunar: '☾', sakura: '✿', ember: '♛', galaxy: '✦', 'al-orbs': '★', 'al-plate': '◈', 'al-eye': '◉', 'al-wall': '▦', 'al-note': '✎'};
 const NAME_COLOURS = {
   'name-sakura': ['#ffb3d1'],
   'name-ice': ['#9fe8ff'],

@@ -52,6 +52,12 @@ export const COSMETICS = [
     ['aurora', 'Aurora veil', 5500],
     ['holo', 'Holo foil', 7500],
     ['galaxy', 'Galaxy loop', 10000],
+    ['al-orbs', 'Seven orbs', 2400],
+    ['al-plate', 'Ninja headband', 1800],
+    ['al-straw', 'Straw hat', 1500],
+    ['al-eye', 'Crimson eye', 4500],
+    ['al-wall', 'Titan wall', 3200],
+    ['al-note', 'Black notebook', 2800],
   ].map(item('frame')),
   ...[
     ['title-rookie', 'Rookie Looper', 0],
@@ -60,6 +66,10 @@ export const COSMETICS = [
     ['title-otaku', 'Certified Otaku', 1200],
     ['title-sensei', 'Anime Sensei', 2800],
     ['title-legend', 'Loop Legend', 6500],
+    ['al-title-believe', 'Believe It!', 400],
+    ['al-title-ultra', 'Plus Ultra', 900],
+    ['al-title-pirate', 'Future Pirate King', 1500],
+    ['al-title-9000', 'Over 9000', 2200],
   ].map(item('title')),
   ...[
     ['name-sakura', 'Sakura pink', 300],
@@ -67,6 +77,8 @@ export const COSMETICS = [
     ['name-gold', 'Gold leaf', 1200],
     ['name-sunset', 'Sunset gradient', 2500],
     ['name-aurora', 'Aurora shimmer', 6000],
+    ['al-name-chakra', 'Chakra blue', 400],
+    ['al-name-super', 'Super gold', 800],
   ].map(item('name')),
   ...[
     ['banner-dusk', 'Mauve dusk', 350],
@@ -74,12 +86,18 @@ export const COSMETICS = [
     ['banner-manga', 'Manga panel', 1600],
     ['banner-city', 'Neon city', 2800],
     ['banner-stars', 'Starfield', 5000],
+    ['al-banner-sea', 'Grand voyage', 1800],
+    ['al-banner-aura', 'Power-up aura', 2600],
+    ['al-banner-village', 'Hidden village', 3400],
   ].map(item('banner')),
   ...[
     ['effect-sparkle', 'Sparkle burst', 500],
     ['effect-sakura', 'Petal storm', 1200],
     ['effect-confetti', 'Confetti', 2500],
     ['effect-fireworks', 'Fireworks', 5500],
+    ['al-effect-ki', 'Ki blast', 1800],
+    ['al-effect-leaves', 'Leaf whirl', 2600],
+    ['al-effect-stars', 'Seven stars', 3800],
   ].map(item('effect')),
 ];
 export function normalizeSlots(value) {

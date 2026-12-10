@@ -292,7 +292,7 @@ const TAB_GROUPS = [
   {id: 'themes', label: 'Themes', views: ['themes']},
 ];
 const tabGroup = (id) => TAB_GROUPS.find((g) => g.id === id || g.views.includes(id)) || TAB_GROUPS[0];
-const EFFECT_ICONS = {'effect-sparkle': '✦', 'effect-sakura': '✿', 'effect-confetti': '❖', 'effect-fireworks': '✺'};
+const EFFECT_ICONS = {'effect-sparkle': '✦', 'effect-sakura': '✿', 'effect-confetti': '❖', 'effect-fireworks': '✺', 'al-effect-ki': '✺', 'al-effect-leaves': '❦', 'al-effect-stars': '★'};
 const PICTURE_CHECK = {
   'not-configured': 'The automatic safety check is not set up on the server yet.',
   'openai-401': 'The safety check service rejected the server’s API key.',

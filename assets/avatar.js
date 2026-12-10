@@ -12,6 +12,12 @@ export const FRAMES = [
   {id: 'aurora', name: 'Aurora veil', description: 'Northern lights that slowly change colour.', price: 5500},
   {id: 'holo', name: 'Holo foil', description: 'An iridescent trading-card shine.', price: 7500},
   {id: 'galaxy', name: 'Galaxy loop', description: 'A deep-space ring with orbiting stars.', price: 10000},
+  {id: 'al-orbs', name: 'Seven orbs', description: 'Orange orbs with red stars. Collect them all.', price: 2400},
+  {id: 'al-plate', name: 'Ninja headband', description: 'A polished metal plate on a blue band.', price: 1800},
+  {id: 'al-straw', name: 'Straw hat', description: 'Woven straw with a red band. A promise to keep.', price: 1500},
+  {id: 'al-eye', name: 'Crimson eye', description: 'A red ring with three turning marks.', price: 4500},
+  {id: 'al-wall', name: 'Titan wall', description: 'Stone blocks that keep something outside.', price: 3200},
+  {id: 'al-note', name: 'Black notebook', description: 'A black cover with a thin white edge.', price: 2800},
 ];
 
 const frames = new Set(FRAMES.map(({id}) => id));

@@ -11504,3 +11504,167 @@ dialog.scene-dialog .dialog-head {
   font-weight: 600;
   box-shadow: none;
 }
+
+/* Iconic nods: shapes and colours that recall famous anime, without names or logos. */
+.frame-al-orbs {
+  position: relative;
+  box-shadow: 0 0 calc(10 * var(--frame-unit)) rgba(255, 140, 26, 0.45);
+}
+.frame-al-orbs::before {
+  content: '';
+  position: absolute;
+  inset: calc(-5 * var(--frame-unit));
+  border-radius: 50%;
+  padding: calc(5 * var(--frame-unit));
+  background: radial-gradient(circle, #d61a1a 0 1.4px, transparent 2px) 0 0 / 10px 10px, linear-gradient(135deg, #ffd08a, #ff8c1a 55%, #c45500);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.frame-al-orbs::after {
+  content: '★';
+  position: absolute;
+  line-height: 1;
+  pointer-events: none;
+  right: -14%; top: -14%; display: grid; place-items: center; width: 0.95em; height: 0.95em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe0a8, #ff8c1a 60%); color: #d61a1a; font-size: 0.7em;
+}
+.frame-al-plate {
+  position: relative;
+  box-shadow: 0 0 0 calc(8.5 * var(--frame-unit)) #1d2f6f;
+}
+.frame-al-plate::before {
+  content: '';
+  position: absolute;
+  inset: calc(-5 * var(--frame-unit));
+  border-radius: 50%;
+  padding: calc(5 * var(--frame-unit));
+  background: conic-gradient(#e6e9ef, #8a93a3, #f5f7fa, #6f7886, #e6e9ef);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.frame-al-straw {
+  position: relative;
+  box-shadow: inset 0 0 0 calc(2 * var(--frame-unit)) #c1121f;
+}
+.frame-al-straw::before {
+  content: '';
+  position: absolute;
+  inset: calc(-6 * var(--frame-unit));
+  border-radius: 50%;
+  padding: calc(6 * var(--frame-unit));
+  background: repeating-linear-gradient(45deg, #f2d27a 0 3px, #d9b24f 3px 6px);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.frame-al-eye {
+  position: relative;
+  box-shadow: 0 0 calc(12 * var(--frame-unit)) rgba(193, 18, 31, 0.5);
+}
+.frame-al-eye::before {
+  content: '';
+  position: absolute;
+  inset: calc(-6 * var(--frame-unit));
+  border-radius: 50%;
+  padding: calc(6 * var(--frame-unit));
+  background: radial-gradient(circle at 50% 5%, #111 0 7%, transparent 8%), radial-gradient(circle at 11% 72%, #111 0 7%, transparent 8%), radial-gradient(circle at 89% 72%, #111 0 7%, transparent 8%), #c1121f;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: iconic-spin 4s linear infinite;
+}
+.frame-al-wall {
+  position: relative;
+}
+.frame-al-wall::before {
+  content: '';
+  position: absolute;
+  inset: calc(-6 * var(--frame-unit));
+  border-radius: 50%;
+  padding: calc(6 * var(--frame-unit));
+  background: repeating-linear-gradient(0deg, #4f4f4a 0 1px, transparent 1px 7px), repeating-linear-gradient(90deg, #4f4f4a 0 1px, transparent 1px 12px), #a09f96;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.frame-al-note {
+  position: relative;
+  box-shadow: 0 0 0 calc(6 * var(--frame-unit)) #e8e8e8;
+}
+.frame-al-note::before {
+  content: '';
+  position: absolute;
+  inset: calc(-5 * var(--frame-unit));
+  border-radius: 50%;
+  padding: calc(5 * var(--frame-unit));
+  background: linear-gradient(160deg, #222, #050505);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.frame-al-note::after {
+  content: '✎';
+  position: absolute;
+  line-height: 1;
+  pointer-events: none;
+  right: -16%; top: -16%; color: #e8e8e8; font-size: 0.8em;
+}
+.al-name-chakra {
+  color: #6fd0ff;
+  text-shadow: 0 0 8px rgba(111, 208, 255, 0.45);
+}
+.al-name-super {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  background-image: linear-gradient(90deg, #fff6b0, #ffd21f, #ff9d00, #fff6b0);
+  filter: drop-shadow(0 0 4px rgba(255, 210, 31, 0.45));
+}
+.al-banner-sea {
+  --banner:
+    radial-gradient(circle at 80% 34%, #ffe08a 0 9%, transparent 10%),
+    repeating-radial-gradient(ellipse at 50% 140%, #1e6fb8 0 8px, #2a85d0 8px 16px) bottom / 100% 44% no-repeat,
+    linear-gradient(180deg, #ff9a6b, #ffd3a5);
+}
+.al-banner-aura {
+  --banner:
+    radial-gradient(ellipse 40% 75% at 50% 100%, #fff6b0, #ffd21f 35%, #ff8c00 60%, transparent 76%),
+    linear-gradient(180deg, #1a1205, #3a2208);
+}
+.al-banner-village {
+  --banner:
+    linear-gradient(155deg, transparent 58%, #1e2a1e 58.5%) left bottom / 55% 60% no-repeat,
+    linear-gradient(205deg, transparent 58%, #243424 58.5%) right bottom / 55% 70% no-repeat,
+    linear-gradient(180deg, #ff8f5a, #7a3b6e 60%, #2a1838);
+}
+
+@keyframes iconic-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*='frame-gl-']::before,
+  [class*='frame-tl-']::before,
+  [class*='frame-al-']::before {
+    animation: none !important;
+  }
+}
+.celebration.al-effect-ki span {
+  top: 42vh;
+  left: 50vw;
+  animation-name: celebrate-burst;
+  animation-duration: 1.4s;
+}
+/* Layered banners need their own sizes; .has-banner otherwise stretches every layer to cover. */
+.has-banner.al-banner-sea {
+  background-size: auto, auto, 100% 44%, auto !important;
+  background-position: 0 0, 0 0, bottom, 0 0 !important;
+  background-repeat: no-repeat !important;
+}
+.has-banner.al-banner-village {
+  background-size: auto, 55% 60%, 55% 70%, auto !important;
+  background-position: 0 0, left bottom, right bottom, 0 0 !important;
+  background-repeat: no-repeat !important;
+}
