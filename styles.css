@@ -11668,3 +11668,209 @@ dialog.scene-dialog .dialog-head {
   background-position: 0 0, left bottom, right bottom, 0 0 !important;
   background-repeat: no-repeat !important;
 }
+
+/* Cosmetics overhaul: every frame and banner is drawn as an SVG in assets/cosmetics/. */
+.frame-al-eye,
+.frame-al-note,
+.frame-al-orbs,
+.frame-al-plate,
+.frame-al-straw,
+.frame-al-wall,
+.frame-aurora,
+.frame-ember,
+.frame-fern,
+.frame-galaxy,
+.frame-holo,
+.frame-ink,
+.frame-lunar,
+.frame-neon,
+.frame-orbit,
+.frame-sakura,
+.frame-silver,
+.frame-starlit {
+  position: relative;
+  border-radius: 50% !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+.frame-al-eye::before,
+.frame-al-note::before,
+.frame-al-orbs::before,
+.frame-al-plate::before,
+.frame-al-straw::before,
+.frame-al-wall::before,
+.frame-aurora::before,
+.frame-ember::before,
+.frame-fern::before,
+.frame-galaxy::before,
+.frame-holo::before,
+.frame-ink::before,
+.frame-lunar::before,
+.frame-neon::before,
+.frame-orbit::before,
+.frame-sakura::before,
+.frame-silver::before,
+.frame-starlit::before {
+  content: '' !important;
+  position: absolute !important;
+  inset: -25% !important;
+  z-index: 1;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none center / contain no-repeat !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+  transform: none !important;
+  animation: none !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  pointer-events: none;
+}
+.frame-al-eye::after,
+.frame-al-note::after,
+.frame-al-orbs::after,
+.frame-al-plate::after,
+.frame-al-straw::after,
+.frame-al-wall::after,
+.frame-aurora::after,
+.frame-ember::after,
+.frame-fern::after,
+.frame-galaxy::after,
+.frame-holo::after,
+.frame-ink::after,
+.frame-lunar::after,
+.frame-neon::after,
+.frame-orbit::after,
+.frame-sakura::after,
+.frame-silver::after,
+.frame-starlit::after {
+  content: none !important;
+}
+.frame-al-eye::before {
+  background-image: url('assets/cosmetics/frame-al-eye.svg') !important;
+}
+.frame-al-note::before {
+  background-image: url('assets/cosmetics/frame-al-note.svg') !important;
+}
+.frame-al-orbs::before {
+  background-image: url('assets/cosmetics/frame-al-orbs.svg') !important;
+}
+.frame-al-plate::before {
+  background-image: url('assets/cosmetics/frame-al-plate.svg') !important;
+}
+.frame-al-straw::before {
+  background-image: url('assets/cosmetics/frame-al-straw.svg') !important;
+}
+.frame-al-wall::before {
+  background-image: url('assets/cosmetics/frame-al-wall.svg') !important;
+}
+.frame-aurora::before {
+  background-image: url('assets/cosmetics/frame-aurora.svg') !important;
+}
+.frame-ember::before {
+  background-image: url('assets/cosmetics/frame-ember.svg') !important;
+}
+.frame-fern::before {
+  background-image: url('assets/cosmetics/frame-fern.svg') !important;
+}
+.frame-galaxy::before {
+  background-image: url('assets/cosmetics/frame-galaxy.svg') !important;
+}
+.frame-holo::before {
+  background-image: url('assets/cosmetics/frame-holo.svg') !important;
+}
+.frame-ink::before {
+  background-image: url('assets/cosmetics/frame-ink.svg') !important;
+}
+.frame-lunar::before {
+  background-image: url('assets/cosmetics/frame-lunar.svg') !important;
+}
+.frame-neon::before {
+  background-image: url('assets/cosmetics/frame-neon.svg') !important;
+}
+.frame-orbit::before {
+  background-image: url('assets/cosmetics/frame-orbit.svg') !important;
+}
+.frame-sakura::before {
+  background-image: url('assets/cosmetics/frame-sakura.svg') !important;
+}
+.frame-silver::before {
+  background-image: url('assets/cosmetics/frame-silver.svg') !important;
+}
+.frame-starlit::before {
+  background-image: url('assets/cosmetics/frame-starlit.svg') !important;
+}
+.al-banner-aura {
+  --banner: url('assets/cosmetics/al-banner-aura.svg') center / cover no-repeat;
+}
+.has-banner.al-banner-aura {
+  background-size: auto, cover !important;
+  background-position: 0 0, center !important;
+  background-repeat: no-repeat !important;
+}
+.al-banner-sea {
+  --banner: url('assets/cosmetics/al-banner-sea.svg') center / cover no-repeat;
+}
+.has-banner.al-banner-sea {
+  background-size: auto, cover !important;
+  background-position: 0 0, center !important;
+  background-repeat: no-repeat !important;
+}
+.al-banner-village {
+  --banner: url('assets/cosmetics/al-banner-village.svg') center / cover no-repeat;
+}
+.has-banner.al-banner-village {
+  background-size: auto, cover !important;
+  background-position: 0 0, center !important;
+  background-repeat: no-repeat !important;
+}
+.banner-city {
+  --banner: url('assets/cosmetics/banner-city.svg') center / cover no-repeat;
+}
+.has-banner.banner-city {
+  background-size: auto, cover !important;
+  background-position: 0 0, center !important;
+  background-repeat: no-repeat !important;
+}
+.banner-dusk {
+  --banner: url('assets/cosmetics/banner-dusk.svg') center / cover no-repeat;
+}
+.has-banner.banner-dusk {
+  background-size: auto, cover !important;
+  background-position: 0 0, center !important;
+  background-repeat: no-repeat !important;
+}
+.banner-manga {
+  --banner: url('assets/cosmetics/banner-manga.svg') center / cover no-repeat;
+}
+.has-banner.banner-manga {
+  background-size: auto, cover !important;
+  background-position: 0 0, center !important;
+  background-repeat: no-repeat !important;
+}
+.banner-sakura {
+  --banner: url('assets/cosmetics/banner-sakura.svg') center / cover no-repeat;
+}
+.has-banner.banner-sakura {
+  background-size: auto, cover !important;
+  background-position: 0 0, center !important;
+  background-repeat: no-repeat !important;
+}
+.banner-stars {
+  --banner: url('assets/cosmetics/banner-stars.svg') center / cover no-repeat;
+}
+.has-banner.banner-stars {
+  background-size: auto, cover !important;
+  background-position: 0 0, center !important;
+  background-repeat: no-repeat !important;
+}
+.celebration span img {
+  display: block;
+  width: 1.5em;
+  height: 1.5em;
+}
+.effect-sample img {
+  width: 2.6rem;
+  height: 2.6rem;
+}

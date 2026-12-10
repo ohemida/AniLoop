@@ -292,7 +292,7 @@ const TAB_GROUPS = [
   {id: 'themes', label: 'Themes', views: ['themes']},
 ];
 const tabGroup = (id) => TAB_GROUPS.find((g) => g.id === id || g.views.includes(id)) || TAB_GROUPS[0];
-const EFFECT_ICONS = {'effect-sparkle': '✦', 'effect-sakura': '✿', 'effect-confetti': '❖', 'effect-fireworks': '✺', 'al-effect-ki': '✺', 'al-effect-leaves': '❦', 'al-effect-stars': '★'};
+const EFFECT_ICONS = {'effect-sparkle': '✦', 'effect-sakura': 'img:assets/cosmetics/p-petal.svg', 'effect-confetti': '❖', 'effect-fireworks': '✺', 'al-effect-ki': '✺', 'al-effect-leaves': 'img:assets/cosmetics/p-leaf.svg', 'al-effect-stars': 'img:assets/cosmetics/p-orb.svg'};
 const PICTURE_CHECK = {
   'not-configured': 'The automatic safety check is not set up on the server yet.',
   'openai-401': 'The safety check service rejected the server’s API key.',
@@ -692,7 +692,10 @@ export function createAppearance(ctx) {
       return `<span class="cosmetic-sample"><span class="player-name ${def.id}">${name}</span></span>`;
     if (def.type === 'banner')
       return `<span class="banner-sample has-banner ${def.id}"><span class="player-name">${name}</span></span>`;
-    return `<span class="effect-sample">${EFFECT_ICONS[def.id] || '✦'}</span>`;
+    {
+      const icon = EFFECT_ICONS[def.id] || '✦';
+      return `<span class="effect-sample">${icon.startsWith('img:') ? `<img src="${icon.slice(4)}" alt="">` : icon}</span>`;
+    }
   }
   function itemsView(type, controls = true) {
     const items = COSMETIC_ITEMS.filter((i) => i.type === type.type && (filter === 'all' || owns(i.id)));

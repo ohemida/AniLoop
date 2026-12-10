@@ -119,10 +119,10 @@ export const bannerClass = (look) => (valid(look?.banner, 'banner') ? ` has-bann
 
 const PARTICLES = {
   'al-effect-ki': {count: 30, glyphs: ['✺', '✹', '✦'], colors: ['#fff6b0', '#ffd21f', '#ff9d00']},
-  'al-effect-leaves': {count: 26, glyphs: ['❦', '❧'], colors: ['#7dcf6b', '#a6e38f', '#4f9a3c']},
-  'al-effect-stars': {count: 21, glyphs: ['★'], colors: ['#ff8c1a', '#ffb347', '#d61a1a']},
+  'al-effect-leaves': {count: 24, glyphs: ['img:assets/cosmetics/p-leaf.svg'], colors: ['#7dcf6b', '#a6e38f', '#4f9a3c']},
+  'al-effect-stars': {count: 21, glyphs: ['img:assets/cosmetics/p-orb.svg'], colors: ['#ff8c1a', '#ffb347', '#d61a1a']},
   'effect-sparkle': {count: 22, glyphs: ['✦', '✧', '⋆'], colors: ['#fff6c9', '#ffe08a', '#ffffff']},
-  'effect-sakura': {count: 26, glyphs: ['✿', '❀'], colors: ['#ffc6dc', '#ff9fc4', '#ffe3ee']},
+  'effect-sakura': {count: 24, glyphs: ['img:assets/cosmetics/p-petal.svg'], colors: ['#ffc6dc', '#ff9fc4', '#ffe3ee']},
   'effect-confetti': {
     count: 40,
     glyphs: ['▮', '▬', '●'],
@@ -142,7 +142,13 @@ export function celebrate(effect) {
   layer.setAttribute('aria-hidden', 'true');
   for (let i = 0; i < spec.count; i++) {
     const p = document.createElement('span');
-    p.textContent = spec.glyphs[i % spec.glyphs.length];
+    const glyph = spec.glyphs[i % spec.glyphs.length];
+    if (glyph.startsWith('img:')) {
+      const img = document.createElement('img');
+      img.src = glyph.slice(4);
+      img.alt = '';
+      p.append(img);
+    } else p.textContent = glyph;
     p.style.setProperty('--x', `${Math.round(Math.random() * 100)}vw`);
     p.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 30)}vw`);
     p.style.setProperty('--delay', `${Math.round(Math.random() * 350)}ms`);
