@@ -1299,3 +1299,22 @@ test('only the owner can promote and demote administrators', async () => {
     /Only the owner/,
   );
 });
+
+test('admins can start unscored test Dailies with fresh random questions; others cannot', async () => {
+  const repo = new FakeRepo();
+  repo.isAdmin = async (id) => id === users.one;
+  const api = new CloudService(repo, pack, {dailySecret: 'test-secret'});
+  await assert.rejects(api.route(users.two, null, 'GET', '/api/admin/test-daily', null), /Administrator/);
+  const first = await api.route(users.one, null, 'GET', '/api/admin/test-daily', null);
+  assert.equal(first.test, true);
+  assert.ok(first.session.games.zoom, 'test Dailies have all six categories');
+  const again = await api.route(users.one, null, 'GET', '/api/admin/test-daily', null);
+  assert.equal(again.session.seed, first.session.seed, 'reloading keeps the same test run');
+  const next = await api.route(users.one, null, 'POST', '/api/admin/test-daily/new', {});
+  assert.notEqual(next.session.seed, first.session.seed);
+  const played = await api.route(users.one, null, 'POST', '/api/admin/test-daily/action', {category: 'screenshot', index: 0, action: 'giveup'});
+  assert.equal(played.session.games.screenshot.scores.length, 1);
+  assert.equal(repo.scores?.length || 0, 0, 'test runs never reach the leaderboard');
+  const real = await api.daily(users.one);
+  assert.equal(real.session.games.screenshot.scores.length, 0, 'the real Daily is untouched');
+});

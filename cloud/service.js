@@ -1251,10 +1251,35 @@ export class CloudService {
       return this.roomLooks(await this.roomMutate(actor, payload.code, payload), actor);
     if (route === '/api/admin') return this.adminSummary(actor, query.get('q') || '');
     if (route === '/api/admin/daily') return this.adminDailyAnswers(actor);
+    if (route === '/api/admin/test-daily') return this.adminTestDaily(actor);
+    if (route === '/api/admin/test-daily/new') return this.adminTestDaily(actor, {new: true});
+    if (route === '/api/admin/test-daily/action') return this.adminTestDaily(actor, {...(payload || {}), new: false});
     if (route === '/api/admin/action') return this.adminAction(actor, payload);
     throw new GameError('Unknown endpoint.', 404);
   }
   // Today's daily answers for administrators (same questions for every player).
+  // Admin test Daily: a fresh Daily-format run from a random seed, masked and graded on the server like the
+  // real one, but never scored, rewarded or counted for streaks. "new" replaces it with another random run.
+  async adminTestDaily(actor, action = null) {
+    check(await this.repo.isAdmin(actor), 'Administrator access required.', 403);
+    return transaction(this.repo, actor, async (tx) => {
+      const key = 'daily-test:' + actor;
+      let record = await tx.get(key);
+      if (action?.new || !record || record.packKey !== this.pack.key || !this.playableSession(record.session)) {
+        const seed = 'test-' + crypto.randomUUID();
+        const session = createSession('daily', 'Test', seed, this.pack.anime, this.pack.key);
+        addZoomGame(session, this.pack.anime);
+        record = {day: today(), packKey: this.pack.key, session};
+        await tx.put(key, record, actor);
+      } else if (action) {
+        dailyAction(record.session, action.category, action, this.pack);
+        await tx.put(key, record, actor);
+      }
+      const finished = sessionCategories(record.session).every((c) => record.session.games[c.id].done);
+      const {session, media} = this.maskedSession(record.session, 'daily', 'daily-test:' + record.session.seed);
+      return {day: record.day, session, maskedMedia: media, finished, score: totalScore(record.session), test: true, earned: 0};
+    });
+  }
   async adminDailyAnswers(actor) {
     check(await this.repo.isAdmin(actor), 'Administrator access required.', 403);
     const day = today(),

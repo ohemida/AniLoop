@@ -37,8 +37,8 @@ export function createCloudDaily(ctx, mode = 'daily') {
     loading = null,
     error = '',
     busy = false;
-  const endpoint = '/api/' + mode,
-    placeholder = emptySession(mode);
+  let endpoint = '/api/' + mode;
+  const placeholder = emptySession(mode);
   // Keep purely visual choices (selected screenshot, audio/video tab) across server refreshes.
   function merge(next) {
     if (data?.session && next?.session && data.session.seed === next.session.seed)
@@ -112,6 +112,12 @@ export function createCloudDaily(ctx, mode = 'daily') {
       busy = false;
     }
   }
+  /** Switches between the real Daily ('daily') and an admin test Daily ('admin/test-daily'). */
+  function setMode(next) {
+    endpoint = '/api/' + next;
+    data = null;
+    error = '';
+  }
   function clear() {
     data = null;
     error = '';
@@ -129,6 +135,9 @@ export function createCloudDaily(ctx, mode = 'daily') {
     get streak() {
       return data?.streak || null;
     },
+    get test() {
+      return !!data?.test;
+    },
     get finished() {
       return !!data?.finished;
     },
@@ -141,5 +150,6 @@ export function createCloudDaily(ctx, mode = 'daily') {
     load,
     act,
     clear,
+    setMode,
   };
 }

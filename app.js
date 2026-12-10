@@ -1071,7 +1071,8 @@ async function switchStateForUser(user, previous = currentUser) {
   state = local || {};
   ensureSessions();
   if (wantDaily && user) state.mode = 'daily';
-  cloudDaily.clear();
+  testDaily = false;
+  cloudDaily.setMode('daily');
   if (user && remoteDaily()) await cloudDaily.load();
 }
 function validSession(s) {
@@ -1436,7 +1437,11 @@ function modeToolbar() {
             : 'Endless rounds of one category'
           : isArchive()
             ? `${esc(prettyDay(state.pastDay.day))} · ${state.pastDay.original === false ? 'rebuilt questions' : 'practice, not on the leaderboard'}`
-            : `${(cloudDaily.day || utcDay()) + ' (UTC)'} · <span id="countdown"></span>`;
+            : `${testDaily ? '<strong>Test Daily</strong> · random questions, not scored' : `${(cloudDaily.day || utcDay()) + ' (UTC)'} · <span id="countdown"></span>`}${
+                cloudMode && currentUser?.isAdmin
+                  ? ` · ${button('daily-test', testDaily ? 'Back to real Daily' : 'Test Daily (admin)', 'link-button')}${testDaily ? ' · ' + button('daily-test-new', 'New test', 'link-button') : ''}`
+                  : ''
+              }`;
   return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label, on]) => button(id, label, on ? 'selected' : '', 'aria-pressed="' + on + '"')).join('')}</div><span class="round-label">${extra}<span>${info}</span></span></div>`;
 }
 // Every December the new AniLoop Wrapped is announced on the overview.
@@ -2439,6 +2444,20 @@ async function handleAction(action) {
     } catch {}
     for (const toggle of app.querySelectorAll('[data-action="anidle-symbols"]'))
       toggle.setAttribute('aria-pressed', String(enabled));
+    return;
+  }
+  if (action === 'daily-test' || action === 'daily-test-new') {
+    if (!currentUser?.isAdmin) return;
+    try {
+      if (action === 'daily-test') testDaily = !testDaily;
+      else await communityAPI('/api/admin/test-daily/new', {});
+      cloudDaily.setMode(testDaily ? 'admin/test-daily' : 'daily');
+      await cloudDaily.load();
+      toast(testDaily ? 'Test Daily ready: random questions, not scored.' : 'Back to the real Daily.');
+    } catch (error) {
+      onError(error);
+    }
+    render();
     return;
   }
   if (action.startsWith('music-mode:')) {
@@ -3623,6 +3642,8 @@ const social = createSocial({
     anidle: anidleView,
   },
 });
+// Admins can switch the Daily screen to an unscored test run with random questions.
+let testDaily = false;
 const cloudDaily = createCloudDaily({
   refreshStreaks,
   onUnlock: setAchievements,

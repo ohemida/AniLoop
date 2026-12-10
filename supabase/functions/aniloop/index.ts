@@ -210,6 +210,7 @@ Deno.serve(async (request) => {
       '/api/friends',
       '/api/admin',
       '/api/admin/daily',
+      '/api/admin/test-daily',
       '/api/daily',
       '/api/daily/archive',
       '/api/daily/stats',
