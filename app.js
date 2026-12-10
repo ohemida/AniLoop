@@ -12,7 +12,6 @@ import {attachShortcuts} from './assets/shortcuts.js';
 import {groupAnidleTags} from './assets/anidle-tags.js';
 import {createDailyStats, percentileBelow} from './assets/daily-stats.js';
 import {addZoomGame, canPlayZoom, createZoomSession, zoomPoint, zoomScale} from './assets/zoom.js';
-import {addMisses, dueReviews, missedAnime, reviewAnswer, reviewKey} from './assets/review.js';
 import achievementCatalogue from './assets/achievement-catalogue.json' with {type: 'json'};
 import {createCloudRuntime} from './assets/cloud-runtime.js';
 import {readRoute, routeHash} from './assets/navigation.js';
@@ -66,8 +65,6 @@ import {
   loadPack,
   savePack,
   validatePack,
-  readReviews,
-  writeReviews,
 } from './storage.js';
 const authReturn = cleanAuthReturn(location.href);
 if (authReturn.changed) history.replaceState(history.state, '', authReturn.url);
@@ -1605,74 +1602,6 @@ function zoomHubCard() {
   if (!loopCategoryAvailable(ZOOM.id)) return '';
   return `<button class="category-card hub-game-card" data-category="zoom" data-action="play:zoom"><div class="card-top"><span class="category-icon">${catIcon(ZOOM.id)}</span></div><div class="hub-card-copy"><h3>${t('zoom.title')}</h3><p>${t('zoom.description')}</p><div class="card-bottom"><span>${t('zoom.loop.only')}</span><strong>${t('game.play')} <span aria-hidden="true">↗</span></strong></div></div></button>`;
 }
-let lastReview = null;
-function rememberMisses(game, category) {
-  const items = missedAnime(game, category).map((item) => ({...item, id: canonicalAnimeId(starter, item.id)}));
-  if (items.length) writeReviews(addMisses(readReviews(), items));
-}
-function reviewItem() {
-  return dueReviews(readReviews())
-    .map((item) => {
-      const entry = catalogIndex(pack).byId.get(item.id) || catalogIndex(starter).byId.get(item.id);
-      if (!entry || !cat(item.category)) return null;
-      const character = entry.characters?.find(({id}) => id === item.ref) || entry.characters?.[0];
-      const scene = entry.screenshots?.[0];
-      const track = entry[item.category];
-      const audio = track?.audio || track?.video;
-      if (item.category === 'character' && !character?.image) return null;
-      if (['screenshot', 'zoom'].includes(item.category) && !scene) return null;
-      if (['opening', 'ending'].includes(item.category) && !audio) return null;
-      return {entry, item, character, scene, audio};
-    })
-    .find(Boolean);
-}
-function finishReview(value, skip = false) {
-  const target = reviewItem();
-  if (!target) return;
-  const {item, entry, character} = target;
-  const titles = item.category === 'character' ? [character.name, ...(character.aliases || [])] : animeTitles(entry);
-  const correct = !skip && matches(value, titles);
-  writeReviews(reviewAnswer(readReviews(), reviewKey(item), correct));
-  lastReview = {correct, answer: item.category === 'character' ? character.name : libraryTitle(entry)};
-  render();
-  app.querySelector('[data-action="review-next"]')?.focus();
-}
-function reviewView() {
-  const intro = `<section class="community-intro"><h1>${t('review.title')}</h1><p>${t('review.note')}</p></section>`;
-  if (lastReview)
-    return (
-      intro +
-      `<section class="panel review-panel"><p role="status">${t(lastReview.correct ? 'review.correct' : 'review.answer')} <strong>${esc(lastReview.answer)}</strong></p>${button('review-next', t('review.next'), 'btn small')}</section>`
-    );
-  const target = reviewItem();
-  if (!target)
-    return (
-      intro +
-      `<section class="panel review-panel"><p>${t('review.empty')}</p>${button('home', 'Overview', 'btn ghost small')}</section>`
-    );
-  const {item, entry, character, audio, scene} = target;
-  const category = cat(item.category);
-  const visual =
-    item.category === 'character' ? character.image : ['screenshot', 'zoom'].includes(item.category) ? scene : null;
-  const clue = visual
-    ? `<img class="review-image" ${fastSrc(visual, 640, esc)} alt="${esc(t('review.image'))}">`
-    : audio
-      ? `<audio controls preload="none" src="${esc(audio)}" aria-label="${esc(t('review.audio'))}"></audio>`
-      : `<p class="subtle">${[entry.year, entry.studio, entry.source, ...(entry.genres || [])].filter(Boolean).map(esc).join(' · ')}</p>`;
-  return (
-    intro +
-    `<section class="panel review-panel"><p class="mode-label">${localize(category.name)}</p>${clue}<form class="answer-form" data-form="review"><div class="form-line">${field('answer', category.verb, item.category === 'character' ? 'character' : 'anime')}<button class="btn small" type="submit">${t('game.answer.check')}</button></div>${button('review-skip', t('review.skip'), 'btn ghost small')}</form></section>`
-  );
-}
-function reviewHubCard() {
-  const count = dueReviews(readReviews()).length;
-  const symbol = '<span class="hub-create-symbol" aria-hidden="true">↺</span>';
-  // Only shown when something is due; an empty card was confusing.
-  if (!count) return '';
-  return count
-    ? `<button type="button" class="hub-create-card" data-action="review">${symbol}<h3>${t('review.card', {count: fmt(count)})}</h3><p>${t('review.note')}</p><strong>${t('review.start')} <span aria-hidden="true">↗</span></strong></button>`
-    : `<button type="button" class="hub-create-card is-empty" disabled>${symbol}<h3>${t('review.none')}</h3><p>${t('review.none.note')}</p></button>`;
-}
 function dashboard() {
   if (isLoop()) return loopDashboard();
   const s = session(),
@@ -1689,7 +1618,7 @@ function dashboard() {
     })
     .join(
       '',
-    )}${s.games.zoom ? '' : zoomHubCard()}<button type="button" class="hub-create-card" data-action="mode-loop"><span class="hub-create-symbol" aria-hidden="true">⟳</span><h3>Category loop</h3><p>Only screenshots? Only openings? Loop a single category with endless three-question rounds.</p><strong>Start looping <span aria-hidden="true">↗</span></strong></button>${reviewHubCard()}</div></section>${wrappedBanner()}<section class="hub-community"><div><h2>Same anime. Your people.</h2><p>Compare your daily scores or take on the next loop together.</p></div><div>${button('friends', 'Friends', 'btn secondary')}${button('rooms', 'Party & Co-op', 'btn ghost')}</div></section>${social.dailyPanel()}${mediaNotice()}`;
+    )}${s.games.zoom ? '' : zoomHubCard()}<button type="button" class="hub-create-card" data-action="mode-loop"><span class="hub-create-symbol" aria-hidden="true">⟳</span><h3>Category loop</h3><p>Only screenshots? Only openings? Loop a single category with endless three-question rounds.</p><strong>Start looping <span aria-hidden="true">↗</span></strong></button></div></section>${wrappedBanner()}<section class="hub-community"><div><h2>Same anime. Your people.</h2><p>Compare your daily scores or take on the next loop together.</p></div><div>${button('friends', 'Friends', 'btn secondary')}${button('rooms', 'Party & Co-op', 'btn ghost')}</div></section>${social.dailyPanel()}${mediaNotice()}`;
 }
 
 function mediaNotice() {
@@ -2075,8 +2004,6 @@ function render() {
                               ? social.view(view)
                               : view === 'leaderboard'
                                 ? leaderboardView()
-                                : view === 'review'
-                                  ? reviewView()
                                   : view === 'archive'
                                     ? archiveView()
                                     : view === 'account'
@@ -2284,8 +2211,6 @@ function finish(score, answer) {
   if (selected === ZOOM.id) beginZoomAnimation(g);
   answer = {...answer, hints: [...g.hints], attempt: g.attempt};
   commitRound(s, selected, score, answer);
-  rememberMisses(g, selected);
-  rememberMisses(g, selected);
   recordInfinityAnswer(selected === 'character' ? answer.entries?.every((entry) => entry.character) : answer.correct);
   recordActivity(state, s);
   if (isLoop()) {
@@ -2514,15 +2439,6 @@ async function handleAction(action) {
     } catch {}
     for (const toggle of app.querySelectorAll('[data-action="anidle-symbols"]'))
       toggle.setAttribute('aria-pressed', String(enabled));
-    return;
-  }
-  if (action === 'review' || action === 'review-next') {
-    lastReview = null;
-    go('review');
-    return;
-  }
-  if (action === 'review-skip') {
-    finishReview('', true);
     return;
   }
   if (action.startsWith('music-mode:')) {
@@ -2942,10 +2858,6 @@ async function saveEditor(form) {
 async function submit(form) {
   const type = form.dataset.form,
     data = new FormData(form);
-  if (type === 'review') {
-    finishReview(data.get('answer'));
-    return;
-  }
   if (challengeUI.active() && ['anime', 'characters', 'anidle'].includes(type)) {
     const mode = challengeUI.themedPack();
     if (mode) {
@@ -3067,7 +2979,6 @@ async function setMode(mode) {
 }
 function afterQuizStep() {
   const completed = session().games[selected];
-  if (completed) rememberMisses(completed, selected);
   if (selected === 'screenshot') {
     const game = session().games.screenshot;
     if (game.scores.length > game.index) {
@@ -3174,10 +3085,7 @@ function showSuggestions(input) {
   closeSuggestions();
   if (!query) return;
   const mode = challengeUI.themedPack();
-  const review = view === 'review';
-  const results = catalogIndex(
-    review ? (pack === starter ? starter : pack) : mode ? challengeEntries(mode) : ids(),
-  ).suggest(query, input.dataset.suggest);
+  const results = catalogIndex(mode ? challengeEntries(mode) : ids()).suggest(query, input.dataset.suggest);
   const covers = input.form?.dataset.form === 'anidle';
   list.innerHTML = results.length
     ? results
@@ -3276,7 +3184,6 @@ app.addEventListener('keydown', (event) => {
 // Buttons that lead to a page behave like links: middle-click or Ctrl/⌘-click opens that page in a new tab.
 const PAGE_ACTIONS = new Set([
   'home',
-  'review',
   'stats',
   'leaderboard',
   'friends',
@@ -3684,7 +3591,6 @@ const friends = createFriends({
   },
 });
 const social = createSocial({
-  rememberMisses,
   playable: (s) => sessionAnimeKnown(s, starter.anime),
   appearanceTeaser: () => appearance.rewardsTeaser(),
   checkAchievements: () => refreshAchievements(true),
@@ -3741,7 +3647,6 @@ const cloudInfinity = createCloudDaily(
   'infinity',
 );
 const onlineQuestion = {
-  rememberMisses,
   api: communityAPI,
   esc,
   button,

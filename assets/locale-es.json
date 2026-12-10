@@ -401,18 +401,5 @@
   "infinity.next.ready": "¿Todo listo para otra ronda?",
   "infinity.help.round": "Las rondas de Infinito tienen seis categorías. Juega en el orden que prefieras y completa todas las categorías para desbloquear la siguiente ronda. Si te rindes, obtienes cero puntos en esa pregunta.",
   "infinity.help.scoring": "Hasta 130.000 puntos por ronda de Infinito",
-  "anidle.symbols": "Mostrar símbolos de coincidencia",
-  "review.title": "Repasar animes fallados",
-  "review.card": "Repasar ({count} pendientes)",
-  "review.note": "Practica los animes que fallaste con repasos espaciados.",
-  "review.none": "Nada que repasar",
-  "review.none.note": "Los anime que falles vuelven aquí un día después.",
-  "review.start": "Empezar repaso",
-  "review.correct": "¡Correcto!",
-  "review.answer": "La respuesta era",
-  "review.next": "Siguiente repaso",
-  "review.empty": "Todavía no tienes repasos pendientes.",
-  "review.image": "Pista visual de repaso",
-  "review.audio": "Pista de audio de repaso",
-  "review.skip": "Saltar este repaso"
+  "anidle.symbols": "Mostrar símbolos de coincidencia"
 }

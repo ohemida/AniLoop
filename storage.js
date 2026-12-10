@@ -16,19 +16,6 @@ export function readState() {
 export function writeState(state) {
   localStorage.setItem(stateKey(), JSON.stringify(state));
 }
-export function readReviews() {
-  try {
-    const items = JSON.parse(localStorage.getItem(stateKey() + ':review'));
-    return Array.isArray(items) ? items.filter((item) => item?.id && item.category && Number.isFinite(item.due)) : [];
-  } catch {
-    return [];
-  }
-}
-export function writeReviews(items) {
-  try {
-    localStorage.setItem(stateKey() + ':review', JSON.stringify(items));
-  } catch {}
-}
 let dbPromise;
 function db() {
   return (dbPromise ??= new Promise((resolve, reject) => {

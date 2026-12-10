@@ -44,9 +44,6 @@ export function createDuelUI(ctx) {
     const previous = match;
     const wasQueued = queued;
     match = result.match;
-    if (match?.phase === 'complete' && previous?.id === match.id && previous.phase !== 'complete') {
-      for (const {category, games} of match.review || []) ctx.rememberMisses?.(games[ctx.user()?.id], category);
-    }
     queued = result.queued;
     queuedTime = result.queuedTime || null;
     if (queuedTime) time = queuedTime;

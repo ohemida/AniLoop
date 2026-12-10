@@ -31,8 +31,6 @@ export function createChallengeUI(ctx) {
       );
       if (ctx.user()?.id !== owner) return;
       run = result.run;
-      if (run?.review && previous?.seed === run.seed && (!previous.review || previous.step !== run.step))
-        ctx.rememberMisses?.(run.game, run.category);
       serverNow = result.now;
       receivedAt = performance.now();
       if (run?.game && previous?.seed === run.seed && previous.step === run.step) {

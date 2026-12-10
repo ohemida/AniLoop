@@ -401,18 +401,5 @@
   "infinity.next.ready": "Tudo pronto para outra rodada?",
   "infinity.help.round": "As rodadas do modo Infinito têm seis categorias. Jogue na ordem que preferir e conclua todas as categorias para liberar a próxima rodada. Desistir vale zero ponto na pergunta atual.",
   "infinity.help.scoring": "Até 130.000 pontos por rodada no modo Infinito",
-  "anidle.symbols": "Mostrar símbolos de combinação",
-  "review.title": "Revisar animes que você errou",
-  "review.card": "Revisar ({count} pendentes)",
-  "review.note": "Pratique os animes que você errou com revisões espaçadas.",
-  "review.none": "Nada para revisar",
-  "review.none.note": "Os animes que você errar voltam aqui um dia depois.",
-  "review.start": "Começar revisão",
-  "review.correct": "Correto!",
-  "review.answer": "A resposta era",
-  "review.next": "Próxima revisão",
-  "review.empty": "Ainda não há revisões pendentes.",
-  "review.image": "Dica visual de revisão",
-  "review.audio": "Dica de áudio de revisão",
-  "review.skip": "Pular esta revisão"
+  "anidle.symbols": "Mostrar símbolos de combinação"
 }

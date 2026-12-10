@@ -292,9 +292,6 @@ export function createSocial(ctx) {
       });
       setRoom(data.room, true);
       const game = room?.session?.games[snapshot.category];
-      if (game && !snapshot.ready && room?.ready && ['answer', 'giveup', 'skip'].includes(action)) {
-        ctx.rememberMisses?.({...game, index: snapshot.questionIndex}, snapshot.category);
-      }
       if (action === 'answer' && !snapshot.ready && room?.ready && game?.scores[snapshot.questionIndex] > 0) {
         celebrate(rewards?.slots?.effect);
       }
