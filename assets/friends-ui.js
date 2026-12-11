@@ -61,7 +61,24 @@ export function createFriends(ctx) {
     // Dailies from 5 December 2026 include Zoom and are worth 130,000.
     const zoom = p.breakdown?.zoom !== undefined,
       categories = zoom ? [...CATEGORIES, ZOOM] : CATEGORIES;
-    return `<article class="friend-score-card ${p.isSelf ? 'is-you' : ''}${bannerClass(p)}" data-friend-id="${p.userId}"><div class="friend-score-heading"><span class="friend-rank">${p.dailyScore === null ? '—' : index + 1}</span>${avatarMarkup(p.username, p.isSelf ? ctx.avatarUrl() || p.pictureUrl : p.pictureUrl, esc, p.frame)}<div class="friend-name"><h3 class="player-name-wrap">${nameMarkup(p.username, p, esc)}${p.isSelf ? '<span class="you-label">You</span>' : ''}</h3><p>${p.dailyScore === null ? 'No daily result submitted' : `Daily completed · ${esc(day)}`}</p></div><div class="friend-daily-score"><strong>${score(p.dailyScore)}</strong><span>${p.dailyScore === null ? 'Not submitted' : '/ ' + fmt(zoom ? DAILY_MAX : MAX_SCORE)}</span></div></div><div class="friend-infinity"><span>Best Infinity <strong>${score(p.bestInfinity)}</strong></span><span>${fmt(p.infinityRounds)} submitted ${p.infinityRounds === 1 ? 'round' : 'rounds'}</span></div><details class="friend-results"><summary>Recent results & category scores</summary>${p.breakdown ? `<div class="friend-category-scores">${categories.map((c) => `<div><span>${esc(localize(c.name))}</span><strong>${fmt(p.breakdown[c.id] || 0)}</strong></div>`).join('')}</div>` : '<p class="subtle">No category breakdown for this quiz date.</p>'}<h4>Seven daily quizzes ending ${esc(day)}</h4><div class="friend-history">${p.history.map((h) => `<div><time datetime="${esc(h.day)}">${esc(h.day.slice(5))}</time><strong>${score(h.score)}</strong><small>${h.score === null ? 'Not submitted' : 'points'}</small></div>`).join('')}</div>${!p.isSelf ? btn('friend:remove:' + p.userId, 'Remove friend', 'btn ghost small', busy ? 'disabled' : '') : ''}</details></article>`;
+    return `<article class="friend-score-card ${p.isSelf ? 'is-you' : ''}${bannerClass(p)}" data-friend-id="${p.userId}"><div class="friend-score-heading"><span class="friend-rank">${p.dailyScore === null ? '—' : index + 1}</span><button type="button" class="friend-profile-link" data-action="friend:profile:${p.userId}" aria-label="Open ${esc(p.username)}’s profile">${avatarMarkup(p.username, p.isSelf ? ctx.avatarUrl() || p.pictureUrl : p.pictureUrl, esc, p.frame)}</button><div class="friend-name"><h3 class="player-name-wrap"><button type="button" class="friend-profile-link friend-name-link" data-action="friend:profile:${p.userId}">${nameMarkup(p.username, p, esc)}</button>${p.isSelf ? '<span class="you-label">You</span>' : ''}</h3><p>${p.dailyScore === null ? 'No daily result submitted' : `Daily completed · ${esc(day)}`}</p></div><div class="friend-daily-score"><strong>${score(p.dailyScore)}</strong><span>${p.dailyScore === null ? 'Not submitted' : '/ ' + fmt(zoom ? DAILY_MAX : MAX_SCORE)}</span></div></div><div class="friend-infinity"><span>Best Infinity <strong>${score(p.bestInfinity)}</strong></span><span>${fmt(p.infinityRounds)} submitted ${p.infinityRounds === 1 ? 'round' : 'rounds'}</span></div><details class="friend-results"><summary>Recent results & category scores</summary>${p.breakdown ? `<div class="friend-category-scores">${categories.map((c) => `<div><span>${esc(localize(c.name))}</span><strong>${fmt(p.breakdown[c.id] || 0)}</strong></div>`).join('')}</div>` : '<p class="subtle">No category breakdown for this quiz date.</p>'}<h4>Seven daily quizzes ending ${esc(day)}</h4><div class="friend-history">${p.history.map((h) => `<div><time datetime="${esc(h.day)}">${esc(h.day.slice(5))}</time><strong>${score(h.score)}</strong><small>${h.score === null ? 'Not submitted' : 'points'}</small></div>`).join('')}</div>${!p.isSelf ? btn('friend:remove:' + p.userId, 'Remove friend', 'btn ghost small', busy ? 'disabled' : '') : ''}</details></article>`;
+  }
+  // A friend's profile: banner, large picture, title and results. The picture opens full size.
+  const PICTURE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+  function profile(id, large = false) {
+    const p = data?.players.find((x) => String(x.userId) === String(id));
+    const dialog = document.querySelector('#dialog');
+    if (!p || !dialog) return;
+    const picture = p.isSelf ? ctx.avatarUrl() || p.pictureUrl : p.pictureUrl;
+    const zoom = p.breakdown?.zoom !== undefined,
+      categories = zoom ? [...CATEGORIES, ZOOM] : CATEGORIES;
+    const big = large && PICTURE.test(picture || '');
+    dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${esc(p.username)}</h2>${btn('close-dialog', '×', '', 'aria-label="Close dialog"')}</div>${
+      big
+        ? `<div class="friend-picture-full"><img src="${picture}" alt="${esc(p.username)}’s profile picture"></div><div class="dialog-actions">${btn('friend:profile:' + p.userId, '← Back to profile', 'btn ghost small')}</div>`
+        : `<div class="friend-profile${bannerClass(p)}"><div class="friend-profile-head">${PICTURE.test(picture || '') ? `<button type="button" class="friend-profile-link" data-action="friend:picture:${p.userId}" aria-label="Show the picture full size">${avatarMarkup(p.username, picture, esc, p.frame, {variant: 'player-avatar friend-profile-avatar'})}</button>` : avatarMarkup(p.username, picture, esc, p.frame, {variant: 'player-avatar friend-profile-avatar'})}<div><h3 class="player-name-wrap">${nameMarkup(p.username, p, esc)}</h3>${p.isSelf ? '<span class="you-label">You</span>' : ''}</div></div><div class="friend-profile-stats"><div><span>Daily ${esc(day)}</span><strong>${score(p.dailyScore)}</strong></div><div><span>Best Infinity</span><strong>${score(p.bestInfinity)}</strong></div><div><span>Infinity rounds</span><strong>${fmt(p.infinityRounds)}</strong></div></div>${p.breakdown ? `<h4>Categories</h4><div class="friend-category-scores">${categories.map((c) => `<div><span>${esc(localize(c.name))}</span><strong>${fmt(p.breakdown[c.id] || 0)}</strong></div>`).join('')}</div>` : ''}<h4>Last seven Dailies</h4><div class="friend-history">${p.history.map((h) => `<div><time datetime="${esc(h.day)}">${esc(h.day.slice(5))}</time><strong>${score(h.score)}</strong></div>`).join('')}</div></div>`
+    }`;
+    if (!dialog.open) dialog.showModal();
   }
   function view() {
     const signedIn = !!ctx.user(),
@@ -81,6 +98,10 @@ export function createFriends(ctx) {
       return true;
     }
     const [, operation, id] = name.split(':');
+    if (operation === 'profile' || operation === 'picture') {
+      profile(id, operation === 'picture');
+      return true;
+    }
     if (operation === 'play-daily') {
       ctx.playDaily();
       return true;

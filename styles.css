@@ -11907,3 +11907,61 @@ dialog.scene-dialog .dialog-head {
   background-position: 0 0, center !important;
   background-repeat: no-repeat !important;
 }
+
+/* Friend profiles: the avatar and name on a friend card open a profile dialog; its picture opens full size. */
+.friend-profile-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: inherit;
+}
+.friend-profile-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.friend-name-link:hover .player-name {
+  text-decoration: underline;
+}
+.friend-profile {
+  border-radius: 14px;
+  padding: 18px;
+  min-width: min(440px, 80vw);
+}
+.friend-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.friend-profile .friend-profile-avatar {
+  --avatar-size: 96px;
+  font-size: 2.2rem;
+}
+.friend-profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.friend-profile-stats div {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.friend-profile-stats span {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.friend-picture-full img {
+  display: block;
+  max-width: min(512px, 80vw);
+  max-height: 70vh;
+  margin: 0 auto 12px;
+  border-radius: 12px;
+}
