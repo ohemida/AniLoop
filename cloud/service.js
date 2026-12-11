@@ -1160,8 +1160,9 @@ export class CloudService {
     };
   }
   async deleteAccount(actor, jwt) {
-    await this.repo.request('/rest/v1/rpc/aniloop_delete_own_account', {}, jwt);
-    return {ok: true};
+    // 'aniloop' when the shared Loop login stays for GameLoop/ToonLoop, 'all' when it was deleted too.
+    const scope = await this.repo.request('/rest/v1/rpc/aniloop_delete_own_account', {}, jwt);
+    return {ok: true, scope: scope === 'aniloop' ? 'aniloop' : 'all'};
   }
   async save(actor, payload, readOnly) {
     const key = 'save:' + actor;
