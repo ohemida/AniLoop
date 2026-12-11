@@ -344,6 +344,7 @@
   "pack.reject.studios": "No fue producido por {values}",
   "pack.reject.sources": "No está adaptado de {values}",
   "pack.reject.seasons": "Fuera de la temporada {values}",
+  "pack.reject.ids": "No se emite esta temporada",
   "pack.meta.clues": "Pistas disponibles",
   "pack.meta.ranked": "Clasificatorio",
   "pack.hardcore.meta": "15 s por pregunta · sin pistas · solo audio",

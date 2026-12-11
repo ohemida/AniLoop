@@ -344,6 +344,7 @@
   "pack.reject.studios": "Not made by {values}",
   "pack.reject.sources": "Not adapted from {values}",
   "pack.reject.seasons": "Not from {values}",
+  "pack.reject.ids": "Not airing this season",
   "pack.meta.clues": "Clues allowed",
   "pack.meta.ranked": "Ranked",
   "pack.hardcore.meta": "15 s each · no clues · audio only",

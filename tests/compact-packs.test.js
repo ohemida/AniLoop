@@ -86,3 +86,20 @@ test('Anidle groups hits before related values and hides misses plus excess know
     ],
   });
 });
+
+test('seasonal packs list their entries by id and still deal full sessions', async () => {
+  const {seasonEntries, seasonPack, seasonOf, MIN_ENTRIES} = await import('../scripts/seasonal_pack.mjs');
+  assert.deepEqual(seasonOf(new Date('2026-12-11T00:00:00Z')), {season: 'FALL', year: 2026});
+  assert.deepEqual(seasonOf(new Date('2027-01-02T00:00:00Z')), {season: 'WINTER', year: 2027});
+  const pool = [
+    {id: 'al-1', anilistId: 1},
+    {id: 'al-2', anilistId: 2, anilistIds: [2, 99]},
+  ];
+  assert.deepEqual(seasonEntries(pool, [99]), ['al-2'], 'a new season of a merged show counts');
+  const pack = seasonPack({season: 'FALL', year: 2026}, ['al-2']);
+  assert.equal(pack.id, 'season-2026-fall');
+  assert.equal(packRejectReason(pool[0], pack.filters), 'ids');
+  assert.equal(packRejectReason(pool[1], pack.filters), null);
+  for (const seasonal of packs.filter((p) => p.seasonal))
+    assert.ok(themedEntries(entries, seasonal.filters).length >= MIN_ENTRIES, seasonal.id);
+});

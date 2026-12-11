@@ -979,6 +979,7 @@ function rejectedPackTitle(value, mode) {
     const key = filters.yearMin === undefined ? 'before' : filters.yearMax === undefined ? 'after' : 'range';
     return {entry: entries[0], reason: t('pack.reject.' + key, {from: filters.yearMin, to: filters.yearMax})};
   }
+  if (reason === 'ids') return {entry: entries[0], reason: t('pack.reject.ids')};
   const values = new Intl.ListFormat(getLanguage(), {type: 'disjunction'}).format(filters[reason]);
   return {entry: entries[0], reason: t('pack.reject.' + reason, {values})};
 }

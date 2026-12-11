@@ -21,5 +21,7 @@ export function packRejectReason(entry, filters) {
   if (!includes(filters.studios, [lower(entry.studio)])) return 'studios';
   if (!includes(filters.sources, [lower(entry.source)])) return 'sources';
   if (!includes(filters.seasons, [lower(entry.season)])) return 'seasons';
+  // Seasonal packs (scripts/seasonal_pack.mjs) list their pool entries explicitly.
+  if (filters.ids?.length && !filters.ids.includes(entry.id)) return 'ids';
   return null;
 }

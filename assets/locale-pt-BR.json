@@ -344,6 +344,7 @@
   "pack.reject.studios": "Produção de outro estúdio que {values}",
   "pack.reject.sources": "Sem adaptação de {values}",
   "pack.reject.seasons": "Fora da temporada {values}",
+  "pack.reject.ids": "Não está em exibição nesta temporada",
   "pack.meta.clues": "Dicas permitidas",
   "pack.meta.ranked": "Ranqueado",
   "pack.hardcore.meta": "15 s por pergunta · sem dicas · só áudio",
