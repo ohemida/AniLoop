@@ -138,7 +138,9 @@ test('Real-media pool validates and contains no demo tracks', () => {
       if (a[kind]) {
         assert.equal(a[kind].demo, false);
         assert.match(a[kind].audio, /^((assets\/media|media)\/|https:\/\/).+\.(mp3|ogg|webm)(\?.*)?$/);
-        assert.match(a[kind].video, /^((assets\/media|media)\/|https:\/\/).+\.(mp4|webm)(\?.*)?$/);
+        // NSFW/spoiler-flagged AnimeThemes videos are never used: those tracks are audio only.
+        if (a[kind].audioOnly) assert.equal(a[kind].video, null);
+        else assert.match(a[kind].video, /^((assets\/media|media)\/|https:\/\/).+\.(mp4|webm)(\?.*)?$/);
       }
 });
 test('Every randomized loop contains Easy, Medium, Hard with valid real-media questions', () => {
