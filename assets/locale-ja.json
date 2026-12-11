@@ -402,9 +402,5 @@
   "infinity.next.ready": "新しいラウンドの準備はいい？",
   "infinity.help.round": "インフィニティのラウンドは6カテゴリー。好きな順に遊び、すべて完了すると次のラウンドが解放されます。ギブアップするとその問題は0点です。",
   "infinity.help.scoring": "インフィニティは1ラウンド最大130,000ポイント",
-  "anidle.symbols": "一致の記号を表示",
-  "character.voice": "CV：{name}",
-  "character.voice.clue": "声優",
-  "character.voice.cost": "1,000ポイント消費",
-  "character.voice.shown": "表示中"
+  "anidle.symbols": "一致の記号を表示"
 }

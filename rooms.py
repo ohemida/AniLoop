@@ -6,7 +6,6 @@ from achievements import party_winner
 CATEGORIES=['screenshot','character','opening','ending','anidle']
 LEVELS=['Easy','Medium','Hard']
 STEPS=[(category,index) for category in CATEGORIES for index in range(1 if category=='anidle' else 3)]
-VOICE_CLUE_COST=1000  # Characters: one clue per round shows the voice actors (core.js VOICE_CLUE_COST)
 class Rooms:
     def __init__(self,community):
         self.community=community
@@ -182,7 +181,7 @@ class Rooms:
                 category,index=STEPS[state['step']];session=state['team'] if room['mode']=='coop' else state['players'][str(user['id'])];game=session['games'][category]
                 if len(game['scores'])>index:raise APIError('This question is already finished. Wait for the host.',409)
                 if action=='hint':
-                    number=data.get('number');allowed=range(1,4) if category=='screenshot' else [1] if category in {'opening','ending','character'} else []
+                    number=data.get('number');allowed=range(1,4) if category=='screenshot' else [1] if category in {'opening','ending'} else []
                     if type(number)!=int or number not in allowed:raise APIError('Invalid clue.')
                     if number in game['hints']:return {'room':self.public(room,members,user)}
                     if category=='screenshot' and number>1 and number-1 not in game['hints']:raise APIError('Unlock clues in order.')
@@ -209,7 +208,7 @@ class Rooms:
                 name_ok=service.match(name,[character['name'],*character.get('aliases',[])]);anime_ok=service.title_match(title,anime)
                 score+=(2000 if name_ok else 0)+(500 if anime_ok else 0)
                 outcomes.append({'character':name_ok,'anime':anime_ok,'characterValue':name,'animeValue':title})
-            answer['entries']=outcomes;score=max(0,score-VOICE_CLUE_COST*len(game['hints']))
+            answer['entries']=outcomes
         elif not giveup:
             value=data.get('value','')
             if not isinstance(value,str) or not value.strip() or len(value)>300:raise APIError('Enter an anime title.')

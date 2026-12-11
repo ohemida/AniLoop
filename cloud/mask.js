@@ -43,10 +43,6 @@ export function maskGame(game, category, context) {
               name: '',
               aliases: [],
               image: near ? image(character?.image || entry?.characterImage, salt, {w: 360}) : null,
-              // The voice clue: whether there is one, and the name only once the round's clue is bought.
-              ...(active && character?.voice
-                ? {voice: game.hints.includes(1) ? character.voice : '', hasVoice: true}
-                : {}),
             },
           ],
         };

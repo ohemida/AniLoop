@@ -402,9 +402,5 @@
   "infinity.next.ready": "Tudo pronto para outra rodada?",
   "infinity.help.round": "As rodadas do modo Infinito têm seis categorias. Jogue na ordem que preferir e conclua todas as categorias para liberar a próxima rodada. Desistir vale zero ponto na pergunta atual.",
   "infinity.help.scoring": "Até 130.000 pontos por rodada no modo Infinito",
-  "anidle.symbols": "Mostrar símbolos de combinação",
-  "character.voice": "Dublador: {name}",
-  "character.voice.clue": "Dubladores",
-  "character.voice.cost": "Custa 1.000",
-  "character.voice.shown": "Visível"
+  "anidle.symbols": "Mostrar símbolos de combinação"
 }

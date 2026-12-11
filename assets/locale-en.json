@@ -402,9 +402,5 @@
   "infinity.next.ready": "Ready for a new round?",
   "infinity.help.round": "Infinity rounds have six categories. Play in any order and finish every category to unlock the next round. Giving up scores zero for the current question.",
   "infinity.help.scoring": "Up to 130,000 points per Infinity round",
-  "anidle.symbols": "Show match symbols",
-  "character.voice": "CV: {name}",
-  "character.voice.clue": "Voice actors",
-  "character.voice.cost": "Costs 1,000",
-  "character.voice.shown": "Showing"
+  "anidle.symbols": "Show match symbols"
 }

@@ -1169,16 +1169,7 @@ function questionCharacter(g, index, roundIndex = g.index) {
   const a = anime(g.questions[roundIndex][index]),
     ref = g.characterRefs?.[roundIndex]?.[index],
     c = a.characters?.find((c) => c.id === ref);
-  return c
-    ? {
-        ...a,
-        character: c.name,
-        characterAliases: c.aliases,
-        characterImage: c.image,
-        characterVoice: c.voice || '',
-        characterHasVoice: Boolean(c.hasVoice || c.voice),
-      }
-    : a;
+  return c ? {...a, character: c.name, characterAliases: c.aliases, characterImage: c.image} : a;
 }
 function categorySummary(g) {
   const total = g.scores.reduce((a, b) => a + b, 0);
@@ -1753,15 +1744,6 @@ function screenshotView(g) {
       '',
     )}</div>${g.hints.includes(3) ? `<p class="hint-text hint-title">Main title: ${esc(maskTitle(a.englishTitle || a.alternativeTitle || a.title))}<br>Japanese title: ${esc(maskTitle(a.japaneseTitle || a.title))}</p>` : ''}${!submitted ? `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', 'Which anime is this?')}<button class="btn" type="submit">${t('game.answer.check')}</button></div><div class="form-actions"><span class="subtle">${fmt(roundScore('screenshot', {correct: true, hints: g.hints.length}))} points available</span>${button('giveup', 'Give up', 'btn ghost small')}</div></form>` : ''}`;
 }
-// One clue per Characters round: the four characters' Japanese voice actors (supabase-hosted rounds only
-// send the names once the clue is bought). Hardcore has no clues.
-function voiceClueButton(g) {
-  if (challengeUI.hardcore()) return '';
-  const available = g.questions[g.index].some((_, i) => questionCharacter(g, i).characterHasVoice);
-  if (!available) return '';
-  const used = g.hints.includes(1);
-  return `<div class="hint-buttons">${button(used ? 'noop' : 'hint:1', hintLabel(t('character.voice.clue'), used ? t('character.voice.shown') : t('character.voice.cost')), used ? 'unlocked' : '', used ? 'disabled' : '')}</div>`;
-}
 function characterView(g) {
   const submitted = g.scores.length > g.index,
     answers = g.answers[g.index]?.entries || [];
@@ -1771,15 +1753,11 @@ function characterView(g) {
     .map((id, i) => {
       const a = questionCharacter(g, i),
         r = answers[i];
-      const voice =
-        (g.hints.includes(1) || submitted) && a.characterVoice
-          ? `<p class="hint-text character-voice">${t('character.voice', {name: esc(a.characterVoice)})}</p>`
-          : '';
-      return `<article class="character-item"><img ${fastSrc(a.characterImage, 360, esc)} decoding="async" alt="Mystery character ${i + 1}">${voice}${submitted ? characterFeedback(a, r) : `${field('character-' + i, 'Character ' + (i + 1), 'character')}${field('anime-' + i, 'Anime')}`}</article>`;
+      return `<article class="character-item"><img ${fastSrc(a.characterImage, 360, esc)} decoding="async" alt="Mystery character ${i + 1}">${submitted ? characterFeedback(a, r) : `${field('character-' + i, 'Character ' + (i + 1), 'character')}${field('anime-' + i, 'Anime')}`}</article>`;
     })
     .join(
       '',
-    )}</div>${!submitted ? `${voiceClueButton(g)}<div class="answer-form">${submitControls('2,000 for the name · 500 for the anime')}</div>` : ''}</form>`;
+    )}</div>${!submitted ? `<div class="answer-form">${submitControls('2,000 for the name · 500 for the anime')}</div>` : ''}</form>`;
 }
 function mediaElement(m, videoUnlocked, mode = 'audio', cover = null) {
   if (!m) return `<p class="media-error">${t('game.track.none')}</p>`;
@@ -2235,7 +2213,7 @@ function confirmDialog(title, body, action, label) {
   dialog.showModal();
 }
 function help() {
-  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${t('help.title')}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="help-copy"><p>${t('anidle.help.related')}</p><p>${t('zoom.help')}</p><p>${t('infinity.help.round')}</p><h3>Category loop</h3><p>Want only screenshots, or only openings? Switch to <strong>⟳ Category loop</strong> and pick a category. Every loop round has three questions (one game for Anidle); finish it and start the next round with one click. Each category keeps its own round counter, best score and average, separate from Infinity and the daily quiz.</p><h3>${t('infinity.help.scoring')}</h3><ul><li><strong>Screenshots:</strong> Three questions worth 10,000 points each. Every additional clue costs 2,500 points. Each question has three real scenes, selected randomly.</li><li><strong>Characters:</strong> Three questions with four characters each. Earn 2,000 points for each name and 500 for their anime. Partial answers count. The voice actor clue shows all four Japanese voice actors and costs 1,000 points.</li><li><strong>Openings & Endings:</strong> Three questions per category, worth 5,000 points each. Hear the complete opening or ending. Unlock a blurred video clue for 2,500 points. Opening video is locked to 35–65% of the clip by default. Ending video is complete, allows free seeking, and includes a blurred cover.</li><li><strong>Anidle:</strong> Earn 10,000 points on guesses 1–3, then lose 500 per guess, including skips. You have 22 guesses, with 500 points available on the last. Cover clue at guess 13, synopsis at 18, most popular character at 22. The summary combines evidence from previous guesses.</li></ul><p>In Anidle, green means a match and amber a secondary tag. Arrows show whether the target year or rating is higher or lower. Ratings are saved catalog values; each guess shows its source. Missing values appear as —.</p><h3>Easy, Medium, Hard</h3><p>Each category except Anidle includes one Easy, Medium, and Hard question. Anime, characters, and scenes are randomly drawn from matching pools. Previous-round titles are avoided where possible. Anidle draws from anime with complete comparison data.</p><h3>Daily quiz & saves</h3><p>${cloudMode ? 'The daily quiz is the same for everyone, resets at midnight UTC and needs an account: you get one attempt, and the server checks every answer. Infinity and Category loops need no account and are saved in your browser; signed-in players also get a cloud copy.' : 'The Daily resets at midnight UTC. Sign in for one server-checked attempt a day, a leaderboard score and a Daily streak. Guests can play Daily practice, Infinity and Category loops on this device.'}</p></div>`;
+  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${t('help.title')}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="help-copy"><p>${t('anidle.help.related')}</p><p>${t('zoom.help')}</p><p>${t('infinity.help.round')}</p><h3>Category loop</h3><p>Want only screenshots, or only openings? Switch to <strong>⟳ Category loop</strong> and pick a category. Every loop round has three questions (one game for Anidle); finish it and start the next round with one click. Each category keeps its own round counter, best score and average, separate from Infinity and the daily quiz.</p><h3>${t('infinity.help.scoring')}</h3><ul><li><strong>Screenshots:</strong> Three questions worth 10,000 points each. Every additional clue costs 2,500 points. Each question has three real scenes, selected randomly.</li><li><strong>Characters:</strong> Three questions with four characters each. Earn 2,000 points for each name and 500 for their anime. Partial answers count.</li><li><strong>Openings & Endings:</strong> Three questions per category, worth 5,000 points each. Hear the complete opening or ending. Unlock a blurred video clue for 2,500 points. Opening video is locked to 35–65% of the clip by default. Ending video is complete, allows free seeking, and includes a blurred cover.</li><li><strong>Anidle:</strong> Earn 10,000 points on guesses 1–3, then lose 500 per guess, including skips. You have 22 guesses, with 500 points available on the last. Cover clue at guess 13, synopsis at 18, most popular character at 22. The summary combines evidence from previous guesses.</li></ul><p>In Anidle, green means a match and amber a secondary tag. Arrows show whether the target year or rating is higher or lower. Ratings are saved catalog values; each guess shows its source. Missing values appear as —.</p><h3>Easy, Medium, Hard</h3><p>Each category except Anidle includes one Easy, Medium, and Hard question. Anime, characters, and scenes are randomly drawn from matching pools. Previous-round titles are avoided where possible. Anidle draws from anime with complete comparison data.</p><h3>Daily quiz & saves</h3><p>${cloudMode ? 'The daily quiz is the same for everyone, resets at midnight UTC and needs an account: you get one attempt, and the server checks every answer. Infinity and Category loops need no account and are saved in your browser; signed-in players also get a cloud copy.' : 'The Daily resets at midnight UTC. Sign in for one server-checked attempt a day, a leaderboard score and a Daily streak. Guests can play Daily practice, Infinity and Category loops on this device.'}</p></div>`;
   dialog.showModal();
 }
 function resolveTitle(value) {
@@ -2991,7 +2969,7 @@ async function submit(form) {
       toast('Choose valid suggestions or leave unknown fields empty.');
       return;
     }
-    finish(roundScore('character', {characters: entries, hints: g.hints.length}), {entries});
+    finish(roundScore('character', {characters: entries}), {entries});
     return;
   }
   if (type === 'anidle') {

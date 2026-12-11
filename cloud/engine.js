@@ -11,7 +11,6 @@ import {
   animeTitles,
   animeIndex,
   sessionCategories,
-  hasVoiceClue,
 } from '../core.js';
 export class GameError extends Error {
   constructor(message, status = 400) {
@@ -21,23 +20,6 @@ export class GameError extends Error {
 }
 export function check(ok, message, status = 400) {
   if (!ok) throw new GameError(message, status);
-}
-/** Clue numbers each category accepts; Characters has one voice-actor clue per round. */
-export const allowedClues = (category) =>
-  ['screenshot', 'zoom'].includes(category)
-    ? [1, 2, 3]
-    : ['opening', 'ending', 'character'].includes(category)
-      ? [1]
-      : [];
-function checkVoiceClue(g, index, pack) {
-  const catalog = animeIndex(pack);
-  check(
-    hasVoiceClue(
-      g.questions[index].map((id) => catalog.get(id)),
-      g.characterRefs[index],
-    ),
-    'No voice clue for this round.',
-  );
 }
 export const clone = (value) => structuredClone(value);
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -165,23 +147,15 @@ export function recalculate(run, pack) {
             g.questions[i].length === 4 && g.characterRefs[i].length === 4 && answer.entries.length === 4,
             'Provide four character answers.',
           );
-          const hints = answer.hints ?? [];
-          check(
-            [[], [1]].some((h) => JSON.stringify(h) === JSON.stringify(hints)),
-            'Invalid hint history.',
-          );
-          const outcomes = [];
           for (let j = 0; j < 4; j++) {
             const a = catalog.get(g.questions[i][j]),
               c = a.characters.find((c) => c.id === g.characterRefs[i][j]),
               e = answer.entries[j];
             check(c && e, 'Invalid character reference.');
-            outcomes.push({
-              character: matches(e.characterValue, [c.name, ...(c.aliases || [])]),
-              anime: titleMatches(e.animeValue, a),
-            });
+            sum +=
+              (matches(e.characterValue, [c.name, ...(c.aliases || [])]) ? 2000 : 0) +
+              (titleMatches(e.animeValue, a) ? 500 : 0);
           }
-          sum += roundScore('character', {characters: outcomes, hints: hints.length});
         } else {
           const a = catalog.get(g.questions[i]);
           check(
@@ -337,9 +311,9 @@ export function answerRoom(g, category, index, data, pack, giveup) {
         title = String(e.animeValue || '').slice(0, 300),
         character = matches(name, [c.name, ...(c.aliases || [])]),
         anime = titleMatches(title, a);
+      score += (character ? 2000 : 0) + (anime ? 500 : 0);
       answer.entries.push({character, anime, characterValue: name, animeValue: title});
     }
-    score = roundScore('character', {characters: answer.entries, hints: g.hints.length});
   } else if (!giveup) {
     const value = data.value;
     check(typeof value === 'string' && value.trim() && value.length <= 300, 'Enter an anime title.');
@@ -386,8 +360,16 @@ export function dailyAction(session, category, data, pack) {
   check(!g.done && g.scores.length <= g.index, 'This question is already finished.', 409);
   if (action === 'hint') {
     const n = data.number;
-    check(Number.isInteger(n) && allowedClues(category).includes(n), 'Invalid clue.');
-    if (category === 'character') checkVoiceClue(g, g.index, pack);
+    check(
+      Number.isInteger(n) &&
+        (['screenshot', 'zoom'].includes(category)
+          ? [1, 2, 3]
+          : ['opening', 'ending'].includes(category)
+            ? [1]
+            : []
+        ).includes(n),
+      'Invalid clue.',
+    );
     if (g.hints.includes(n)) return;
     check(!['screenshot', 'zoom'].includes(category) || n === 1 || g.hints.includes(n - 1), 'Unlock clues in order.');
     g.hints.push(n);
@@ -486,8 +468,11 @@ export function roomAction(room, userId, data, pack) {
       check(g.scores.length <= index, 'This question is already finished.', 409);
       if (action === 'hint') {
         const n = data.number;
-        check(Number.isInteger(n) && allowedClues(category).includes(n), 'Invalid clue.');
-        if (category === 'character') checkVoiceClue(g, index, pack);
+        check(
+          Number.isInteger(n) &&
+            (category === 'screenshot' ? [1, 2, 3] : ['opening', 'ending'].includes(category) ? [1] : []).includes(n),
+          'Invalid clue.',
+        );
         if (g.hints.includes(n)) return room;
         check(category !== 'screenshot' || n === 1 || g.hints.includes(n - 1), 'Unlock clues in order.');
         if (room.mode === 'coop') {
