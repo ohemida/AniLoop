@@ -492,3 +492,9 @@ button:disabled {
   font-size: 0.8rem;
   font-weight: 500;
 }
+.loop-table-scroll {
+  overflow-x: auto;
+}
+.loop-table th {
+  white-space: nowrap;
+}

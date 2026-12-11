@@ -518,7 +518,10 @@ function loops() {
     `${fmt(stats.logins || 0)} login(s) in total · ${fmt(stats.multiLoop || 0)} play more than one Loop`,
     'muted small',
   );
-  document.querySelector('#loops').replaceChildren(table, note);
+  // Six columns do not fit a phone: the table scrolls sideways inside its card instead of overflowing it.
+  const scroller = node('div', null, 'loop-table-scroll');
+  scroller.append(table);
+  document.querySelector('#loops').replaceChildren(scroller, note);
 }
 function render() {
   overview();
@@ -549,6 +552,7 @@ const NAMES = {
   opening: '♫ Openings',
   ending: '♪ Endings',
   anidle: '◈ Anidle',
+  zoom: '⌕ Zoom',
 };
 const thumb = (src) => {
   if (!src || !/^https:\/\//.test(src)) return null;
