@@ -42,3 +42,12 @@ test('the compact browser pool unpacks to exactly the uncompressed lite pool', (
 test('the Edge Function pool (data/pool-server.json) unpacks to exactly data/pool.json', () => {
   assert.deepEqual(unpackLite(read('pool-server.json')), read('pool.json'));
 });
+
+test('no scene image belongs to two different anime (a correct answer would score zero)', () => {
+  const owner = new Map();
+  for (const entry of read('pool.json').anime)
+    for (const still of entry.screenshots || []) {
+      assert.ok(!owner.has(still) || owner.get(still) === entry.id, `${still}: ${owner.get(still)} and ${entry.id}`);
+      owner.set(still, entry.id);
+    }
+});
