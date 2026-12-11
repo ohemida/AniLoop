@@ -100,6 +100,14 @@ export const COSMETIC_ITEMS = [
   {id: 'al-effect-ki', type: 'effect', name: 'Ki blast', price: 1800, description: 'A golden burst of energy.'},
   {id: 'al-effect-leaves', type: 'effect', name: 'Leaf whirl', price: 2600, description: 'Green leaves swirl past.'},
   {id: 'al-effect-stars', type: 'effect', name: 'Seven stars', price: 3800, description: 'Orange orbs with stars rain down.'},
+  {id: 'al-title-nakama', type: 'title', name: 'Nakama', price: 600, description: 'Friends come first.'},
+  {id: 'al-title-isekai', type: 'title', name: 'Isekai Survivor', price: 1100, description: 'Hit by a truck, still guessing.'},
+  {id: 'al-title-senpai', type: 'title', name: 'Senpai Noticed Me', price: 1800, description: 'Finally.'},
+  {id: 'al-title-filler', type: 'title', name: 'Filler Skipper', price: 2600, description: 'Straight to the canon arcs.'},
+  {id: 'al-name-crimson', type: 'name', name: 'Crimson red', price: 600, description: 'A deep red with a dark edge.'},
+  {id: 'al-name-spirit', type: 'name', name: 'Spirit violet', price: 1400, description: 'A violet glow that fades into pink.'},
+  {id: 'al-banner-torii', type: 'banner', name: 'Shrine gate', price: 2000, description: 'A red torii against the setting sun.'},
+  {id: 'al-banner-ramen', type: 'banner', name: 'Ramen night', price: 2400, description: 'A steaming bowl under paper lanterns.'},
 ];
 
 const byId = new Map(COSMETIC_ITEMS.map((item) => [item.id, item]));

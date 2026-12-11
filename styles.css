@@ -11878,3 +11878,32 @@ dialog.scene-dialog .dialog-head {
 :lang(ja) body {
   font-family: Poppins, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", Meiryo, sans-serif;
 }
+
+/* Added cosmetics: name colours and banners. */
+.al-name-crimson {
+  color: #ff4d5e;
+  text-shadow: 0 0 6px rgba(193, 18, 31, 0.6);
+}
+.al-name-spirit {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  background-image: linear-gradient(90deg, #b48cff, #ff8fd8, #b48cff);
+  filter: drop-shadow(0 0 4px rgba(180, 140, 255, 0.45));
+}
+.al-banner-torii {
+  --banner: url('assets/cosmetics/al-banner-torii.svg') center / cover no-repeat;
+}
+.has-banner.al-banner-torii {
+  background-size: auto, cover !important;
+  background-position: 0 0, center !important;
+  background-repeat: no-repeat !important;
+}
+.al-banner-ramen {
+  --banner: url('assets/cosmetics/al-banner-ramen.svg') center / cover no-repeat;
+}
+.has-banner.al-banner-ramen {
+  background-size: auto, cover !important;
+  background-position: 0 0, center !important;
+  background-repeat: no-repeat !important;
+}

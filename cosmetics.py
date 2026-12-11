@@ -51,6 +51,14 @@ ITEMS = (
     ('al-effect-ki', 'Ki blast', 1800, 'effect'),
     ('al-effect-leaves', 'Leaf whirl', 2600, 'effect'),
     ('al-effect-stars', 'Seven stars', 3800, 'effect'),
+    ('al-title-nakama', 'Nakama', 600, 'title'),
+    ('al-title-isekai', 'Isekai Survivor', 1100, 'title'),
+    ('al-title-senpai', 'Senpai Noticed Me', 1800, 'title'),
+    ('al-title-filler', 'Filler Skipper', 2600, 'title'),
+    ('al-name-crimson', 'Crimson red', 600, 'name'),
+    ('al-name-spirit', 'Spirit violet', 1400, 'name'),
+    ('al-banner-torii', 'Shrine gate', 2000, 'banner'),
+    ('al-banner-ramen', 'Ramen night', 2400, 'banner'),
 )
 COSMETICS = {item: {'id': item, 'name': name, 'price': price, 'type': kind} for item, name, price, kind in ITEMS}
 DEFAULT_SLOTS = {'title': 'title-rookie', 'name': None, 'banner': None, 'effect': None}

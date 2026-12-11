@@ -70,6 +70,10 @@ export const COSMETICS = [
     ['al-title-ultra', 'Plus Ultra', 900],
     ['al-title-pirate', 'Future Pirate King', 1500],
     ['al-title-9000', 'Over 9000', 2200],
+    ['al-title-nakama', 'Nakama', 600],
+    ['al-title-isekai', 'Isekai Survivor', 1100],
+    ['al-title-senpai', 'Senpai Noticed Me', 1800],
+    ['al-title-filler', 'Filler Skipper', 2600],
   ].map(item('title')),
   ...[
     ['name-sakura', 'Sakura pink', 300],
@@ -79,6 +83,8 @@ export const COSMETICS = [
     ['name-aurora', 'Aurora shimmer', 6000],
     ['al-name-chakra', 'Chakra blue', 400],
     ['al-name-super', 'Super gold', 800],
+    ['al-name-crimson', 'Crimson red', 600],
+    ['al-name-spirit', 'Spirit violet', 1400],
   ].map(item('name')),
   ...[
     ['banner-dusk', 'Mauve dusk', 350],
@@ -89,6 +95,8 @@ export const COSMETICS = [
     ['al-banner-sea', 'Grand voyage', 1800],
     ['al-banner-aura', 'Power-up aura', 2600],
     ['al-banner-village', 'Hidden village', 3400],
+    ['al-banner-torii', 'Shrine gate', 2000],
+    ['al-banner-ramen', 'Ramen night', 2400],
   ].map(item('banner')),
   ...[
     ['effect-sparkle', 'Sparkle burst', 500],

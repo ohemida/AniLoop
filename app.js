@@ -2438,7 +2438,9 @@ async function handleAction(action) {
     return;
   }
   if (action === 'help') {
-    go('help');
+    // In a game the rules open right there, over the question; elsewhere the Help page opens.
+    if (view === 'game') help();
+    else go('help');
     return;
   }
   if (action.startsWith('library-page:')) {
