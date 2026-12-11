@@ -1755,7 +1755,7 @@ function screenshotView(g) {
     })
     .join(
       '',
-    )}</div>${g.hints.includes(3) ? `<p class="hint-text hint-title">Main title: ${esc(maskTitle(a.englishTitle || a.alternativeTitle || a.title))}<br>Japanese title: ${esc(maskTitle(a.japaneseTitle || a.title))}</p>` : ''}${!submitted ? `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', 'Which anime is this?')}<button class="btn" type="submit">${t('game.answer.check')}</button></div><div class="form-actions"><span class="subtle">${fmt(roundScore('screenshot', {correct: true, hints: g.hints.length}))} points available</span>${button('giveup', 'Give up', 'btn ghost small')}</div></form>` : ''}`;
+    )}</div>${g.hints.includes(3) ? `<p class="hint-text hint-title">Main title: ${esc(maskTitle(a.englishTitle || a.alternativeTitle || a.title))}<br>Original title: ${esc(maskTitle(a.japaneseTitle || a.title))}</p>` : ''}${!submitted ? `<form class="answer-form" data-form="anime"><div class="form-line">${field('answer', 'Which anime is this?')}<button class="btn" type="submit">${t('game.answer.check')}</button></div><div class="form-actions"><span class="subtle">${fmt(roundScore('screenshot', {correct: true, hints: g.hints.length}))} points available</span>${button('giveup', 'Give up', 'btn ghost small')}</div></form>` : ''}`;
 }
 function characterView(g) {
   const submitted = g.scores.length > g.index,

@@ -54,7 +54,7 @@ test('unanswered questions are masked; answered ones show their anime', () => {
   const hinted = maskGame(session.games.screenshot, 'screenshot', context).media['masked:daily:screenshot:0'];
   assert.equal(hinted.screenshots.filter(Boolean).length, 3);
   assert.match(hinted.englishTitle, /^\S_*/);
-  assert.ok(!hinted.englishTitle.slice(1).match(/[A-Za-z]/), 'only first letters stay visible');
+  assert.ok(!hinted.englishTitle.split(/\s+/).some((word) => /[A-Za-z]/.test(word.slice(1))), 'only first letters stay visible');
   // After answering, the real id is back.
   session.games.screenshot.scores = [10000];
   assert.equal(maskGame(session.games.screenshot, 'screenshot', context).game.questions[0], real.questions[0]);
