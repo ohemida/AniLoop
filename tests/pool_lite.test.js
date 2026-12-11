@@ -38,3 +38,7 @@ test('the compact browser pool unpacks to exactly the uncompressed lite pool', (
   assert.ok(JSON.stringify(lite).length < JSON.stringify(plain).length * 0.8, 'at least 20% smaller');
   assert.throws(() => packLite({anime: [{id: 'x', title: '~1 tricky'}]}), /may not start/);
 });
+
+test('the Edge Function pool (data/pool-server.json) unpacks to exactly data/pool.json', () => {
+  assert.deepEqual(unpackLite(read('pool-server.json')), read('pool.json'));
+});

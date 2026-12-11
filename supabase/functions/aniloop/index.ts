@@ -1,4 +1,6 @@
-import pool from '../../../data/pool.json' with {type: 'json'};
+// The compact copy of data/pool.json (scripts/split_pool.mjs) keeps the deploy under Supabase's upload limit.
+import compactPool from '../../../data/pool-server.json' with {type: 'json'};
+import {unpackLite} from '../../../assets/pool-lite.js';
 import {CloudRepository} from '../../../cloud/store.js';
 import {CloudService} from '../../../cloud/service.js';
 import {GameError} from '../../../cloud/engine.js';
@@ -69,6 +71,7 @@ async function moderateImage(dataUrl: string) {
 }
 // The daily quiz seed is derived from this secret, so the daily cannot be
 // computed in the browser. Set ANILOOP_DAILY_SECRET to rotate it independently.
+const pool = unpackLite(compactPool);
 const service = new CloudService(repository, pool, {
   dailySecret: Deno.env.get('ANILOOP_DAILY_SECRET') || serviceKey,
   publicUrl: url ? url + '/functions/v1/aniloop' : '',

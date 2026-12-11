@@ -33,5 +33,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const {lite, synopses} = splitPool(pool);
   await writeFile(path.join(root, 'data/pool-lite.json'), JSON.stringify(lite));
   await writeFile(path.join(root, 'data/synopsis.json'), JSON.stringify(synopses));
+  // The Edge Function's copy: every field, packed like the browser pool to fit Supabase's deploy limit.
+  await writeFile(path.join(root, 'data/pool-server.json'), JSON.stringify(packLite(pool)));
   console.log(`pool-lite.json: ${lite.anime.length} anime; synopsis.json: ${Object.keys(synopses).length} entries`);
 }
