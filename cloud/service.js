@@ -1398,6 +1398,10 @@ export class CloudService {
       }),
       reports: reports.map((r) => ({...r.value, id: r.key.slice(7)})),
       pictures: await this.pendingPictures(new Map(profiles.map((p) => [p.id, p.username]))),
+      // Counts for every Loop sharing this project (supabase/admin_loop_stats.sql); null until installed.
+      loops: await Promise.resolve()
+        .then(() => this.repo.request('/rest/v1/rpc/aniloop_admin_loop_stats', {}))
+        .catch(() => null),
     };
   }
   async pendingPictures(names) {

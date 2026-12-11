@@ -471,3 +471,24 @@ button:disabled {
   background: var(--accent);
   color: #0b0b0b;
 }
+
+.loop-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.loop-table th,
+.loop-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.loop-table th:first-child,
+.loop-table td:first-child {
+  text-align: left;
+}
+.loop-table th {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}

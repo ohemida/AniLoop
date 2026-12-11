@@ -495,8 +495,34 @@ function reports() {
   if (!data.reports.length) box.append(node('p', 'No bug reports.', 'muted'));
 }
 
+const LOOP_NAMES = {aniloop: 'AniLoop', gameloop: 'GameLoop', toonloop: 'ToonLoop'};
+function loops() {
+  const section = document.querySelector('#loops-section'),
+    stats = data.loops;
+  section.hidden = !stats?.loops?.length;
+  if (section.hidden) return;
+  const table = node('table', null, 'loop-table'),
+    head = node('tr');
+  for (const label of ['Loop', 'Players', 'New (7 days)', 'Active (7 days)', 'Dailies today', 'Dailies (7 days)'])
+    head.append(node('th', label));
+  table.append(head);
+  for (const loop of stats.loops) {
+    const row = node('tr');
+    row.append(node('td', LOOP_NAMES[loop.loop] || loop.loop));
+    for (const key of ['players', 'newPlayers7d', 'active7d', 'dailiesToday', 'dailies7d'])
+      row.append(node('td', fmt(loop[key] || 0)));
+    table.append(row);
+  }
+  const note = node(
+    'p',
+    `${fmt(stats.logins || 0)} login(s) in total · ${fmt(stats.multiLoop || 0)} play more than one Loop`,
+    'muted small',
+  );
+  document.querySelector('#loops').replaceChildren(table, note);
+}
 function render() {
   overview();
+  loops();
   const list = document.querySelector('#players');
   list.replaceChildren(...data.players.map(playerCard));
   if (!data.players.length) list.append(node('p', 'No players match this search.', 'muted'));

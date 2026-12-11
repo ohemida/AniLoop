@@ -82,3 +82,5 @@ are resized, cropped (Zoom) or blurred by wsrv.nl; AniList images are fetched by
 Openings and endings still stream from AnimeThemes, so their file names remain visible in the Network tab.
 
 Run `app_only_delete.sql` once: AniLoop, GameLoop and ToonLoop share one login, and this makes "Delete account" remove only AniLoop data. The shared login is deleted only when no other Loop still has a profile for it.
+
+Run `admin_loop_stats.sql` for the "All Loops" table on admin.html (player and Daily counts for every Loop in this project).
