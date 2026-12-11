@@ -196,6 +196,26 @@ export class CloudRepository {
     if (since) params.set('created_at', 'gte.' + since);
     return this.request('/rest/v1/aniloop_scores?' + params);
   }
+  /** Which Loops (aniloop, gameloop, toonloop share this project) have a scored Daily from `actor` on `day`. */
+  async loopDailies(actor, day, loops) {
+    const done = await Promise.all(
+      loops.map(async (loop) => {
+        const params = new URLSearchParams({
+          user_id: 'eq.' + actor,
+          mode: 'eq.daily',
+          quiz_day: 'eq.' + day,
+          select: 'id',
+          limit: '1',
+        });
+        try {
+          return (await this.request(`/rest/v1/${loop}_scores?` + params)).length ? loop : null;
+        } catch {
+          return null; // A Loop that is not installed in this project simply does not count.
+        }
+      }),
+    );
+    return done.filter(Boolean);
+  }
   async dailyStreak(actor, day, adjustment = null) {
     return dailyStreak(await this.dailyDates(actor, day), day, adjustment);
   }

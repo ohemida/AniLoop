@@ -94,5 +94,13 @@
     "metric": "partyWin",
     "target": 1,
     "shards": 0
+  },
+  {
+    "id": "loop-trio",
+    "name": "Triple Loop",
+    "description": "Finish the AniLoop, GameLoop and ToonLoop Dailies on the same day.",
+    "metric": "loopTrio",
+    "target": 1,
+    "shards": 300
   }
 ]

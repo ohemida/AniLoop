@@ -42,6 +42,15 @@ class FakeRepo {
   async dailyStreak(actor, day, adjustment) {
     return dailyStreak(await this.dailyDates(actor, day), day, adjustment);
   }
+  /** Daily days per Loop: {gameloop: {[actor]: ['2026-12-11']}}; AniLoop's own come from this.scores. */
+  async loopDailies(actor, day, loops) {
+    this.otherDailies ??= {};
+    return loops.filter((loop) =>
+      loop === 'aniloop'
+        ? this.scores.some((r) => r.actor === actor && r.mode === 'daily' && r.seed === day)
+        : (this.otherDailies[loop]?.[actor] || []).includes(day),
+    );
+  }
   async scoreRows(ids, mode, since) {
     return this.scores
       .filter((x) => ids.includes(x.user || x.actor || x.user_id) && x.mode === mode)
@@ -1187,6 +1196,22 @@ test('achievement grants are idempotent and only qualifying results pay shards',
     revision: run.revision,
   });
   assert.deepEqual(answer.unlocked, ['anidle-first']);
+});
+
+test('Triple Loop unlocks once all three Loops have a Daily on the same day, in any order', async () => {
+  const repo = new FakeRepo();
+  const api = new CloudService(repo, pack);
+  const today = new Date().toISOString().slice(0, 10);
+  const unlocked = async () => (await api.handle(users.one, null, 'GET', '/api/achievements', {})).unlocked;
+  repo.scores.push({actor: users.one, mode: 'daily', seed: today, score: 50000});
+  repo.otherDailies = {gameloop: {[users.one]: [today]}};
+  assert.equal((await unlocked())['loop-trio'], undefined, 'ToonLoop is still missing');
+  repo.otherDailies.toonloop = {[users.one]: [today]};
+  assert.ok((await unlocked())['loop-trio']);
+  const balance = (await api.rewards(users.one)).rewards.balance;
+  await unlocked();
+  assert.equal((await api.rewards(users.one)).rewards.balance, balance, 'shards are paid once');
+  assert.equal((await api.handle(users.two, null, 'GET', '/api/achievements', {})).unlocked['loop-trio'], undefined);
 });
 
 test('ranked Duel has identical questions, server timing, scoped invites, and one rating change', async () => {

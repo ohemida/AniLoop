@@ -56,6 +56,10 @@ export const DAILY_ZOOM_START = '2026-12-05';
 // The Infinity leaderboard restarts with six-category, server-scored rounds (see supabase/infinity_season.sql).
 export const INFINITY_SEASON_START = '2026-12-05T00:00:00Z';
 
+// AniLoop shares its Supabase project (and login) with GameLoop and ToonLoop.
+const OTHER_LOOPS = ['gameloop', 'toonloop'];
+const ALL_LOOPS = ['aniloop', ...OTHER_LOOPS];
+const LOOP_TRIO = 'loop-trio';
 const validId = (value) => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
 const cleanText = (value, max) =>
   String(value ?? '')
@@ -285,6 +289,8 @@ export class CloudService {
           const streak = await adjustedDailyStreak(this.repo, tx, actor, day, true);
           daily = streak.best;
           if (score === sessionMax(record.session)) metrics.perfect = 1;
+          if (!skipScore && (await this.repo.loopDailies(actor, day, OTHER_LOOPS)).length === OTHER_LOOPS.length)
+            metrics.loopTrio = 1;
           account = (await tx.get('account:' + actor)) || newAccount();
           if (!account.claims.some((c) => c.day === day)) {
             const streak = rewards(account).streak;
@@ -1217,7 +1223,18 @@ export class CloudService {
     if (route === '/api/duel/action') return this.duel(actor, payload);
     if (route === '/api/my-list') return this.myList(actor, method, payload);
     if (route === '/api/achievements') {
-      const account = await this.ensureAccount(actor);
+      let account = await this.ensureAccount(actor);
+      // The Triple Loop badge can also be earned when AniLoop was not the last Daily of the day.
+      if (!account.achievements?.unlocked?.[LOOP_TRIO]) {
+        const day = today(),
+          yesterday = new Date(Date.parse(day + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+        for (const candidate of [day, yesterday])
+          if ((await this.repo.loopDailies(actor, candidate, ALL_LOOPS)).length === ALL_LOOPS.length) {
+            await transaction(this.repo, actor, (tx) => grantAchievements(tx, actor, {add: {loopTrio: 1}}));
+            account = await this.ensureAccount(actor);
+            break;
+          }
+      }
       return {unlocked: account.achievements?.unlocked || {}};
     }
     if (route === '/api/achievements/archive') {
