@@ -1399,7 +1399,7 @@ function shell(content) {
     return button(target, localize(label), active ? 'active' : '');
   }).join(
     '',
-  )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end">${headerStreak()}<button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? esc(t('account.settings', {username: shownUser().username})) : t('sign.in.create')}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}">${avatarMarkup(shownUser()?.username, ownProfileUrl(), esc, ownLook().frame, {variant: 'avatar', initials: shownUser() ? undefined : 'You'})}${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : `<span class="account-signin">${t('sign.in')}</span>`}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${subnav()}${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${duelUI.active() ? 'Duel progress saved on the server' : social.active ? 'Room progress saved on the server' : remoteDaily() ? 'Daily progress saved on your account' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a></span><span class="policy-footer-links">More Loops: <a href="https://ohemida.github.io/GameLoop/">GameLoop</a><a href="https://ohemida.github.io/ToonLoop/">ToonLoop</a></span></footer>`;
+  )}${currentUser?.isAdmin ? '<a class="admin-nav-link" href="admin.html">Admin</a>' : ''}</div>${sidebarProgress(s, count)}${social.sidebar()}<div class="header-end">${headerStreak()}<button type="button" class="account-entry" data-action="account" aria-label="${shownUser() ? esc(t('account.settings', {username: shownUser().username})) : t('sign.in.create')}" title="${shownUser() ? esc(shownUser().username) + ' · Account settings' : 'Sign in / create account'}">${avatarMarkup(shownUser()?.username, ownProfileUrl(), esc, ownLook().frame, {variant: 'avatar', initials: shownUser() ? undefined : 'You'})}${shownUser() ? '<span class="account-gear" aria-hidden="true">⚙</span>' : `<span class="account-signin">${t('sign.in')}</span>`}</button>${button('help', '?', 'help-icon', 'aria-label="Open game rules"')}</div></div></header><main class="page" id="main">${subnav()}${content}</main><footer class="footer"><span>AniLoop · Personal project in Austria</span><span>${duelUI.active() ? 'Duel progress saved on the server' : social.active ? 'Room progress saved on the server' : remoteDaily() ? 'Daily progress saved on your account' : 'Solo progress saved on this device'}</span><span class="policy-footer-links footer-help-links"><a href="#library" data-action="library">Media pool</a><a href="#bug-report" data-action="bug-report">Report a bug</a><a href="#privacy" data-action="privacy">Privacy &amp; legal</a><a href="#support" data-action="support">Support us</a></span><span class="policy-footer-links">More Loops: <a href="https://ohemida.github.io/GameLoop/">GameLoop</a><a href="https://ohemida.github.io/ToonLoop/">ToonLoop</a></span></footer>`;
 }
 function sidebarProgress(s, count) {
   if (isLoop()) {
@@ -2227,6 +2227,11 @@ function confirmDialog(title, body, action, label) {
   dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${title}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><p>${body}</p><div class="form-actions">${button('close-dialog', 'Cancel', 'btn ghost')}${button(action, label)}</div>`;
   dialog.showModal();
 }
+// Support us: free ways to help a hobby project, plus the other Loops. Opens over the current page.
+function supportDialog() {
+  dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">Support AniLoop</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="help-copy support-copy"><p>AniLoop is a personal project with no ads and no tracking. Thank you for playing!</p><h3>How you can help</h3><ul><li><strong>Tell a friend.</strong> Share the Daily or challenge someone to a Duel; every new player keeps the leaderboards alive.</li><li><strong>Report what looks wrong.</strong> A wrong picture, a missing alias or a anime that should count: use “⚑ Wrong picture?” under a question or ${button('support-bug', 'Report a bug', 'link-button')}.</li><li><strong>Play together.</strong> Add friends, open their profiles and compare your Dailies.</li><li><strong>Try the other Loops.</strong> The same account works on <a href="https://ohemida.github.io/GameLoop/">GameLoop</a> and <a href="https://ohemida.github.io/ToonLoop/">ToonLoop</a>.</li></ul><div class="dialog-actions">${button('support-share', 'Share AniLoop', 'btn')}${button('close-dialog', 'Close', 'btn ghost')}</div></div>`;
+  dialog.showModal();
+}
 function help() {
   dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${t('help.title')}</h2>${button('close-dialog', '×', '', 'aria-label="Close dialog"')}</div><div class="help-copy"><p>${t('anidle.help.related')}</p><p>${t('zoom.help')}</p><p>${t('infinity.help.round')}</p><h3>Category loop</h3><p>Want only screenshots, or only openings? Switch to <strong>⟳ Category loop</strong> and pick a category. Every loop round has three questions (one game for Anidle); finish it and start the next round with one click. Each category keeps its own round counter, best score and average, separate from Infinity and the daily quiz.</p><h3>${t('infinity.help.scoring')}</h3><ul><li><strong>Screenshots:</strong> Three questions worth 10,000 points each. Every additional clue costs 2,500 points. Each question has three real scenes, selected randomly.</li><li><strong>Characters:</strong> Three questions with four characters each. Earn 2,000 points for each name and 500 for their anime. Partial answers count.</li><li><strong>Openings & Endings:</strong> Three questions per category, worth 5,000 points each. Hear the complete opening or ending. Unlock a blurred video clue for 2,500 points. Opening video is locked to 35–65% of the clip by default. Ending video is complete, allows free seeking, and includes a blurred cover.</li><li><strong>Anidle:</strong> Earn 10,000 points on guesses 1–3, then lose 500 per guess, including skips. You have 22 guesses, with 500 points available on the last. Cover clue at guess 13, synopsis at 18, most popular character at 22. The summary combines evidence from previous guesses.</li></ul><p>In Anidle, green means a match and amber a secondary tag. Arrows show whether the target year or rating is higher or lower. Ratings are saved catalog values; each guess shows its source. Missing values appear as —.</p><h3>Easy, Medium, Hard</h3><p>Each category except Anidle includes one Easy, Medium, and Hard question. Anime, characters, and scenes are randomly drawn from matching pools. Previous-round titles are avoided where possible. Anidle draws from anime with complete comparison data.</p><h3>Daily quiz & saves</h3><p>${cloudMode ? 'The daily quiz is the same for everyone, resets at midnight UTC and needs an account: you get one attempt, and the server checks every answer. Infinity and Category loops need no account and are saved in your browser; signed-in players also get a cloud copy.' : 'The Daily resets at midnight UTC. Sign in for one server-checked attempt a day, a leaderboard score and a Daily streak. Guests can play Daily practice, Infinity and Category loops on this device.'}</p></div>`;
   dialog.showModal();
@@ -2326,6 +2331,28 @@ async function handleAction(action) {
     return;
   }
   if (bugReport.action(action)) return;
+  if (action === 'support') {
+    supportDialog();
+    return;
+  }
+  if (action === 'support-bug') {
+    dialog.close();
+    await handleAction('bug-report');
+    return;
+  }
+  if (action === 'support-share') {
+    const url = location.origin + location.pathname;
+    try {
+      if (navigator.share) await navigator.share({title: document.title, url});
+      else {
+        await navigator.clipboard.writeText(url);
+        toast('Link copied. Thanks for sharing!');
+      }
+    } catch {
+      /* the share sheet was closed */
+    }
+    return;
+  }
   if (action === 'admin-test-mode') {
     if (!currentUser?.isAdmin) return;
     if (testMode) {
