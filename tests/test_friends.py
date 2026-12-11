@@ -1,6 +1,6 @@
 import copy,json,tempfile,unittest
 from pathlib import Path
-from datetime import date,timedelta
+from datetime import date,datetime,timedelta,timezone
 from concurrent.futures import ThreadPoolExecutor
 from community import Community,APIError
 from friends import Friends
@@ -35,7 +35,7 @@ class FriendsTests(unittest.TestCase):
         for day in ['2026-99-99','20261116','not-a-date','2000-01-01']:
             with self.assertRaises(APIError):self.friends.view(self.alice,day)
     def test_only_accepted_friends_submitted_results_and_zero_scores(self):
-        today=date.today().isoformat();yesterday=(date.today()-timedelta(days=1)).isoformat()
+        utc=datetime.now(timezone.utc).date();today=utc.isoformat();yesterday=(utc-timedelta(days=1)).isoformat()
         with self.community.db() as db:
             for uid in [1,2,3]:
                 db.execute("INSERT INTO scores(user_id,mode,seed,score,breakdown,created) VALUES(?,'daily',?,0,?,0)",(uid,today,json.dumps({'opening':0})))
