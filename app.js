@@ -622,7 +622,7 @@ function shareActions() {
   return button('share', 'Share result', 'btn') + button('share-image', 'Download image', 'btn secondary small');
 }
 function scoreButton() {
-  if (isLoop() || isArchive() || isMyList()) return '';
+  if (isLoop() || isArchive() || testMode || isMyList()) return '';
   const finished = completedCount(session()) === sessionCategories(session()).length;
   if (remoteDaily()) return finished ? '<span class="reward-claimed">✓ Saved to the leaderboard</span>' : '';
   if (cloudMode)
@@ -731,6 +731,7 @@ async function loadLeaderboard() {
   }
 }
 async function publishScore() {
+  if (testMode) return; // admin test rounds never reach the leaderboard
   if (!currentUser) {
     authDialog();
     return;
@@ -885,6 +886,7 @@ const isMyList = () =>
   !!state.useMyList &&
   canUseMyList(state.mode);
 const remoteInfinity = () =>
+  !testMode &&
   !!currentUser &&
   accountChecked &&
   !social.active &&
@@ -1052,6 +1054,7 @@ function toast(message) {
 }
 let cloudSaveTimer;
 function persist() {
+  if (testMode) return;
   try {
     state.savedAt = Date.now();
     writeState(state);
@@ -1452,7 +1455,17 @@ function modeToolbar() {
                   ? ` · ${button('daily-test', testDaily ? 'Back to real Daily' : 'Test Daily (admin)', 'link-button')}${testDaily ? ' · ' + button('daily-test-new', 'New test', 'link-button') : ''}`
                   : ''
               }`;
-  return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label, on]) => button(id, label, on ? 'selected' : '', 'aria-pressed="' + on + '"')).join('')}</div><span class="round-label">${extra}<span>${info}</span></span></div>`;
+  // Admins: test Infinity and Category loops without saving anything.
+  const testChip =
+    currentUser?.isAdmin && ['infinity', 'loop'].includes(state.mode) && !social.active
+      ? button(
+          'admin-test-mode',
+          testMode ? '✓ Test mode · not saved' : 'Test mode (admin)',
+          'toolbar-chip' + (testMode ? ' selected test-mode-chip' : ''),
+          'aria-pressed="' + !!testMode + '" title="Play without saving: no statistics, streaks, achievements, cloud copy or leaderboard. Turning it off restores your real progress."',
+        )
+      : '';
+  return `<div class="toolbar"><div class="segmented" role="group" aria-label="Game mode">${modes.map(([id, label, on]) => button(id, label, on ? 'selected' : '', 'aria-pressed="' + on + '"')).join('')}</div><span class="round-label">${extra}${testChip}<span>${info}</span></span></div>`;
 }
 // Every December the new AniLoop Wrapped is announced on the overview.
 function wrappedBanner() {
@@ -2165,6 +2178,8 @@ function warmMedia() {
     /* preloading is best effort */
   }
 }
+// Admin test mode: a throwaway copy of the progress; see persist() and the 'admin-test-mode' action.
+let testMode = null;
 let lastRouteURL = '',
   helpRoute = false;
 function go(newView, {historyMode = 'push'} = {}) {
@@ -2311,6 +2326,22 @@ async function handleAction(action) {
     return;
   }
   if (bugReport.action(action)) return;
+  if (action === 'admin-test-mode') {
+    if (!currentUser?.isAdmin) return;
+    if (testMode) {
+      // Back to the real progress exactly as it was before testing.
+      state = testMode.backup;
+      testMode = null;
+      toast('Test mode off. Your real progress is back; nothing from the test was saved.');
+    } else {
+      persist();
+      testMode = {backup: structuredClone(state)};
+      toast('Test mode on: play freely. Nothing is saved or counted until you turn it off.');
+    }
+    selected = null;
+    go('home');
+    return;
+  }
   if (action === 'theme-picker') {
     await appearance.action('appearance:tab:themes');
     await appearance.action('appearance');

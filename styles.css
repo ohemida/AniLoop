@@ -11965,3 +11965,8 @@ dialog.scene-dialog .dialog-head {
   margin: 0 auto 12px;
   border-radius: 12px;
 }
+
+.toolbar-chip.test-mode-chip {
+  border-color: #e8c77a;
+  color: #e8c77a;
+}
