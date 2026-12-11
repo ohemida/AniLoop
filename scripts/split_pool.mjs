@@ -6,6 +6,7 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {packLite} from '../assets/pool-lite.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DROPPED = ['synopsis', 'malLink', 'cmsId'];
@@ -24,7 +25,7 @@ export function splitPool(pool) {
   const anime = pool.anime.map(splitEntry);
   const legacy =
     pool.legacy && Object.fromEntries(Object.entries(pool.legacy).map(([id, entry]) => [id, splitEntry(entry)]));
-  return {lite: {...pool, anime, ...(legacy && {legacy}), lite: true}, synopses};
+  return {lite: packLite({...pool, anime, ...(legacy && {legacy}), lite: true}), synopses};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

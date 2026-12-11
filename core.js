@@ -273,9 +273,17 @@ export function createSession(mode, number, seed, items, packKey = 'starter', pr
   }
   return {version: 2, mode, number, seed, packKey, games, createdAt: new Date().toISOString()};
 }
+// Characters: one clue per round shows the four characters' Japanese voice actors.
+export const VOICE_CLUE_COST = 1000;
+/** Whether a Characters question (four pool entries + character ids) has any voice actor to show. */
+export const hasVoiceClue = (entries, refs) =>
+  entries.some((a, i) => a?.characters?.find((c) => c.id === refs[i])?.voice);
 export function roundScore(category, {correct = false, hints = 0, characters = [], attempt = 1} = {}) {
   if (category === 'character')
-    return characters.reduce((s, c) => s + (c.character ? 2000 : 0) + (c.anime ? 500 : 0), 0);
+    return Math.max(
+      0,
+      characters.reduce((s, c) => s + (c.character ? 2000 : 0) + (c.anime ? 500 : 0), 0) - hints * VOICE_CLUE_COST,
+    );
   if (!correct) return 0;
   if (category === 'anidle') return Math.max(0, 10000 - Math.max(0, attempt - 3) * 500);
   return Math.max(0, (['screenshot', 'zoom'].includes(category) ? 10000 : 5000) - hints * 2500);

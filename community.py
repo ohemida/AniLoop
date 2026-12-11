@@ -294,10 +294,14 @@ class Community:
                     if category=='character':
                         questions=game['questions'][i];refs=game['characterRefs'][i];entries=answer['entries']
                         if len(questions)!=4 or len(refs)!=4 or len(entries)!=4:raise ValueError()
+                        round_total=0
                         for anime_id,ref,entry in zip(questions,refs,entries):
                             anime=self.anime[anime_id];character=next(c for c in anime['characters'] if c['id']==ref)
-                            total+=2000 if self.match(entry.get('characterValue'),[character['name'],*character.get('aliases',[])]) else 0
-                            total+=500 if self.title_match(entry.get('animeValue'),anime) else 0
+                            round_total+=2000 if self.match(entry.get('characterValue'),[character['name'],*character.get('aliases',[])]) else 0
+                            round_total+=500 if self.title_match(entry.get('animeValue'),anime) else 0
+                        hints=answer.get('hints',[])
+                        if hints not in ([],[1]):raise ValueError()
+                        total+=max(0,round_total-1000*len(hints))  # voice clue, see core.js VOICE_CLUE_COST
                     else:
                         anime=self.anime[game['questions'][i]]
                         if category in {'opening','ending'} and not anime.get(category):raise ValueError()

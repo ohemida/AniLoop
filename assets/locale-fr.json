@@ -402,5 +402,9 @@
   "infinity.next.ready": "Prêt pour une nouvelle manche ?",
   "infinity.help.round": "Les manches du mode Infini comptent six catégories. Jouez dans l’ordre de votre choix et terminez chaque catégorie pour débloquer la manche suivante. Abandonner rapporte zéro point pour la question en cours.",
   "infinity.help.scoring": "Jusqu’à 130 000 points par manche en mode Infini",
-  "anidle.symbols": "Afficher les symboles de correspondance"
+  "anidle.symbols": "Afficher les symboles de correspondance",
+  "character.voice": "Seiyū : {name}",
+  "character.voice.clue": "Doubleurs",
+  "character.voice.cost": "Coûte 1 000",
+  "character.voice.shown": "Affiché"
 }

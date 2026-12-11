@@ -246,7 +246,7 @@ class Daily:
             raise APIError('This question is already finished.', 409)
         if action == 'hint':
             number = data.get('number')
-            allowed = {'screenshot': (1, 2, 3), 'zoom': (1, 2, 3), 'opening': (1,), 'ending': (1,)}
+            allowed = {'screenshot': (1, 2, 3), 'zoom': (1, 2, 3), 'opening': (1,), 'ending': (1,), 'character': (1,)}
             if type(number) is not int or number not in allowed.get(category, ()):
                 raise APIError('Invalid clue.')
             if number in game['hints']:

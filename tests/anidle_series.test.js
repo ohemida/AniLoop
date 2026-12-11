@@ -5,10 +5,11 @@ import {animeIndex, canonicalAnimeId, compareAnime, createSession, sameSeries} f
 import {answerRoom} from '../cloud/engine.js';
 import {CloudService} from '../cloud/service.js';
 import {catalogIndex} from '../catalog.js';
+import {unpackLite} from '../assets/pool-lite.js';
 import {seriesKeys} from '../scripts/series_pool.mjs';
 
 const pack = JSON.parse(readFileSync(new URL('../data/pool.json', import.meta.url)));
-const lite = JSON.parse(readFileSync(new URL('../data/pool-lite.json', import.meta.url)));
+const lite = unpackLite(JSON.parse(readFileSync(new URL('../data/pool-lite.json', import.meta.url))));
 const byTitle = (t) => pack.anime.find((a) => a.title === t);
 
 test('series groups span an unavailable season, ignore character links and respect explicit splits', () => {

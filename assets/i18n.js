@@ -2,8 +2,9 @@ import en from './locale-en.json' with {type: 'json'};
 import es from './locale-es.json' with {type: 'json'};
 import pt from './locale-pt-BR.json' with {type: 'json'};
 import fr from './locale-fr.json' with {type: 'json'};
+import ja from './locale-ja.json' with {type: 'json'};
 
-const messages = {en, es, 'pt-BR': pt, fr};
+const messages = {en, es, 'pt-BR': pt, fr, ja};
 const englishKeys = new Map(Object.entries(en).map(([key, phrase]) => [phrase, key]));
 const STORAGE_KEY = 'aniloop-language';
 let active = 'en';
@@ -12,6 +13,7 @@ export const languageOptions = [
   ['es', 'Español'],
   ['pt-BR', 'Português (Brasil)'],
   ['fr', 'Français'],
+  ['ja', '日本語'],
 ];
 
 export function chooseLanguage(languages = []) {

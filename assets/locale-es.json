@@ -402,5 +402,9 @@
   "infinity.next.ready": "¿Todo listo para otra ronda?",
   "infinity.help.round": "Las rondas de Infinito tienen seis categorías. Juega en el orden que prefieras y completa todas las categorías para desbloquear la siguiente ronda. Si te rindes, obtienes cero puntos en esa pregunta.",
   "infinity.help.scoring": "Hasta 130.000 puntos por ronda de Infinito",
-  "anidle.symbols": "Mostrar símbolos de coincidencia"
+  "anidle.symbols": "Mostrar símbolos de coincidencia",
+  "character.voice": "Seiyū: {name}",
+  "character.voice.clue": "Actores de voz",
+  "character.voice.cost": "Cuesta 1.000",
+  "character.voice.shown": "Visible"
 }
