@@ -3,6 +3,7 @@ import {createCloudRuntime} from './cloud-runtime.js';
 import {privacyGate} from './privacy-choice.js';
 import {applySavedLook} from './appearance.js';
 import {avatarMarkup} from './avatar.js';
+import {CATEGORIES, ZOOM} from '../core.js';
 import {bannerClass, nameMarkup} from './cosmetics.js';
 
 function escapeHtml(value) {
@@ -546,14 +547,9 @@ async function load() {
   render();
   document.querySelector('#content').hidden = false;
 }
-const NAMES = {
-  screenshot: '▧ Screenshots',
-  character: '♙ Characters',
-  opening: '♫ Openings',
-  ending: '♪ Endings',
-  anidle: '◈ Anidle',
-  zoom: '⌕ Zoom',
-};
+// Category names and icons come from the game itself, so renamed categories (e.g. GameLoop's Artwork and
+// Covers) show up here too. Zoom has no icon of its own in core.js.
+const NAMES = Object.fromEntries([...CATEGORIES, ZOOM].map((c) => [c.id, `${c.icon || '⌕'} ${c.name}`]));
 const thumb = (src) => {
   if (!src || !/^https:\/\//.test(src)) return null;
   const img = node('img');
