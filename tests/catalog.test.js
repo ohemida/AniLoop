@@ -26,6 +26,13 @@ test('Autocomplete accepts aliases, prioritizes prefixes, and hides character or
   assert.equal(index.suggest('Eren', 'character')[0].title, 'Eren');
   assert.deepEqual(index.suggest(''), []);
 });
+test('suggestions can hide titles that were already guessed', () => {
+  const index = catalogIndex(entries);
+  const titles = (hide) => index.suggest('Titan', 'anime', 7, hide).map((r) => r.title);
+  assert.ok(titles().includes('Attack on Titan'));
+  assert.ok(!titles((r) => r.id === 'a').includes('Attack on Titan'));
+  assert.ok(titles((r) => r.id === 'a').includes('Titan Story'));
+});
 test('Library search finds English, Japanese, aliases and characters', () => {
   const index = catalogIndex(entries);
   for (const text of ['Attack on Titan', 'Shingeki', 'AoT', 'Eren']) assert.equal(index.search(text)[0].id, 'a');

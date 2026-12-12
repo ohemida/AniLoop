@@ -36,6 +36,7 @@ export function catalogIndex(source) {
                 aliases: animeTitles(a),
                 subtitle: a.japaneseTitle || a.title,
                 cover: a.cover || null,
+                id: a.id,
               },
             ],
       )
@@ -82,7 +83,8 @@ export function catalogIndex(source) {
       }
       return exactTitles.get(normalize(value)) || [];
     },
-    suggest(query, type = 'anime', limit = 7) {
+    // `hide(record)` drops records from the results, e.g. titles already guessed in Anidle.
+    suggest(query, type = 'anime', limit = 7, hide = null) {
       query = lower(query.trim());
       if (!query) return [];
       const exact = [],
@@ -91,6 +93,7 @@ export function catalogIndex(source) {
         unmatched = [];
       const key = normalize(query);
       for (const r of records[type] || records.anime) {
+        if (hide?.(r)) continue;
         if (r.terms.includes(query) || (key && r.fuzzyTerms.includes(key))) exact.push(r);
         else if (r.terms.some((term) => term.startsWith(query))) prefix.push(r);
         else if (r.terms.some((term) => term.includes(query))) other.push(r);

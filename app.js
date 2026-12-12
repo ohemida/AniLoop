@@ -3176,8 +3176,11 @@ function showSuggestions(input) {
   closeSuggestions();
   if (!query) return;
   const mode = challengeUI.themedPack();
-  const results = catalogIndex(mode ? challengeEntries(mode) : ids()).suggest(query, input.dataset.suggest);
   const covers = input.form?.dataset.form === 'anidle';
+  // A title (or another season of it) that was already guessed is no longer offered.
+  const guessed = covers ? session()?.games?.[selected]?.guesses || [] : [];
+  const hide = guessed.length ? (r) => guessed.some((x) => sameSeries(anime(x.id), anime(r.id))) : null;
+  const results = catalogIndex(mode ? challengeEntries(mode) : ids()).suggest(query, input.dataset.suggest, 7, hide);
   list.innerHTML = results.length
     ? results
         .map(
