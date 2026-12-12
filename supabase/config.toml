@@ -1,2 +1,5 @@
 [functions.aniloop]
 verify_jwt = false
+
+[functions.aniloop-media]
+verify_jwt = false

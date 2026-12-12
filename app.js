@@ -190,9 +190,45 @@ function hintError(element, job, message) {
   note.append(text, retry);
   layout.append(note);
 }
+// The video clue buffers in the background from where it will start (the locked opening window), so
+// unlocking it shows the clip almost at once instead of starting a large download then.
+let warmVideoElement = null;
+function warmVideo(source, range, locked) {
+  if (!clientHints || !source || warmVideoElement?.dataset.source === source) return;
+  dropWarmVideo();
+  const video = document.createElement('video');
+  video.preload = 'auto';
+  video.playsInline = true;
+  video.dataset.source = source;
+  video.addEventListener(
+    'loadedmetadata',
+    () => {
+      try {
+        video.currentTime = locked ? videoBounds(video.duration, range || {}).start : 0;
+      } catch {
+        /* the clue positions itself again when shown */
+      }
+    },
+    {once: true},
+  );
+  video.src = source;
+  warmVideoElement = video;
+}
+function dropWarmVideo() {
+  if (!warmVideoElement) return;
+  warmVideoElement.removeAttribute('src');
+  warmVideoElement.load();
+  warmVideoElement = null;
+}
+function takeWarmVideo(source) {
+  const video = warmVideoElement;
+  if (!video || video.dataset.source !== source || video.error) return null;
+  warmVideoElement = null;
+  return video;
+}
 function prepareClientHints() {
   for (const job of hintJobs) {
-    const element = document.getElementById(job.id);
+    let element = document.getElementById(job.id);
     if (!element || element.dataset.client) continue;
     const canvas = document.createElement('canvas');
     canvas.className = 'hint-canvas';
@@ -203,6 +239,12 @@ function prepareClientHints() {
       element.replaceWith(canvas);
       blurImage(job.source, canvas).catch((error) => hintError(canvas, job, error.message));
       continue;
+    }
+    const warm = takeWarmVideo(job.source);
+    if (warm) {
+      for (const {name, value} of [...element.attributes]) warm.setAttribute(name, value);
+      element.replaceWith(warm);
+      element = warm;
     }
     element.dataset.client = 'true';
     element.dataset.offset = '0';
@@ -219,7 +261,8 @@ function prepareClientHints() {
       {once: true},
     );
     element.preload = 'auto';
-    element.src = job.source;
+    if (!warm) element.src = job.source;
+    else if (element.readyState >= 1) element.closest('.media-player')?.querySelector('.hint-processing')?.remove();
     blurVideo(element, canvas);
     prepareVideo();
   }
@@ -958,9 +1001,21 @@ function animeLookup(entries) {
 // Ranked questions (hosted Daily, packs, Hardcore, Duels) arrive masked until answered: the server sends a
 // placeholder id plus only the clues unlocked so far (cloud/mask.js). Those entries are looked up here first.
 const maskedEntries = new Map();
+// Sealed images come from the small aniloop-media function, which starts much faster than the API.
 const mediaBase = String(
-  runtimeConfig.functionUrl || (runtimeConfig.supabaseUrl ? runtimeConfig.supabaseUrl + '/functions/v1/aniloop' : ''),
+  runtimeConfig.mediaUrl ||
+    (runtimeConfig.supabaseUrl
+      ? runtimeConfig.supabaseUrl.replace(/\/$/, '') + '/functions/v1/aniloop-media'
+      : runtimeConfig.functionUrl || ''),
 ).replace(/\/$/, '');
+// If the media function cannot serve a sealed image, the main API still can: it opens the same tokens.
+function retryMediaImage(img) {
+  const src = img.getAttribute('src') || '';
+  if (!mediaBase.endsWith('-media') || !src.startsWith(mediaBase + '/media/') || img.dataset.mediaRetry) return false;
+  img.dataset.mediaRetry = '1';
+  img.src = String(runtimeConfig.functionUrl || mediaBase.slice(0, -6)).replace(/\/$/, '') + src.slice(mediaBase.length);
+  return true;
+}
 function withMediaBase(value) {
   if (typeof value === 'string') return value.startsWith('/media/') ? mediaBase + value : value;
   if (Array.isArray(value)) return value.map(withMediaBase);
@@ -2161,8 +2216,13 @@ function warmMedia() {
       if (g?.questions?.[g.index] && !g.done) warmImages(questionFrames(g).slice(0, 1), 1280);
       return;
     }
-    if (view !== 'game' || !selected) return;
-    const g = session()?.games?.[selected];
+    const g = view === 'game' && selected ? session()?.games?.[selected] : null;
+    const music = (selected === 'opening' || selected === 'ending') && g?.questions?.[g.index] && !g.done
+      ? anime(g.questions[g.index])?.[selected]
+      : null;
+    if (music?.video && g.scores.length <= g.index && !app.querySelector('.quiz-video'))
+      warmVideo(music.video, music.videoWindow, selected === 'opening');
+    else if (!app.querySelector('.quiz-video')) dropWarmVideo();
     if (!g?.questions?.length) return;
     if (selected === 'screenshot') {
       const urls = g.questions[g.index] ? questionFrames(g) : [];
@@ -3478,7 +3538,7 @@ app.addEventListener(
   'error',
   (e) => {
     if (e.target.matches('img')) {
-      if (recoverImage(e.target)) return;
+      if (recoverImage(e.target) || retryMediaImage(e.target)) return;
       if (e.target.dataset.failed) return;
       e.target.dataset.failed = '1';
       if (e.target.matches(LOADING_IMAGES)) loadingBox(e.target).classList.remove('media-loading');
